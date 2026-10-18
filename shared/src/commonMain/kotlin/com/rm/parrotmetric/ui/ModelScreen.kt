@@ -110,6 +110,10 @@ data class ModelState(
     /** The autosaved design, for Continue: its title and number of steps. */
     val lastDesign: Pair<String, Int>? = null,
     val detail: DisplayDetail = DisplayDetail.Automatic,
+    /** Show navigation help during the first minute of this launch. Saved in Settings. */
+    val navigationHints: Boolean = true,
+    /** The launch-time window, independent of screen changes and the saved preference. */
+    val navigationHintActive: Boolean = true,
     /** What Automatic picks on this device, once it's been measured. */
     val autoDetail: DisplayDetail? = null,
     val canQuit: Boolean = false,
@@ -181,6 +185,7 @@ interface ModelActions {
     /** Back from settings to the screen before. */
     fun closeSettings()
     fun setDetail(detail: DisplayDetail)
+    fun setNavigationHints(enabled: Boolean) {}
     /** Asks for a picture to lay on a plane. */
     fun insertCanvas()
     /** Builds another design into this one: from the projects folder by name, or with null one picked from the files. */
@@ -453,7 +458,7 @@ fun ModelScreen(
             } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 TopBar(logo, state, design, actions, onParts = { sheet = if (sheet == "parts") null else "parts" }, onExport = { sheet = "export" }, onVersions = { sheet = "versions" })
                 Box(Modifier.weight(1f).fillMaxWidth().openArea(actions)) {
-                    NavigationHint(Modifier.align(Alignment.BottomCenter).padding(8.dp))
+                    NavigationHint(state, Modifier.align(Alignment.BottomCenter).padding(8.dp))
                     Column(
                         Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -521,8 +526,8 @@ fun ModelScreen(
 
 /** Keep mouse navigation discoverable even without a middle mouse button. */
 @Composable
-private fun NavigationHint(modifier: Modifier = Modifier) {
-    if (LocalKeyboard.current) {
+private fun NavigationHint(state: ModelState, modifier: Modifier = Modifier) {
+    if (LocalKeyboard.current && state.navigationHints && state.navigationHintActive) {
         Text(
             "Right drag: rotate · Shift + right drag: pan · Scroll: zoom · V: fit",
             modifier.clip(RoundedCornerShape(8.dp)).background(Palette.surface.copy(alpha = 0.85f))
@@ -917,7 +922,7 @@ private fun ExpandedModel(
         Row(Modifier.weight(1f).fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (partsOpen) Box(Modifier.width(300.dp)) { com.rm.parrotmetric.ui.design.PartsSheet(design) { partsOpen = false } }
             Box(Modifier.weight(1f).fillMaxHeight().openArea(actions)) {
-                NavigationHint(Modifier.align(Alignment.BottomCenter).padding(8.dp))
+                NavigationHint(state, Modifier.align(Alignment.BottomCenter).padding(8.dp))
                 Column(
                     Modifier.align(Alignment.TopEnd),
                     horizontalAlignment = Alignment.CenterHorizontally,

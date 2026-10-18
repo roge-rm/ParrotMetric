@@ -51,6 +51,7 @@ object Manual {
             ManualBlock(ManualKind.Bullet, "Double tap fits everything in view, and so does the button under the cube."),
             ManualBlock(ManualKind.Bullet, "The cube in the corner shows which way you're looking. Tap one of its faces to look straight at that side."),
             ManualBlock(ManualKind.Bullet, "The camera button below them keeps the view as it is under a name, **Keep this view…**, and lists the views kept, to go back to. They're saved with the design."),
+            ManualBlock(ManualKind.Para, "The mouse controls appear at the bottom of the 3D view for the first minute after launch when a keyboard is attached. Turn off **3D navigation hints** in Settings to hide them completely."),
             ManualBlock(ManualKind.Para, "With a mouse or touchpad, **right drag** turns the view and **Shift + right drag** moves it along (pans). No middle button is needed. The wheel zooms towards the pointer; **V** or the button under the cube fits everything in view. If you have a middle button, dragging it pans, Shift and middle drag turns the view, and a double middle click fits everything."),
             ManualBlock(ManualKind.Heading, "Picking things"),
             ManualBlock(ManualKind.Para, "Tap a face, an edge or a corner to pick it, and tap it again to drop it. Tap empty space to clear what's picked. Hold on an edge to pick it and the edges running on smoothly from it, such as all of a rounded outline. Inside a finished sketch, tap an area to pick it, which is what Extrude and other tools use."),
@@ -444,6 +445,7 @@ object Manual {
             ManualBlock(ManualKind.Para, "Settings is on the start screen and in the menu under the parrot."),
             ManualBlock(ManualKind.Bullet, "**Layout** is **Automatic**, picked by the window's size, or always **Phone** or always **Large screen**."),
             ManualBlock(ManualKind.Bullet, "**Display detail** is how finely curved faces are drawn. **Automatic** picks it from a quick speed test the first time the app runs, and shows what it picked. Lower detail keeps the view smooth on older devices. It doesn't change what you export."),
+            ManualBlock(ManualKind.Bullet, "**3D navigation hints** shows the mouse controls in the 3D view for the first minute after launch. Turn it off to hide them completely; the choice is saved for future launches."),
             ManualBlock(ManualKind.Bullet, "**Projects folder** is a folder or a WebDAV server to keep your designs in. See Files."),
         )),
     )

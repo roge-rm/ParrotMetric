@@ -113,10 +113,15 @@ class AppController(
         state = state.copy(
             layout = LayoutMode.entries.firstOrNull { it.name == settings["layout"] } ?: LayoutMode.Automatic,
             detail = DisplayDetail.entries.firstOrNull { it.name == settings["detail"] } ?: DisplayDetail.Automatic,
+            navigationHints = settings["navigationHints"]?.toBooleanStrictOrNull() ?: true,
             autoDetail = settings["speed"]?.toDoubleOrNull()?.let(::detailFor),
             canQuit = quit != null,
             lastDesign = files.readAutosave()?.let { DesignFile.summary(it) },
         )
+        scope.launch {
+            delay(60_000)
+            state = state.copy(navigationHintActive = false)
+        }
         applyDetail()
         if (state.autoDetail == null) measureSpeed()
         folder = settings["folder"]?.let(::folderFor)
@@ -616,6 +621,12 @@ class AppController(
 
         override fun insertCanvas() = files.open { name, bytes ->
             if (bytes == null) design.message = "Couldn't read the file" else design.startCanvas(name, bytes)
+        }
+
+        override fun setNavigationHints(enabled: Boolean) {
+            state = state.copy(navigationHints = enabled)
+            settings["navigationHints"] = enabled.toString()
+            saveSettings()
         }
 
         override fun setDetail(detail: DisplayDetail) {

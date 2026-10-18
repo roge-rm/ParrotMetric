@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rm.parrotmetric.ui.design.Segmented
+import com.rm.parrotmetric.ui.design.Toggle
 
 /** Which screen is up: the start menu, the model, or settings. */
 enum class AppScreen { Start, Model, Settings, Help, Drawing }
@@ -163,6 +164,9 @@ fun SettingsScreen(state: ModelState, actions: ModelActions, onBack: () -> Unit)
                 Modifier.padding(start = 6.dp), fontSize = 13.sp, color = Palette.muted,
             )
         }
+        Box(Modifier.size(6.dp))
+        Toggle("3D navigation hints", state.navigationHints, actions::setNavigationHints)
+        Text("Show mouse controls for the first minute after launch.", Modifier.padding(start = 6.dp), fontSize = 13.sp, color = Palette.muted)
         if (state.canChooseFolder || state.canUseServer) {
             var editing by remember { mutableStateOf(false) }
             Box(Modifier.size(6.dp))
