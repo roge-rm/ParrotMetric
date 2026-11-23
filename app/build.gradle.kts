@@ -35,6 +35,7 @@ android {
             cmake {
                 cppFlags += listOf("-std=c++17")
                 arguments += listOf("-DANDROID_STL=c++_shared", "-DCMAKE_BUILD_TYPE=Release")
+                (rootProject.extra["occtRoot"] as String).takeIf { it.isNotEmpty() }?.let { arguments += "-DPM_OCCT_ROOT=$it" }
             }
         }
     }
@@ -43,6 +44,10 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "4.1.2"
+            // The native staging (.cxx) goes with the rest of the build output.
+            providers.gradleProperty("parrotmetric.buildRoot").orNull?.let {
+                buildStagingDirectory = File(it, "${rootDir.name}/app-cxx")
+            }
         }
     }
     /**
@@ -110,12 +115,14 @@ dependencies {
 
 // OCCT is built once per ABI into core/build/occt by core/scripts/build-occt.sh,
 // before CMake configures the JNI library. It's skipped when already built.
+val occtRoot = rootProject.extra["occtRoot"] as String
 val ndkPath: Provider<String> = androidComponents.sdkComponents.ndkDirectory.map { it.asFile.absolutePath }
 val occtTasks = abis.map { abi ->
     tasks.register<Exec>("buildOcct-$abi") {
         group = "build"
         description = "Builds OCCT for $abi"
         executable(rootProject.file("core/scripts/build-occt.sh").absolutePath)
+        if (occtRoot.isNotEmpty()) environment("PM_OCCT_ROOT", occtRoot)
         // The ABIs build side by side, so each gets half of a build's 10 workers.
         environment("OCCT_JOBS", (10 / abis.size).coerceAtLeast(1).toString())
         // -O2 for the ARM builds that ship: about 9% smaller than -O3 and

@@ -34,6 +34,7 @@ val buildCore = tasks.register<Exec>("buildCore") {
     inputs.files(rootProject.file("core/src"), rootProject.file("core/CMakeLists.txt"), rootProject.file("app/src/main/cpp/jni.cpp"))
     inputs.files(fileTree(rootProject.file("web/core")) { exclude("build/**", "out/**") })
     outputs.dir(coreOut)
+    (rootProject.extra["occtRoot"] as String).takeIf { it.isNotEmpty() }?.let { environment("PM_OCCT_ROOT", it) }
     commandLine(rootProject.file("web/core/build.sh").absolutePath)
 }
 kotlin.sourceSets.named("wasmJsMain") { resources.srcDir(files(coreOut).builtBy(buildCore)) }

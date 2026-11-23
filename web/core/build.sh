@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the core as WebAssembly into web/core/out: parrotmetric-core.js and
-# .wasm. OCCT is built for it first (core/build/occt/wasm), which takes a while
+# .wasm. OCCT is built for it first (core/build/occt/wasm, or under $PM_OCCT_ROOT), which takes a while
 # the first time.
 set -e
 # The SDK's CMake and Ninja, as the app build uses.
@@ -18,7 +18,7 @@ command -v ccache >/dev/null && launcher="-DCMAKE_C_COMPILER_LAUNCHER=ccache -DC
 # it if the copy was made from a different OCCT.
 top=$(cd "$root" && pwd -P)
 main=$(dirname "$(git -C "$top" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$top/.git")")
-if [ "$main" != "$top" ] && [ ! -f "$top/core/build/occt/wasm/.rev" ] && [ -f "$main/core/build/occt/wasm/.rev" ]; then
+if [ -z "${PM_OCCT_ROOT:-}" ] && [ "$main" != "$top" ] && [ ! -f "$top/core/build/occt/wasm/.rev" ] && [ -f "$main/core/build/occt/wasm/.rev" ]; then
     mkdir -p "$top/core/build/occt"
     cp -a "$main/core/build/occt/wasm" "$top/core/build/occt/"
 fi

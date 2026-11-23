@@ -122,7 +122,7 @@ Get the submodules first:
 
     git submodule update --init --depth 1
 
-Each target builds Open CASCADE for itself the first time, which takes a while. It's kept in core/build/occt and reused after that.
+Each target builds Open CASCADE for itself the first time, which takes a while. It's kept in core/build/occt (or under PM_OCCT_ROOT, which the build sets from parrotmetric.buildRoot) and reused after that.
 
 Android, 64-bit (arm64), and with -Parm32 the 32-bit build (armv7). Debug builds add x86_64 or x86, for emulators:
 

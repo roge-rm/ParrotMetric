@@ -18,7 +18,15 @@ if(ANDROID)
 elseif(NOT PM_OCCT_TARGET)
     set(PM_OCCT_TARGET host)
 endif()
-set(PM_OCCT_DIR ${CMAKE_CURRENT_LIST_DIR}/build/occt/${PM_OCCT_TARGET} CACHE PATH "OCCT install to link against")
+# PM_OCCT_ROOT (CMake or environment variable) is where build-occt.sh put them, core/build by default.
+if(NOT PM_OCCT_ROOT)
+    if(DEFINED ENV{PM_OCCT_ROOT} AND NOT "$ENV{PM_OCCT_ROOT}" STREQUAL "")
+        set(PM_OCCT_ROOT $ENV{PM_OCCT_ROOT})
+    else()
+        set(PM_OCCT_ROOT ${CMAKE_CURRENT_LIST_DIR}/build)
+    endif()
+endif()
+set(PM_OCCT_DIR ${PM_OCCT_ROOT}/occt/${PM_OCCT_TARGET} CACHE PATH "OCCT install to link against")
 set(third_party ${CMAKE_CURRENT_LIST_DIR}/../third_party)
 
 # NO_CMAKE_FIND_ROOT_PATH: the NDK toolchain would otherwise look only in its sysroot.

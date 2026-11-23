@@ -62,6 +62,9 @@ for (runtime in listOf(debAmd64Runtime, debArm64Runtime, windowsX64Runtime)) {
 val nativeDir = layout.projectDirectory.dir("native")
 val nativeOut = layout.buildDirectory.dir("native")
 val root: String = rootProject.projectDir.absolutePath
+/** Where OCCT is built: PM_OCCT_ROOT for build-occt.sh and CMake, empty for core/build. */
+val occtRoot = rootProject.extra["occtRoot"] as String
+val occtEnv = if (occtRoot.isNotEmpty()) "PM_OCCT_ROOT='$occtRoot' " else ""
 val coreSources = listOf(rootProject.file("core/src"), rootProject.file("core/CMakeLists.txt"), rootProject.file("app/src/main/cpp/jni.cpp"))
 
 val ccache: Boolean = File("/usr/bin/ccache").canExecute()
@@ -77,8 +80,8 @@ val buildCore = tasks.register<Exec>("buildCore") {
     environment("PATH", "$sdkCmake:${System.getenv("PATH")}")
     commandLine(
         "sh", "-c",
-        "core/scripts/build-occt.sh host && " +
-            "cmake -S desktop/native -B '$out' -G Ninja -DCMAKE_BUILD_TYPE=Release $launcher >/dev/null && cmake --build '$out' -j 10",
+        "${occtEnv}core/scripts/build-occt.sh host && " +
+            "${occtEnv}cmake -S desktop/native -B '$out' -G Ninja -DCMAKE_BUILD_TYPE=Release $launcher >/dev/null && cmake --build '$out' -j 10",
     )
     workingDir = rootProject.projectDir
 }
@@ -87,7 +90,12 @@ val buildCore = tasks.register<Exec>("buildCore") {
 fun containerArgs(image: String): String {
     val cache = File(System.getProperty("user.home"), ".cache/ccache-containers/$image")
     if (ccache) cache.mkdirs()
-    return "-v '$root':'$root' -w '$root'" + if (ccache) " -v '$cache':/ccache -e CCACHE_DIR=/ccache" else ""
+    val occtMount = if (occtRoot.isNotEmpty()) {
+        // The container sees the whole build root, for the module's native output as well.
+        val mount = File(occtRoot).parentFile.also { it.mkdirs() }.path
+        "-v '$mount':'$mount' -e PM_OCCT_ROOT='$occtRoot' "
+    } else ""
+    return occtMount + "-v '$root':'$root' -w '$root'" + if (ccache) " -v '$cache':/ccache -e CCACHE_DIR=/ccache" else ""
 }
 
 /** The command that runs [script] in the build container made from native/Dockerfile.[name]. */

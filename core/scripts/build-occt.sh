@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the parts of OpenCASCADE we use as static libraries and installs them
-# in core/build/occt/<target>. Target is "host", an Android ABI (arm64-v8a,
+# in core/build/occt/<target> (or $PM_OCCT_ROOT/occt/<target>). Target is "host", an Android ABI (arm64-v8a,
 # x86_64, armeabi-v7a, x86) with the NDK's path, or any other name with a
 # CMake toolchain file, for the desktop and browser builds. Does nothing if
 # that install is already there and the submodule hasn't moved.
@@ -14,8 +14,10 @@ target=$1
 second=${2:-}
 here=$(cd "$(dirname "$0")/.." && pwd)
 src=$here/../third_party/occt
-out=$here/build/occt/$target
-work=$here/build/occt-work/$target
+# PM_OCCT_ROOT moves the build out of core/build.
+root=${PM_OCCT_ROOT:-$here/build}
+out=$root/occt/$target
+work=$root/occt-work/$target
 # The modelling and file format toolkits. OCCT's CMake adds what they depend on.
 # The file formats pull in its viewer toolkits too, built here without FreeType or
 # OpenGL, and the linker drops what we don't call.
