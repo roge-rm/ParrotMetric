@@ -1512,7 +1512,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_rm_parrotmetric_Core_exportBodies(JNIEnv* 
 JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_show(JNIEnv* env, jobject, jlongArray handles, jdoubleArray planes,
                                                          jintArray curveCounts, jintArray kinds, jintArray ids, jdoubleArray nums,
                                                          jdoubleArray constructionPlanes, jdoubleArray axes, jdoubleArray points, jintArray colours,
-                                                         jdoubleArray canvasNumbers, jboolean refit) {
+                                                         jdoubleArray canvasNumbers, jboolean refit, jboolean preview) {
     auto cv = doubles(env, canvasNumbers);
     auto cp = doubles(env, constructionPlanes);
     auto ax = doubles(env, axes);
@@ -1591,18 +1591,21 @@ JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_show(JNIEnv* env, jobject, 
     double half = box.IsVoid() ? 25.0 : std::max(15.0, std::sqrt(box.SquareExtent()) * 0.4);
     for (size_t i = 0; i + 8 < cp.size(); i += 9) {
         meshes.push_back(displayPlane(cp.data() + i, half));
+        meshes.back().construction = true;
         Shown sh;
         sh.plane = int(i / 9);
         nextShown.push_back(std::move(sh));
     }
     for (size_t i = 0; i + 5 < ax.size(); i += 6) {
         meshes.push_back(displayAxis(ax.data() + i, half * 1.3));
+        meshes.back().construction = true;
         Shown sh;
         sh.plane = -2;  // Shown but not picked.
         nextShown.push_back(std::move(sh));
     }
     for (size_t i = 0; i + 2 < pts.size(); i += 3) {
         meshes.push_back(displayPoint(pts.data() + i, half * 0.06));
+        meshes.back().construction = true;
         Shown sh;
         sh.plane = -2;
         nextShown.push_back(std::move(sh));
@@ -1610,6 +1613,7 @@ JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_show(JNIEnv* env, jobject, 
     std::lock_guard<std::mutex> g(lock);
     for (const auto& m : threadMarks) {
         meshes.push_back(m);
+        meshes.back().construction = true;
         Shown sh;
         sh.plane = -2;
         nextShown.push_back(std::move(sh));
@@ -1618,7 +1622,7 @@ JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_show(JNIEnv* env, jobject, 
     shownBodies = bodies;
     shownTriangles = triangles;
     selection.clear();
-    renderer.setBodies(std::move(meshes), refit);
+    renderer.setBodies(std::move(meshes), refit, preview);
     // Pictures: their key, four corners and opacity.
     std::vector<pm::Canvas> canvases;
     for (size_t i = 0; i + 13 < cv.size(); i += 14) {

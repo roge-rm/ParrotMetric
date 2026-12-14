@@ -46,6 +46,8 @@ struct DisplayMesh {
     int finish = 0;
     // Drawn a touch behind its true place, so sketches on it are seen and tapped first (construction planes).
     bool behind = false;
+    /** Construction planes, axes, points and thread marks: drawn, but left out of what the view frames. */
+    bool construction = false;
 
     size_t vertexCount() const { return positions.size() / 3; }
 };

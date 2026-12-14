@@ -81,6 +81,8 @@ class PadInset {
     var height by mutableIntStateOf(0)
     var users by mutableIntStateOf(0)
     var scroll: ScrollState? = null
+    /** Where the column was left by the last field's scroll above the pad; null if none has scrolled it. */
+    var settled: Int? = null
     /** The scrolling area's top and bottom in the window, pixels. */
     var viewTop by mutableIntStateOf(0)
     var viewBottom by mutableIntStateOf(0)
@@ -170,8 +172,21 @@ fun PadColumn(
     val lifted = LocalPadLift.current != null
     // The room stays a moment after a field gives up the pad, as the next field takes it straight over.
     var room by remember { mutableStateOf(false) }
+    // Where the column was scrolled before the pad came up, so it goes back there however the pad closes.
+    var before by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(inset.users) {
-        if (inset.users > 0) room = true else { delay(250); room = false }
+        if (inset.users > 0) {
+            room = true
+            if (before == null) before = state.value
+        } else {
+            delay(250)
+            room = false
+            // Only if nobody has scrolled the column since the field put itself above the pad.
+            val back = before
+            if (back != null && inset.settled == state.value && !state.isScrollInProgress) state.animateScrollTo(back.coerceAtMost(state.maxValue))
+            before = null
+            inset.settled = null
+        }
     }
     CompositionLocalProvider(LocalPadInset provides inset) {
         Column(
@@ -269,6 +284,7 @@ fun NumberField(
                 (windowHeight - inset.height).toFloat(), with(density) { 8.dp.toPx() },
             )
             if (d != 0f) state.animateScrollBy(d)
+            inset.settled = state.value
         }
     }
     // Known to the panel, so ✓ can go on to the next field in it.

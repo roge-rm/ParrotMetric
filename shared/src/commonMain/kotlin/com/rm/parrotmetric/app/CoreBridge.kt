@@ -221,7 +221,7 @@ class CoreViewport(private val core: NativeCore, private val gl: (() -> Unit) ->
     override fun show(
         bodies: List<Long>, sketches: List<Pair<SketchPlane, List<ProfileCurve>>>,
         planes: List<SketchPlane>, axes: List<Pair<Vec3, Vec3>>, points: List<Vec3>, colours: List<Int>,
-        canvases: List<com.rm.parrotmetric.design.PlacedCanvas>, refit: Boolean,
+        canvases: List<com.rm.parrotmetric.design.PlacedCanvas>, refit: Boolean, preview: Boolean,
     ) {
         val canvasNumbers = canvases.flatMap { c -> listOf(c.featureId.toDouble()) + c.corners.flatMap { listOf(it.x, it.y, it.z) } + c.opacity }.toDoubleArray()
         val all = sketches.flatMap { it.second }
@@ -230,7 +230,7 @@ class CoreViewport(private val core: NativeCore, private val gl: (() -> Unit) ->
         val construction = planes.flatMap { it.numbers().asList() }.toDoubleArray()
         val axisNumbers = axes.flatMap { (p, d) -> listOf(p.x, p.y, p.z, d.x, d.y, d.z) }.toDoubleArray()
         core.show(bodies.toLongArray(), sketchPlanes, IntArray(sketches.size) { sketches[it].second.size }, c.kinds, c.ids, c.nums, construction, axisNumbers,
-            points.flatMap { listOf(it.x, it.y, it.z) }.toDoubleArray(), colours.toIntArray(), canvasNumbers, refit)
+            points.flatMap { listOf(it.x, it.y, it.z) }.toDoubleArray(), colours.toIntArray(), canvasNumbers, refit, preview)
         gl {}
     }
 

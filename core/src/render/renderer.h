@@ -104,7 +104,8 @@ public:
     /** Replaces what's shown. Uploaded on the next draw. */
     /** The pictures to show on planes, in place of any before. Any thread, under the caller's lock. */
     void setCanvases(std::vector<Canvas> canvases);
-    void setBodies(std::vector<DisplayMesh> bodies, bool refit);
+    /** [preview] is a panel's preview: shown, but not framed if it grows, nor taken as the model's size for that. */
+    void setBodies(std::vector<DisplayMesh> bodies, bool refit, bool preview = false);
     void setSelection(const std::vector<Pick>& selection);
     /** What the pointer is over, lit lighter than the selection; a Pick of None for nothing. True if it changed. */
     bool setHover(const Pick& hover);
@@ -235,6 +236,8 @@ private:
     bool hasBox_ = false;
     // An empty design is framed for a part about 80 mm across, a usual size for a print.
     float radius_ = 40;
+    float reach_ = 0;  // From centre_ to the farthest thing shown, planes, axes and pictures too, for the clipping planes.
+    void updateReach();
     float target_[3] = {0, 0, 0};
     float yaw_ = -0.9f, pitch_ = 0.45f;
     float zoom_ = 1;  // 1 frames the whole model; larger is closer.

@@ -62,11 +62,14 @@ interface Viewport {
     fun bodyOffsets(offsets: Map<Long, Vec3>) {}
     /** The point on a shown mesh body under the last tap, and its place among the bodies shown; null if there's none or it was asked for already. */
     fun tappedMeshPoint(): Pair<Vec3, Int>? = null
-    /** Shows these bodies, these sketches with their areas pickable, and construction planes, axes and points. Clears the selection. */
+    /**
+     * Shows these bodies, these sketches with their areas pickable, and construction planes, axes and points. Clears the selection.
+     * [preview] is an open panel's preview, which the view doesn't frame when it grows.
+     */
     fun show(
         bodies: List<Long>, sketches: List<Pair<SketchPlane, List<ProfileCurve>>>,
         planes: List<SketchPlane>, axes: List<Pair<Vec3, Vec3>>, points: List<Vec3>, colours: List<Int>,
-        canvases: List<com.rm.parrotmetric.design.PlacedCanvas>, refit: Boolean,
+        canvases: List<com.rm.parrotmetric.design.PlacedCanvas>, refit: Boolean, preview: Boolean = false,
     )
     /** Reads a picture and keeps it under key for canvases; its width and height in pixels, or null if it can't be read. */
     fun canvasImage(key: Int, bytes: ByteArray): IntArray?
@@ -1066,6 +1069,8 @@ class DesignEditor(
     private var pendingRefit = false
     /** The display was just replaced, clearing the selection, and the panel's picks aren't back on it yet. */
     @kotlin.concurrent.Volatile private var redrawing = false
+    /** Edges and faces already taken from the view's selection since the display was replaced. */
+    @kotlin.concurrent.Volatile private var redrawTaken: Pair<List<String>, List<String>> = emptyList<String>() to emptyList()
 
     /** Rebuilds what's active, with the open panel's feature in place if it has one. */
     fun rebuild(refit: Boolean = false) {
@@ -1104,12 +1109,14 @@ class DesignEditor(
                         shownBodies = visible
                         // Until the panel's picks are put back, a tap adds to them rather than starting afresh.
                         redrawing = draft != null
+                        redrawTaken = emptyList<String>() to emptyList()
                         viewport.setAreasFirst(draft is LoftDraft)
                         viewport.bodyOffsets(explodeOffsets(visible))
                         viewport.threadMarks(b.threads.mapNotNull { t -> visible.firstOrNull { t.face in kernel.faceNames(it.handle) }?.let { it.handle to t } })
                         viewport.show(
                             visible.map { it.handle }, shown.map { it.second to it.first.sketch.profileCurves() },
                             planeFeatures.map { b.sketchPlanes.getValue(it.id) }, b.axes.values.toList(), b.points.values.toList(), visible.map { tintOf(it.label) }, canvasesToShow(b), refit,
+                            preview = draft != null,
                         )
                         shownPlanes = planeFeatures
                         Triple(b, shown.map { it.first }, draft)
@@ -1929,6 +1936,15 @@ class DesignEditor(
         if (d == null) takeSelection(null) else panelHistory.recordPicks(d, d.picks, { draftChanged() }) { takeSelection(d) }
     }
 
+    /**
+     * Until the panel's picks are put back on a fresh display, the view's selection holds only what was tapped since:
+     * each pick that came or went between [before] and [after] toggles it in [picks], so a tap can add or take away.
+     */
+    private fun toggled(picks: List<String>, before: List<String>, after: List<String>): List<String> {
+        val changed = (after - before.toSet()) + (before - after.toSet())
+        return picks.filter { it !in changed } + changed.filter { it !in picks }
+    }
+
     /** Takes the view's selection into the open draft [d], as its picks. */
     private fun takeSelection(d: FeatureDraft?) {
         when (d) {
@@ -2013,7 +2029,10 @@ class DesignEditor(
                     if (face != null) return
                 }
                 if (picked.isEmpty()) {
-                    d.regions = emptyList()
+                    if (d.regions.isNotEmpty()) {
+                        d.regions = emptyList()
+                        rebuild()
+                    }
                     return
                 }
                 val sketch = shownSketches.getOrNull(picked[0].first) ?: return
@@ -2026,14 +2045,36 @@ class DesignEditor(
                 joinOnFace(d)
                 rebuild()
             }
-            is EdgeDraft -> d.edges = viewport.selectedEdges()
+            is EdgeDraft -> {
+                val edges = viewport.selectedEdges()
+                val now = if (redrawing) {
+                    val (taken, faces) = redrawTaken
+                    redrawTaken = edges to faces
+                    toggled(d.edges, taken, edges)
+                } else edges
+                if (now != d.edges) {
+                    d.edges = now
+                    rebuild()
+                }
+            }
             is FaceDraft -> {
                 val faces = viewport.selectedFaces().map { it.second }.filter { it.isNotEmpty() }
                 if (d.second && d.pickingPivot) {
                     faces.lastOrNull()?.let { d.neutral = it }
                     d.pickingPivot = false
                     viewport.select(emptyList(), emptyList())
-                } else d.faces = faces
+                    rebuild()
+                } else {
+                    val now = if (redrawing) {
+                        val (edges, taken) = redrawTaken
+                        redrawTaken = edges to faces
+                        toggled(d.faces, taken, faces)
+                    } else faces
+                    if (now != d.faces) {
+                        d.faces = now
+                        rebuild()
+                    }
+                }
             }
             is AlignDraft -> {
                 alignPicks(d)

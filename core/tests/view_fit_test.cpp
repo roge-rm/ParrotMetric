@@ -1,3 +1,4 @@
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "render/view_fit.h"
@@ -33,4 +34,62 @@ TEST_CASE("a box grew only when it reaches past the old one") {
     CHECK_FALSE(boxGrew(inLo, inHi, oldLo, oldHi));
     float outLo[3] = {0, 0, 0}, outHi[3] = {10, 10, 25};
     CHECK(boxGrew(outLo, outHi, oldLo, oldHi));
+}
+
+TEST_CASE("the framed box goes round the bodies, not the planes and axes") {
+    DisplayMesh body;
+    body.body = true;
+    body.positions = {0, 0, 0, 10, 10, 10};
+    DisplayMesh axis;
+    axis.construction = true;
+    axis.edges.push_back({{5, 5, -40, 5, 5, 60}});
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    REQUIRE(modelBox({body, axis}, lo, hi));
+    CHECK(lo[2] == 0);
+    CHECK(hi[2] == 10);
+}
+
+TEST_CASE("a sketch far from the body is framed with it") {
+    DisplayMesh body;
+    body.body = true;
+    body.positions = {0, 0, 0, 10, 10, 10};
+    DisplayMesh sketch;
+    sketch.edges.push_back({{0, 0, 300, 20, 0, 300}});
+    DisplayMesh plane;
+    plane.construction = true;
+    plane.positions = {-500, -500, 0, 500, 500, 0};
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    REQUIRE(modelBox({body, sketch, plane}, lo, hi));
+    CHECK(hi[2] == 300);
+    CHECK(hi[0] == 20);
+    CHECK(lo[0] == 0);
+}
+
+TEST_CASE("with only construction geometry the framed box takes it in") {
+    DisplayMesh plane;
+    plane.construction = true;
+    plane.positions = {-25, -25, 0, 25, 25, 0};
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    REQUIRE(modelBox({plane}, lo, hi));
+    CHECK(hi[0] == 25);
+}
+
+TEST_CASE("with no bodies the framed box takes in everything") {
+    DisplayMesh sketch;
+    sketch.edges.push_back({{0, 0, 0, 20, 0, 0}});
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    REQUIRE(modelBox({sketch}, lo, hi));
+    CHECK(hi[0] == 20);
+    float lo2[3] = {1e30f, 1e30f, 1e30f}, hi2[3] = {-1e30f, -1e30f, -1e30f};
+    CHECK_FALSE(modelBox({}, lo2, hi2));
+}
+
+TEST_CASE("the camera stays put when what's framed changes size") {
+    // The distance is the radius over the zoom.
+    float zoom = 1.5f;
+    float z = steadyZoom(zoom, 20, 50);
+    CHECK(50 / z == Catch::Approx(20 / zoom));
+    float back = steadyZoom(z, 50, 20);
+    CHECK(back == Catch::Approx(zoom));
+    CHECK(steadyZoom(2, 0, 10) == 2);
 }

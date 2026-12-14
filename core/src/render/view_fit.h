@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
+
+#include "display/display_mesh.h"
 
 namespace pm {
 
@@ -28,6 +31,44 @@ inline bool boxGrew(const float lo[3], const float hi[3], const float oldLo[3], 
     for (int k = 0; k < 3; ++k)
         if (lo[k] < oldLo[k] - eps || hi[k] > oldHi[k] + eps) return true;
     return false;
+}
+
+/** Widens lo..hi to take in the x, y, z points in xyz. True if there were any. */
+inline bool takePoints(const std::vector<float>& xyz, float lo[3], float hi[3]) {
+    bool any = false;
+    for (size_t i = 0; i + 2 < xyz.size(); i += 3) {
+        any = true;
+        for (int k = 0; k < 3; ++k) {
+            lo[k] = std::min(lo[k], xyz[i + k]);
+            hi[k] = std::max(hi[k], xyz[i + k]);
+        }
+    }
+    return any;
+}
+
+/**
+ * The box the view frames: round the bodies and sketches, leaving out construction planes, axes, points
+ * and thread marks, which are sized to the model. With nothing but those it takes them in.
+ * True if there's anything to frame.
+ */
+inline bool modelBox(const std::vector<DisplayMesh>& meshes, float lo[3], float hi[3]) {
+    bool any = false;
+    for (int pass = 0; pass < 2 && !any; ++pass)
+        for (const auto& m : meshes) {
+            if (pass == 0 && m.construction) continue;
+            any = takePoints(m.positions, lo, hi) || any;
+            for (const auto& e : m.edges) any = takePoints(e.points, lo, hi) || any;
+        }
+    return any;
+}
+
+/**
+ * The zoom that keeps the camera where it is when what's framed changes size from oldRadius to newRadius,
+ * as the camera's distance is the radius over the zoom.
+ */
+inline float steadyZoom(float zoom, float oldRadius, float newRadius) {
+    if (!(oldRadius > 0) || !(newRadius > 0)) return zoom;
+    return std::clamp(zoom * newRadius / oldRadius, 0.01f, 1000.0f);
 }
 
 }  // namespace pm

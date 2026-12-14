@@ -368,7 +368,7 @@ void Renderer::surfaceChanged(int width, int height) {
     glViewport(0, 0, width_, height_);
 }
 
-void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit) {
+void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit, bool preview) {
     bodies_ = std::move(bodies);
     bodiesDirty_ = true;
     selection_.clear();
@@ -378,26 +378,13 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit) {
         if (b.body)
             for (size_t i = 2; i < b.positions.size(); i += 3) bedZ_ = std::min(bedZ_, b.positions[i]);
     float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
-    bool any = false;
-    auto take = [&](const std::vector<float>& xyz) {
-        for (size_t i = 0; i + 2 < xyz.size(); i += 3) {
-            any = true;
-            for (int k = 0; k < 3; ++k) {
-                lo[k] = std::min(lo[k], xyz[i + k]);
-                hi[k] = std::max(hi[k], xyz[i + k]);
-            }
-        }
-    };
-    // Faces, and edges too, so a sketch of open lines with no area is framed as well.
-    for (const auto& b : bodies_) {
-        take(b.positions);
-        for (const auto& e : b.edges) take(e.points);
-    }
+    bool any = pm::modelBox(bodies_, lo, hi);
     if (sculpt_) {
         auto box = sculpt_->bounds();
         std::vector<float> corners{box[0], box[1], box[2], box[3], box[4], box[5]};
-        take(corners);
+        any = pm::takePoints(corners, lo, hi) || any;
     }
+    float oldRadius = radius_;
     bool frameGrown = false;
     if (any) {
         float d2 = 0;
@@ -406,8 +393,13 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit) {
             d2 += (hi[k] - lo[k]) * (hi[k] - lo[k]);
         }
         radius_ = std::max(std::sqrt(d2) * 0.5f, 0.1f);
+        // The camera stays where it is: the distance goes by the radius, so the zoom follows it.
+        zoom_ = pm::steadyZoom(zoom_, oldRadius, radius_);
+        from_.zoom = pm::steadyZoom(from_.zoom, oldRadius, radius_);
+        to_.zoom = pm::steadyZoom(to_.zoom, oldRadius, radius_);
         // A model that grows past the view is framed; one still in view, or one that didn't grow, stays put.
-        if (hasBox_ && !refit && pm::boxGrew(lo, hi, boxLo_, boxHi_)) {
+        // A panel's preview is neither framed nor kept as the model's box, so Done frames it if it grew.
+        if (!preview && hasBox_ && !refit && pm::boxGrew(lo, hi, boxLo_, boxHi_)) {
             float vp[16], normal[9];
             // A view still easing in is judged where it's going, not where it is now.
             if (moving_) {
@@ -429,15 +421,28 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit) {
             frameGrown = !pm::boxInView(vp, lo, hi, -1 + 2 * covered_[0] / w + margin, -1 + 2 * covered_[3] / h + margin,
                                         1 - 2 * covered_[2] / w - margin, 1 - 2 * covered_[1] / h - margin);
         }
-        std::copy(lo, lo + 3, boxLo_);
-        std::copy(hi, hi + 3, boxHi_);
-        hasBox_ = true;
+        if (!preview) {
+            std::copy(lo, lo + 3, boxLo_);
+            std::copy(hi, hi + 3, boxHi_);
+            hasBox_ = true;
+        }
     } else {
         centre_[0] = centre_[1] = centre_[2] = 0;
         radius_ = 40;
-        hasBox_ = false;
+        zoom_ = pm::steadyZoom(zoom_, oldRadius, radius_);
+        from_.zoom = pm::steadyZoom(from_.zoom, oldRadius, radius_);
+        to_.zoom = pm::steadyZoom(to_.zoom, oldRadius, radius_);
+        if (!preview) hasBox_ = false;
     }
-    if (refit || frameGrown) fit();
+    updateReach();
+    if (refit) {
+        fit();
+    } else if (frameGrown) {
+        // Framing what grew only ever moves the camera back.
+        float zoom = moving_ ? to_.zoom : zoom_;
+        fit();
+        to_.zoom = std::min(to_.zoom, zoom);
+    }
 }
 
 void Renderer::setSelection(const std::vector<Pick>& selection) {
@@ -632,7 +637,8 @@ void Renderer::pan(float dx, float dy) {
 
 void Renderer::zoom(float factor) {
     moving_ = false;
-    zoom_ = std::clamp(zoom_ * factor, 0.05f, 40.0f);
+    // A zoom already past the usual range, kept steady as the model changed size, can still come back into it.
+    zoom_ = std::clamp(zoom_ * factor, std::min(0.05f, zoom_), std::max(40.0f, zoom_));
 }
 
 void Renderer::zoomAt(float factor, float x, float y) {
@@ -712,7 +718,7 @@ void Renderer::camera(float* vp, float* normal) const {
     float panned = std::sqrt((target_[0] - centre_[0]) * (target_[0] - centre_[0]) +
                              (target_[1] - centre_[1]) * (target_[1] - centre_[1]) +
                              (target_[2] - centre_[2]) * (target_[2] - centre_[2]));
-    float reach = radius_ * 1.5f + panned;
+    float reach = std::max(radius_ * 1.5f, reach_ * 1.05f) + panned;
     float near = std::max(distance - reach, distance * 0.01f), far = distance + reach;
     float proj[16] = {1 / (t * aspect), 0, 0, 0, 0, 1 / t, 0, 0, 0, 0, -(far + near) / (far - near), -1,
                       0, 0, -2 * far * near / (far - near), 0};
@@ -1136,13 +1142,36 @@ std::vector<Pick> Renderer::pickBox(float x0, float y0, float x1, float y1, bool
     return out;
 }
 
+void Renderer::updateReach() {
+    // Everything shown, for the clipping planes: an axis or a picture can reach past what's framed.
+    float lo[3] = {centre_[0], centre_[1], centre_[2]}, hi[3] = {centre_[0], centre_[1], centre_[2]};
+    for (const auto& b : bodies_) {
+        pm::takePoints(b.positions, lo, hi);
+        for (const auto& e : b.edges) pm::takePoints(e.points, lo, hi);
+    }
+    for (const auto& c : canvases_) pm::takePoints(std::vector<float>(c.corners, c.corners + 12), lo, hi);
+    if (sculpt_) {
+        auto box = sculpt_->bounds();
+        pm::takePoints(std::vector<float>{box[0], box[1], box[2], box[3], box[4], box[5]}, lo, hi);
+    }
+    float r2 = 0;
+    for (int k = 0; k < 3; ++k) {
+        float far = std::max(std::abs(lo[k] - centre_[k]), std::abs(hi[k] - centre_[k]));
+        r2 += far * far;
+    }
+    reach_ = std::sqrt(r2);
+}
+
 void Renderer::setCanvases(std::vector<Canvas> canvases) {
     canvases_ = std::move(canvases);
     canvasesDirty_ = true;
     // With nothing else to show, the view frames the pictures.
     bool bodies = false;
     for (const auto& b : bodies_) bodies = bodies || !b.positions.empty();
-    if (bodies || canvases_.empty()) return;
+    if (bodies || canvases_.empty()) {
+        updateReach();
+        return;
+    }
     float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
     for (const auto& c : canvases_)
         for (int k = 0; k < 12; ++k) {
@@ -1155,6 +1184,7 @@ void Renderer::setCanvases(std::vector<Canvas> canvases) {
         d2 += (hi[k] - lo[k]) * (hi[k] - lo[k]);
     }
     radius_ = std::max(std::sqrt(d2) * 0.5f, 0.1f);
+    updateReach();
 }
 
 void Renderer::drawCanvases(const float* vp) {

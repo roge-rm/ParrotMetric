@@ -60,7 +60,7 @@ JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_retain(JNIEnv*, jobject, jl
 JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_release(JNIEnv*, jobject, jlong);
 JNIEXPORT jboolean JNICALL Java_com_rm_parrotmetric_Core_isMesh(JNIEnv*, jobject, jlong);
 JNIEXPORT jbyteArray JNICALL Java_com_rm_parrotmetric_Core_exportBodies(JNIEnv*, jobject, jlongArray, jobjectArray, jintArray, jint, jint);
-JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_show(JNIEnv*, jobject, jlongArray, jdoubleArray, jintArray, jintArray, jintArray, jdoubleArray, jdoubleArray, jdoubleArray, jdoubleArray, jintArray, jdoubleArray, jboolean);
+JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_show(JNIEnv*, jobject, jlongArray, jdoubleArray, jintArray, jintArray, jintArray, jdoubleArray, jdoubleArray, jdoubleArray, jdoubleArray, jintArray, jdoubleArray, jboolean, jboolean);
 JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_selectedPlanes(JNIEnv*, jobject);
 JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_measure(JNIEnv*, jobject);
 JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_setSection(JNIEnv*, jobject, jboolean, jdouble, jdouble, jdouble, jdouble, jdouble, jdouble);
@@ -683,7 +683,8 @@ void dispatch(int call, Reader& in, Writer& out, JNIEnv* env) {
             auto a9 = in.ints();
             auto a10 = in.doubles();
             auto a11 = in.boolean();
-            Java_com_rm_parrotmetric_Core_show(env, nullptr, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
+            auto a12 = in.boolean();
+            Java_com_rm_parrotmetric_Core_show(env, nullptr, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12);
             break;
         }
         case 57: {  // selectedPlanes

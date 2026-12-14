@@ -549,7 +549,7 @@ object WebCore : NativeCore {
         return call(55, args).bytes()
     }
 
-    override fun show(bodies: LongArray, planes: DoubleArray, curveCounts: IntArray, kinds: IntArray, ids: IntArray, nums: DoubleArray, constructionPlanes: DoubleArray, axes: DoubleArray, points: DoubleArray, colours: IntArray, canvases: DoubleArray, refit: Boolean) {
+    override fun show(bodies: LongArray, planes: DoubleArray, curveCounts: IntArray, kinds: IntArray, ids: IntArray, nums: DoubleArray, constructionPlanes: DoubleArray, axes: DoubleArray, points: DoubleArray, colours: IntArray, canvases: DoubleArray, refit: Boolean, preview: Boolean) {
         val args = Args()
         args.longs(bodies)
         args.doubles(planes)
@@ -563,6 +563,7 @@ object WebCore : NativeCore {
         args.ints(colours)
         args.doubles(canvases)
         args.boolean(refit)
+        args.boolean(preview)
         call(56, args)
     }
 
