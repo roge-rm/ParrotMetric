@@ -66,6 +66,18 @@ private fun dataFolder(): File {
     return base.apply { mkdirs() }
 }
 
+/**
+ * Turns off skiko's vsync on Linux when the screen gives no refresh rate, as on an X server with
+ * no monitor. Skiko then limits frames to 0 a second and the window never draws past the first frame.
+ */
+private fun vsyncWithoutRefreshRate() {
+    if (!System.getProperty("os.name").orEmpty().startsWith("Linux") || System.getProperty("skiko.vsync.enabled") != null) return
+    val rate = runCatching {
+        java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate
+    }.getOrDefault(60)
+    if (rate <= 0) System.setProperty("skiko.vsync.enabled", "false")
+}
+
 /** Whether the screen is too small for the usual window. */
 private fun smallScreen(): Boolean = runCatching {
     val bounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
@@ -233,6 +245,7 @@ private fun dropFiles(then: (String, ByteArray?, FileSink) -> Unit): Modifier = 
 )
 
 fun main(args: Array<String>) {
+    vsyncWithoutRefreshRate()
     val data = dataFolder()
     val scratch = File(System.getProperty("java.io.tmpdir"), "parrotmetric-" + System.getProperty("user.name")).apply { mkdirs() }
     Core.setScratchDirectory(scratch.path)

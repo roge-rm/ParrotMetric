@@ -4,13 +4,13 @@ The work from the UX review of 2026-12-13. On desktop and in the browser the app
 
 For how the code is laid out, how to build and the rules for text, read the top of `plans/missing-features.md`. Two rules matter here: never name other CAD programs anywhere, and run `python3 tools/gen_manual.py` after changing `manual/`.
 
-Status: milestones 1 (except thumbnails), 2, 3, 4, 5 and 6 done. 1 to 4 are committed (46fcf4f, 8faebaa, 906caa9, 1b5002c and the snap commit after it), milestone 5 commits ff5d874 to c26e171, milestone 6 commits 5cc2f87 onward, all compiled only. Milestone 7 is left for later. Milestone 3 was run once on desktop: shaders compile, hover shows on faces and edges, Ctrl+A in a field keeps the selection. The rest is only compiled.
+Status: milestones 1 (except thumbnails), 2, 3, 4, 5 and 6 done. 1 to 4 are committed (46fcf4f, 8faebaa, 906caa9, 1b5002c and the snap commit after it), milestone 5 commits ff5d874 to c26e171, milestone 6 commits 5cc2f87 to e2328cf, milestone 7 commits c2ba7e3 onward, all compiled only. Milestone 3 was run once on desktop: shaders compile, hover shows on faces and edges, Ctrl+A in a field keeps the selection. The rest is only compiled.
 
 How this work runs: one fresh `builder` agent per milestone, briefed with this file. It compiles desktop, wasm and Android (`heavy build ./gradlew :shared:compileKotlinDesktop :desktop:compileKotlin :webApp:compileKotlinWasmJs :app:compileDebugKotlin`, plus `:desktop:buildCore` after core changes) and doesn't commit. The main session reads the diff and commits.
 
 Uncommitted import-panel work (ImportDraft in DesignEditor.kt and FeaturePanels.kt, model/ files, manual/07-meshes.md, its part of Manual.kt) isn't part of this plan and stays out of these commits. Split it out by rebuilding the index copy as HEAD plus the non-import changes (difflib on HEAD vs the working file, then `git update-index --cacheinfo`). Don't use `git apply --unidiff-zero` for it: it misplaced lines in 8faebaa, which doesn't compile on its own; 906caa9 fixes that. Before committing a split, compile the staged tree in a throwaway worktree under ~/.worktrees/ParrotMetric/.
 
-Running the desktop app for a check: :0 doesn't redraw it. Use your own `Xvfb :NNN -screen 0 1600x1000x24 +extension GLX +render`, with xdotool and ImageMagick `import`.
+Running the desktop app for a check: it runs on :0 now (see the bug below), but the window can take up to a minute to appear there while skiko waits on the desktop portal. Or use your own `Xvfb :NNN -screen 0 1600x1000x24 +extension GLX +render`, with xdotool and ImageMagick `import`.
 
 ## 1. Window basics
 
@@ -119,12 +119,12 @@ Chain: the Chain button in the selection chip adds the edges running on smoothly
 
 ## 7. Later
 
-- Drag handles in the view for extrude distance, press pull and fillet size.
+- Drag handles in the view for extrude distance, press pull and fillet size. Done (compiled, unit test run): `ui/design/DragHandles.kt`, core `handlePlace`. No handle for Through all, Up to, surface extrudes, Chamfer, or Fillet's Start to end and Across.
 - A mouse style setting with a few common orbit, pan and zoom layouts. Done (compiled, unit test run): `ui/MouseStyle.kt`, Settings screen when there's a mouse.
 
 ## Bugs found during the review
 
-- On the hidden X server :0 the desktop window stays on the launch splash and never redraws, with GL and with `SKIKO_RENDER_API=SOFTWARE`. It runs fine on Xvfb. Find out whether it's the app or that display.
+- On the hidden X server :0 the desktop window stays on the launch splash and never redraws, with GL and with `SKIKO_RENDER_API=SOFTWARE`. It runs fine on Xvfb. Fixed: :0 has no monitor, so it reports a refresh rate of 0, and skiko on Linux then limits frames to 0 a second. `desktop/.../Main.kt` turns skiko's vsync off when the rate is 0. Checked on :0.
 
 ## Before release
 
