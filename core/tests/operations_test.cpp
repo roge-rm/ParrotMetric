@@ -332,6 +332,20 @@ TEST_CASE("a chamfer can take two distances, or a distance and an angle") {
     CHECK_THROWS(chamfer(2, box, {"F1.end|F1.s1"}, 2, ChamferKind::DistanceAngle, M_PI / 2));
 }
 
+TEST_CASE("a move with no tag keeps each face's name") {
+    NamedShape box = extrude(1, top, rectangle(10, 10), {{{1, 2, 3, 4}, 5, 5}}, 10, 0);
+    // Twice the size, turned so z goes to y, and moved.
+    const double m[12] = {2, 0, 0, 5, 0, 0, -2, 0, 0, 2, 0, 1};
+    NamedShape out = transformed(2, box, m, "");
+    CHECK(volume(out) == Catch::Approx(8000));
+    auto before = box.faceNames(), after = out.faceNames();
+    std::sort(before.begin(), before.end());
+    std::sort(after.begin(), after.end());
+    CHECK(before == after);
+    NamedShape rounded = fillet(3, out, {"F1.end|F1.s1"}, 1);
+    CHECK(volume(rounded) < volume(out));
+}
+
 TEST_CASE("a solid can be scaled unevenly") {
     NamedShape box = extrude(1, top, rectangle(10, 10), {{{1, 2, 3, 4}, 5, 5}}, 10, 0);
     const double m[12] = {2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.5, 0};

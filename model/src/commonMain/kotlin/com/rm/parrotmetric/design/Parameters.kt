@@ -203,6 +203,12 @@ object Parametrics {
                 "u" -> f.copy(u = v)
                 "v" -> f.copy(v = v)
                 "angle" -> f.copy(angle = rad)
+                // Shown in percent.
+                "opacity" -> f.copy(opacity = (v / 100).coerceIn(0.05, 1.0))
+                else -> f
+            }
+            is ImportFeature -> when (field) {
+                "scale" -> ImportFeature(f.id, f.name, f.data, f.format, f.position, v, f.up)
                 else -> f
             }
             is PointFeature -> when (field) {

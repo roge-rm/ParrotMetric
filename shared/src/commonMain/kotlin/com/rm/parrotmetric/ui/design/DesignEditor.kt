@@ -673,8 +673,10 @@ class DesignEditor(
 
     fun importFile(name: String, data: ByteArray, format: Int) {
         if (format == 0 || format == 3 || format == 4) {
-            panel = ImportDraft(null, name, data, format)
-            rebuild(refit = true)
+            leavePanel {
+                panel = ImportDraft(null, name, data, format)
+                rebuild(refit = true)
+            }
             return
         }
         checkpoint()
@@ -2164,10 +2166,18 @@ class DesignEditor(
     /** How many areas the draft's sketch has. */
     fun areaCount(d: AreaDraft): Int = (design.feature(d.sketchId ?: return 0) as? SketchFeature)?.let { finder.find(it.sketch.profileCurves()).size } ?: 0
 
-    /** A value in the panel changed: show it. */
-    fun draftChanged() {
+    /** A value in the panel changed: show it, with [refit] framing the view again. */
+    fun draftChanged(refit: Boolean = false) {
         panelMessage = null
-        rebuild()
+        rebuild(refit = refit)
+    }
+
+    /** Sets a choice in the open panel's draft, so undo inside the panel takes it back. */
+    fun <T> choose(d: FeatureDraft, key: String, was: T, now: T, refit: Boolean = false, set: (T) -> Unit) {
+        if (was == now) return
+        panelHistory.record(d, key, { set(was); draftChanged(refit) }, { set(now); draftChanged(refit) })
+        set(now)
+        draftChanged(refit)
     }
 
     /** The open panel's value edits, for undo and redo inside it. */

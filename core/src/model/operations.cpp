@@ -852,13 +852,18 @@ NamedShape flattened(const NamedShape& body) {
     }
 }
 
+/** A moved face's name: the old one inside the step's, or with no [tag] the old one as it was. */
+std::string movedName(int id, const std::string& tag, const std::string& old) {
+    return tag.empty() ? old : prefix(id) + "." + tag + "(" + old + ")";
+}
+
 template <class Op>
 NamedShape named(int id, const NamedShape& body, Op& op, const std::string& tag) {
     NamedShape out;
     out.shape = op.Shape();
     for (TopExp_Explorer f(body.shape, TopAbs_FACE); f.More(); f.Next()) {
         const auto& moved = op.Modified(f.Current());
-        std::string name = prefix(id) + "." + tag + "(" + body.faceName(f.Current()) + ")";
+        std::string name = movedName(id, tag, body.faceName(f.Current()));
         for (const auto& m2 : moved) out.names.Bind(m2, name);
         if (moved.IsEmpty()) out.names.Bind(op.ModifiedShape(f.Current()), name);
     }
@@ -908,7 +913,7 @@ NamedShape transformed(int id, const NamedShape& body, const double m[12], const
         out.shape = op.Shape();
         for (TopExp_Explorer f(body.shape, TopAbs_FACE); f.More(); f.Next()) {
             const auto& moved = op.Modified(f.Current());
-            std::string name = prefix(id) + "." + tag + "(" + body.faceName(f.Current()) + ")";
+            std::string name = movedName(id, tag, body.faceName(f.Current()));
             for (const auto& m2 : moved) out.names.Bind(m2, name);
             if (moved.IsEmpty()) out.names.Bind(op.ModifiedShape(f.Current()), name);
         }

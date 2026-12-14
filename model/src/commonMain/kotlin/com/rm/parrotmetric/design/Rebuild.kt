@@ -462,7 +462,8 @@ class Rebuilder(private val kernel: Kernel) {
                 val bounds = kernel.bounds(h)
                 val m = f.placement(bounds)
                 if (f.position != ImportPosition.File || f.scale != 1.0 || f.up != Axis3.Z) {
-                    val placed = kernel.transform(f.id, h, m, "i")
+                    // No tag: the faces keep their names, so steps on them still find them.
+                    val placed = kernel.transform(f.id, h, m, "")
                     kernel.release(h)
                     h = placed
                 }

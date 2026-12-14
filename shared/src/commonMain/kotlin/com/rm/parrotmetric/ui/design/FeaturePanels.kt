@@ -575,7 +575,7 @@ private fun ImportSettings(editor: DesignEditor, d: DesignEditor.ImportDraft) {
     Text(d.label, fontSize = 14.sp, color = Palette.text)
     val positions = listOf("Keep file position", "Centre at origin", "Centre with base on Top")
     com.rm.parrotmetric.design.ImportPosition.entries.forEachIndexed { i, position ->
-        Row(Modifier.fillMaxWidth().clickable { d.position = position; editor.rebuild(refit = true) }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable { editor.choose(d, "position", d.position, position, refit = true) { d.position = it } }, verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = d.position == position, onClick = null)
             Text(positions[i], Modifier.padding(start = 8.dp, top = 9.dp, bottom = 9.dp), fontSize = 14.sp, color = Palette.text)
         }
@@ -583,11 +583,17 @@ private fun ImportSettings(editor: DesignEditor, d: DesignEditor.ImportDraft) {
     if (d.unitless) {
         Text("File units", fontSize = 13.sp, color = Palette.muted)
         val scales = listOf(1.0, 10.0, 1000.0, 25.4)
-        Segmented(listOf("mm", "cm", "m", "in"), scales.indexOf(d.scale)) { d.scale = scales[it]; editor.rebuild(refit = true) }
+        Segmented(listOf("mm", "cm", "m", "in"), scales.indexOf(d.scale)) {
+            d.exprs.remove("scale")
+            editor.choose(d, "scale", d.scale, scales[it], refit = true) { v -> d.scale = v }
+        }
     }
-    NumberRow(if (d.unitless) "mm per file unit" else "Scale", d.scale, if (d.unitless) "mm" else "×", allowNegative = false) { d.scale = it; editor.rebuild(refit = true) }
+    Field(editor, d, "scale", if (d.unitless) "mm per file unit" else "Scale", d.scale, if (d.unitless) "mm" else "×", allowNegative = false) {
+        d.scale = it
+        editor.draftChanged(refit = true)
+    }
     Text("File's up axis", fontSize = 13.sp, color = Palette.muted)
-    Segmented(Axis3.entries.map { it.name }, d.up.ordinal) { d.up = Axis3.entries[it]; editor.rebuild(refit = true) }
+    Segmented(Axis3.entries.map { it.name }, d.up.ordinal) { editor.choose(d, "up", d.up, Axis3.entries[it], refit = true) { v -> d.up = v } }
     if (!editor.busy && editor.panelProblem() == null) editor.built?.importSizes?.get(d.id)?.let { size ->
         fun text(v: Double) = (round(v * 100) / 100).toString().removeSuffix(".0")
         Text("Size: ${text(size.x)} × ${text(size.y)} × ${text(size.z)} mm", fontSize = 14.sp, color = Palette.muted)
@@ -603,7 +609,7 @@ private fun CanvasSettings(editor: DesignEditor, d: DesignEditor.CanvasDraft) {
     Field(editor, d, "u", "Centre x", d.u, "mm", allowNegative = true) { d.u = it; editor.draftChanged() }
     Field(editor, d, "v", "Centre y", d.v, "mm", allowNegative = true) { d.v = it; editor.draftChanged() }
     Field(editor, d, "angle", "Turned", d.degrees, "°", allowNegative = true) { d.degrees = it; editor.draftChanged() }
-    NumberRow("Shown", d.opacityPercent, "%", allowNegative = false) { d.opacityPercent = it.coerceIn(5.0, 100.0); editor.draftChanged() }
+    Field(editor, d, "opacity", "Shown", d.opacityPercent, "%", allowNegative = false) { d.opacityPercent = it.coerceIn(5.0, 100.0); editor.draftChanged() }
 }
 
 internal fun primitiveIcon(kind: PrimitiveKind) = when (kind) {

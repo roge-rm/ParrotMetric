@@ -302,6 +302,24 @@ class RebuildTest {
     }
 
     @Test
+    fun aPlacedStepImportKeepsItsFaceNames() {
+        val k = FakeKernel()
+        val built = Rebuilder(k).rebuild(listOf(ImportFeature(1, "part.step", byteArrayOf(1), 1, ImportPosition.Top, 2.0, Axis3.Y)))
+        assertTrue(built.errors.isEmpty())
+        // No tag asks the core to keep each face's name (see transformed in operations.cpp).
+        assertTrue("transform 1 " in k.calls)
+        assertEquals(listOf("F1.i0"), k.faceNames(built.bodies.single().handle))
+    }
+
+    @Test
+    fun importScaleAndCanvasShownTakeExpressions() {
+        val scaled = Parametrics.withValue(ImportFeature(1, "part.step", byteArrayOf(1), 1), "scale", 2.5) as ImportFeature
+        assertEquals(2.5, scaled.scale)
+        val canvas = CanvasFeature(2, "Canvas", PlaneRef.Fixed(SketchPlane.Front), byteArrayOf(1), 1.0, 100.0, 0.0, 0.0, 0.0, 0.5)
+        assertEquals(0.4, (Parametrics.withValue(canvas, "opacity", 40.0) as CanvasFeature).opacity, 1e-9)
+    }
+
+    @Test
     fun invalidImportScaleDoesNotReadTheFile() {
         for (scale in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
             val k = FakeKernel()

@@ -104,7 +104,7 @@ NamedShape draft(int id, const NamedShape& body, const std::vector<std::string>&
 /**
  * A moved copy of a body: m is a 3x4 matrix, rows of rotation then
  * translation, and may scale, unevenly too. Faces are named
- * F<id>.<tag>(<old name>).
+ * F<id>.<tag>(<old name>), or keep their names with an empty tag.
  */
 NamedShape transformed(int id, const NamedShape& body, const double m[12], const std::string& tag);
 
