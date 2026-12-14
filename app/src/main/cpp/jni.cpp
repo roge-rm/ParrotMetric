@@ -1705,7 +1705,13 @@ JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_faceEdges(JNIEnv* e
         std::string face = s.substr(tab + 1);
         if (b >= shown.size() || shown[b].sketch || shown[b].plane != -1) continue;
         for (const auto& edge : shown[b].edgeNames) {
-            size_t bar = edge.find('|');
+            // The two faces are split at the bar outside brackets: a fillet's face name has one inside.
+            size_t bar = std::string::npos;
+            for (size_t i = 0, depth = 0; i < edge.size(); ++i) {
+                if (edge[i] == '(') ++depth;
+                else if (edge[i] == ')' && depth > 0) --depth;
+                else if (edge[i] == '|' && depth == 0) { bar = i; break; }
+            }
             bool has = bar == std::string::npos ? edge == face : edge.substr(0, bar) == face || edge.substr(bar + 1) == face;
             if (has && std::find(out.begin(), out.end(), edge) == out.end()) out.push_back(edge);
         }

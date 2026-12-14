@@ -351,6 +351,8 @@ class AppController(
             selectedFaces = counts[0], selectedEdges = counts[1], selectedAreas = counts[2], selectedPlanes = counts[3],
             selectedCorners = counts.getOrElse(4) { 0 },
         )
+        // A click in the view replaces a step picked in the history list, so Delete and Enter don't act on it.
+        design.selectedStep = null
         design.selectionChanged()
     }
 

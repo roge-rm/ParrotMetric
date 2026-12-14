@@ -1,11 +1,13 @@
 package com.rm.parrotmetric.ui.design
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -48,6 +51,7 @@ import com.rm.parrotmetric.ui.ToolGroup
 import com.rm.parrotmetric.ui.Tools
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The step being dragged in the list, where it would land, and the roll-back marker's place while it's dragged. */
 private class ListDrag {
@@ -61,9 +65,10 @@ private class ListDrag {
 
 /**
  * The history as a list for the large layout: a step per row with its icon,
- * name, off and error state. A click opens the step, a double click renames
- * it, a right-click gives its menu, a drag moves it (where its neighbours
- * allow) and the orange marker drags to roll back.
+ * name, off and error state. A click picks the step and a double click opens
+ * it (a tap does both on touch), F2 and the menu rename it, a right-click or
+ * the ⋮ button gives its menu, a drag moves it (after a long press on touch;
+ * where its neighbours allow) and the orange marker drags to roll back.
  */
 @Composable
 fun HistoryList(design: DesignEditor, actions: ModelActions, modifier: Modifier = Modifier) {
@@ -113,7 +118,7 @@ private fun MarkerRow(design: DesignEditor, drag: ListDrag, marker: Int, total: 
                     val to = drag.marker
                     drag.marker = null
                     if (dragging && to != null) design.moveMarkerTo(to)
-                    else if (marker < total) design.leavePanel { design.rollTo(total - 1) }
+                    else if (marker < total) design.rollToEnd()
                 }
             }
         },
@@ -135,6 +140,7 @@ private fun HistoryRow(design: DesignEditor, actions: ModelActions, entry: Histo
     }
     val selected = design.selectedStep == entry.id
     val dragging = drag.step == entry.id
+    val menuPx = with(LocalDensity.current) { 34.dp.toPx() }
     Box {
         Row(
             Modifier.fillMaxWidth().height(sizes.listRow)
@@ -162,21 +168,53 @@ private fun HistoryRow(design: DesignEditor, actions: ModelActions, entry: Histo
                             if (down.type != PointerEventType.Press) continue
                             if (down.buttons.isSecondaryPressed) {
                                 down.changes.forEach { it.consume() }
-                                design.selectedStep = entry.id
+                                design.pickStep(entry.id)
                                 menu = true
                                 continue
                             }
-                            val range = design.design.moveRange(entry.id) ?: continue
+                            val first = down.changes.first()
+                            // The ⋮ button at the right has its own click.
+                            if (first.position.x > size.width - menuPx) continue
+                            val touch = first.type == PointerType.Touch
+                            val range = design.design.moveRange(entry.id)
+                            // On touch a row drags only after a long press, so a swipe scrolls the list.
+                            var dragReady = !touch && range != null
+                            if (touch) {
+                                var slid = 0f
+                                var up = false
+                                val held = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                    var result: Boolean? = null
+                                    while (result == null) {
+                                        val c = awaitPointerEvent().changes.first()
+                                        slid += abs(c.position.y - c.previousPosition.y)
+                                        if (!c.pressed) { up = true; result = true }
+                                        else if (slid > viewConfiguration.touchSlop) result = false
+                                    }
+                                    result
+                                }
+                                if (held == false) {
+                                    // A scroll: let the list have it.
+                                    while (awaitPointerEvent().changes.first().pressed) { }
+                                    continue
+                                }
+                                if (held == null) dragReady = range != null
+                                if (up) {
+                                    design.pickStep(entry.id)
+                                    (entry.error ?: entry.warning)?.let { design.message = it }
+                                    actions.openHistory(entry.id)
+                                    continue
+                                }
+                            }
                             var moved = 0f
                             var dragged = false
-                            var at = down.changes.first().uptimeMillis
+                            var at = first.uptimeMillis
                             while (true) {
                                 val e = awaitPointerEvent()
                                 val c = e.changes.first()
                                 moved += c.position.y - c.previousPosition.y
                                 at = c.uptimeMillis
-                                if (abs(moved) > viewConfiguration.touchSlop / 2) dragged = true
-                                if (dragged) {
+                                if (dragReady && abs(moved) > viewConfiguration.touchSlop / 2) dragged = true
+                                if (dragged && range != null) {
                                     drag.step = entry.id
                                     drag.target = (index + (moved / rowPx).roundToInt()).coerceIn(range.first, range.last)
                                     c.consume()
@@ -186,17 +224,17 @@ private fun HistoryRow(design: DesignEditor, actions: ModelActions, entry: Histo
                             val to = drag.target
                             drag.step = null
                             if (dragged) {
-                                if (to != index) design.leavePanel { design.moveStep(entry.id, to) }
+                                if (to != index) design.moveStepToPlaceOf(entry.id, to)
                             } else if (drag.lastId == entry.id && at - drag.lastAt < 400) {
                                 drag.lastId = -1
-                                design.selectedStep = entry.id
-                                design.renamingStep = entry.id
+                                design.pickStep(entry.id)
+                                (entry.error ?: entry.warning)?.let { design.message = it }
+                                actions.openHistory(entry.id)
                             } else {
                                 drag.lastId = entry.id
                                 drag.lastAt = at
-                                design.selectedStep = entry.id
+                                design.pickStep(entry.id)
                                 (entry.error ?: entry.warning)?.let { design.message = it }
-                                actions.openHistory(entry.id)
                             }
                         }
                     }
@@ -216,6 +254,10 @@ private fun HistoryRow(design: DesignEditor, actions: ModelActions, entry: Histo
                 color = if (entry.error != null) Palette.orange else Palette.text,
                 textDecoration = if (entry.off) TextDecoration.LineThrough else null,
             )
+            Box(
+                Modifier.width(26.dp).fillMaxHeight().clickable { design.pickStep(entry.id); menu = true },
+                contentAlignment = Alignment.Center,
+            ) { Text("\u22EE", fontSize = 16.sp, color = Palette.muted) }
         }
         DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
             MenuRow({ Text("Edit") }, onClick = { menu = false; actions.openHistory(entry.id) })
@@ -231,7 +273,7 @@ private fun HistoryRow(design: DesignEditor, actions: ModelActions, entry: Histo
                 { Text("Save as DXF…") },
                 onClick = { menu = false; design.sketchDxf(entry.id)?.let { text -> actions.saveFile("${entry.name}.dxf") { text.encodeToByteArray() } } },
             )
-            MenuRow({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.leavePanel { design.rollTo(index) } })
+            MenuRow({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.rollToStep(entry.id) })
             MenuRow({ Text(if (entry.off) "Turn on" else "Turn off") }, onClick = { menu = false; design.leavePanel { design.setOff(entry.id, !entry.off) } })
             MenuRow({ Text("Delete") }, onClick = { menu = false; design.leavePanel { design.delete(entry.id) } })
         }

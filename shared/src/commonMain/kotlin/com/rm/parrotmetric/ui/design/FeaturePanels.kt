@@ -787,7 +787,9 @@ fun NumberRow(
     fun apply() {
         val v = Expression.evaluate(field.text, names)
         bad = v == null || (!allowNegative && v <= 0)
-        if (!bad && (v != value || field.text != (expression ?: text(value)))) {
+        // The same number again, as typed with other digits, changes nothing and records nothing.
+        val same = v == value && (field.text == (expression ?: text(value)) || (expression == null && field.text.trim().toDoubleOrNull() != null))
+        if (!bad && !same) {
             kept.sent = v
             onChange(v!!, field.text)
         }

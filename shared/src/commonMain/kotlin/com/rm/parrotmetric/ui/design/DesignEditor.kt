@@ -808,7 +808,8 @@ class DesignEditor(
 
     /** Removes the step behind the picked body part, or the picked construction plane. False if nothing picked has one. */
     fun deletePicked(): Boolean {
-        val id = pickedStep() ?: viewport.selectedPlanes().firstNotNullOfOrNull { shownPlanes.getOrNull(it)?.id } ?: return false
+        val id = pickedStep() ?: viewport.selectedPlanes().firstNotNullOfOrNull { shownPlanes.getOrNull(it)?.id }
+            ?: selectedStep?.takeIf { design.feature(it) != null } ?: return false
         delete(id)
         return true
     }
@@ -827,6 +828,12 @@ class DesignEditor(
         changed()
     }
 
+    /** Rolls the marker to just after a step, found again once an open panel has been dealt with. */
+    fun rollToStep(id: Int) = leavePanel { design.indexOf(id).takeIf { it >= 0 }?.let(::rollTo) }
+
+    /** Rolls the marker forward to the end of the history. */
+    fun rollToEnd() = leavePanel { rollTo(design.features.size - 1) }
+
     // Steps in the history list: naming, order, copy and paste.
 
     /** The step picked in the history list, for copy and duplicate. */
@@ -836,9 +843,12 @@ class DesignEditor(
     var renamingStep by mutableStateOf<Int?>(null)
 
     private var stepClipboard: Feature? = null
+    private var stepExpressions: Map<String, String>? = null
 
     /** The name a step shows. Steps have always had one, so old files keep theirs. */
     fun renameStep(id: Int, name: String) {
+        // A panel open on this step would put its old name back on Done, so it's kept first.
+        if (panel?.feature()?.id == id) { leavePanel { renameStep(id, name) }; return }
         val f = design.feature(id) ?: return
         val n = name.trim()
         if (n.isEmpty() || n == f.name) return
@@ -847,6 +857,18 @@ class DesignEditor(
         checkpoint()
         design.replace(renamed)
         changed()
+    }
+
+    /** Picks a step in the history list, in place of what's picked in the view. */
+    fun pickStep(id: Int) {
+        viewport.clearSelection()
+        selectedStep = id
+    }
+
+    /** Moves a step to the place now held by [to] in the history, once an open panel has been dealt with. */
+    fun moveStepToPlaceOf(id: Int, to: Int) {
+        val target = design.features.getOrNull(to)?.id ?: return
+        leavePanel { moveStep(id, design.indexOf(target)) }
     }
 
     /** Moves a step to place [to] in the history if its neighbours allow it: one undo step. */
@@ -863,7 +885,9 @@ class DesignEditor(
     fun moveMarkerTo(at: Int) {
         val n = at.coerceIn(0, design.features.size)
         if (n == design.marker) return
-        leavePanel { rollTo(n - 1) }
+        // The step it goes after is found again once an open panel is done, as a new step may shift the places.
+        val after = design.features.getOrNull(n - 1)?.id
+        if (after == null) leavePanel { rollTo(-1) } else rollToStep(after)
     }
 
     /** The step Ctrl+C takes: what's picked in the view, or else the one picked in the list. */
@@ -878,6 +902,7 @@ class DesignEditor(
         val kept = DesignFile.copyOf(f, f.id, f.name)
         if (kept == null) { message = "This step can't be copied"; return false }
         stepClipboard = kept
+        stepExpressions = design.expressions[f.id]
         message = "Copied ${f.name}"
         return true
     }
@@ -889,6 +914,7 @@ class DesignEditor(
         val copy = DesignFile.copyOf(f, id, "${f.name} copy") ?: return false
         checkpoint()
         design.add(copy)
+        stepExpressions?.let { design.expressions[id] = it }
         selectedStep = id
         changed()
         return true

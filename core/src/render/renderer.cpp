@@ -409,7 +409,21 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit) {
         // A model that grows past the view is framed; one still in view, or one that didn't grow, stays put.
         if (hasBox_ && !refit && pm::boxGrew(lo, hi, boxLo_, boxHi_)) {
             float vp[16], normal[9];
-            camera(vp, normal);
+            // A view still easing in is judged where it's going, not where it is now.
+            if (moving_) {
+                float t0[3] = {target_[0], target_[1], target_[2]}, y0 = yaw_, p0 = pitch_, z0 = zoom_;
+                for (int k = 0; k < 3; ++k) target_[k] = to_.target[k];
+                yaw_ = to_.yaw;
+                pitch_ = to_.pitch;
+                zoom_ = to_.zoom;
+                camera(vp, normal);
+                for (int k = 0; k < 3; ++k) target_[k] = t0[k];
+                yaw_ = y0;
+                pitch_ = p0;
+                zoom_ = z0;
+            } else {
+                camera(vp, normal);
+            }
             float w = float(width_), h = float(height_);
             float margin = 0.03f;
             frameGrown = !pm::boxInView(vp, lo, hi, -1 + 2 * covered_[0] / w + margin, -1 + 2 * covered_[3] / h + margin,

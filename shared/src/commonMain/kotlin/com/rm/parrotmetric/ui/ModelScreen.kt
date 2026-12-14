@@ -847,7 +847,7 @@ private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: Hist
                 { Text("Save as DXF…") },
                 onClick = { menu = false; design.sketchDxf(entry.id)?.let { text -> actions.saveFile("${entry.name}.dxf") { text.encodeToByteArray() } } },
             )
-            MenuRow({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.leavePanel { design.rollTo(index) } })
+            MenuRow({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.rollToStep(entry.id) })
             MenuRow({ Text(if (entry.off) "Turn on" else "Turn off") }, onClick = { menu = false; design.leavePanel { design.setOff(entry.id, !entry.off) } })
             MenuRow({ Text("Delete") }, onClick = { menu = false; design.leavePanel { design.delete(entry.id) } })
         }
@@ -859,7 +859,7 @@ private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: Hist
 private fun Marker(design: DesignEditor, total: Int) {
     Box(
         Modifier.width(18.dp).height(40.dp).clip(RoundedCornerShape(6.dp))
-            .combinedClickableCompat { if (design.design.marker < total) design.leavePanel { design.rollTo(total - 1) } },
+            .combinedClickableCompat { if (design.design.marker < total) design.rollToEnd() },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.width(6.dp).height(38.dp).clip(RoundedCornerShape(3.dp)).background(Palette.orange))
