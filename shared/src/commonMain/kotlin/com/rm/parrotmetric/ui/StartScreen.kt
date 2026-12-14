@@ -206,8 +206,7 @@ fun SettingsScreen(state: ModelState, actions: ModelActions, onBack: () -> Unit)
             Toggle("Wheel zooms towards the pointer", state.wheelAtPointer, actions::setWheelAtPointer)
         }
         Box(Modifier.size(6.dp))
-        Toggle("3D navigation hints", state.navigationHints, actions::setNavigationHints)
-        Text("Show mouse controls for the first minute after launch.", Modifier.padding(start = 6.dp), fontSize = 13.sp, color = Palette.muted)
+        Toggle("Mouse hints for a minute after launch", state.navigationHints, actions::setNavigationHints)
         if (state.canChooseFolder || state.canUseServer) {
             var editing by remember { mutableStateOf(false) }
             Box(Modifier.size(6.dp))

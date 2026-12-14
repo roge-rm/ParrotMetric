@@ -3,6 +3,8 @@ package com.rm.parrotmetric.ui.design
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import kotlin.time.TimeSource
 
@@ -18,7 +20,8 @@ class PanelHistory(private val burstMillis: Long = 1000, private val now: () -> 
 
     private val edits = mutableStateListOf<Any>()
     private var applied by mutableIntStateOf(0)
-    private var owner: Any? = null
+    // State, so Undo's enabled look follows the first edit of a new panel too.
+    private var owner: Any? by mutableStateOf(null, referentialEqualityPolicy())
     private var last = 0L
 
     fun canUndo(of: Any?) = of != null && owner === of && applied > 0

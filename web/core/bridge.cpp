@@ -40,6 +40,7 @@ JNINativeInterface_ table() {
     t.GetByteArrayRegion = getRegion<jbyte, jbyteArray>;
     t.GetIntArrayRegion = getRegion<jint, jintArray>;
     t.GetLongArrayRegion = getRegion<jlong, jlongArray>;
+    t.GetFloatArrayRegion = getRegion<jfloat, jfloatArray>;
     t.GetDoubleArrayRegion = getRegion<jdouble, jdoubleArray>;
     t.SetByteArrayRegion = setRegion<jbyte, jbyteArray>;
     t.SetIntArrayRegion = setRegion<jint, jintArray>;
