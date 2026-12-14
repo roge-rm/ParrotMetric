@@ -1,6 +1,8 @@
 package com.rm.parrotmetric.ui.sketch
 
 import com.rm.parrotmetric.ui.Typing.typing
+import com.rm.parrotmetric.ui.Tip
+import com.rm.parrotmetric.ui.LocalSizes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -76,12 +79,12 @@ fun SketchTopBar(editor: SketchEditor, onFit: () -> Unit, onFinish: () -> Unit) 
             Text(editor.plane.name, fontSize = 12.sp, color = Palette.muted, maxLines = 1)
         }
         // These leave the keys with the sketch, so its letter keys still work after a click.
-        IconButton(onClick = onFit, keepKeys) { Icon(Icons.fit, "Fit the sketch in view", tint = Palette.text) }
-        IconButton(onClick = editor::undo, keepKeys, enabled = editor.canUndo) { Icon(Icons.undo, "Undo", tint = if (editor.canUndo) Palette.text else Palette.faint) }
-        IconButton(onClick = editor::redo, keepKeys, enabled = editor.canRedo) { Icon(Icons.redo, "Redo", tint = if (editor.canRedo) Palette.text else Palette.faint) }
-        Surface(onClick = onFinish, shape = RoundedCornerShape(22.dp), color = Palette.mint, contentColor = Palette.ink, modifier = Modifier.padding(start = 4.dp, end = 6.dp)) {
+        Tip("Fit the view", "F6") { IconButton(onClick = onFit, keepKeys) { Icon(Icons.fit, "Fit the sketch in view", tint = Palette.text) } }
+        Tip("Undo", "Ctrl+Z") { IconButton(onClick = editor::undo, keepKeys, enabled = editor.canUndo) { Icon(Icons.undo, "Undo", tint = if (editor.canUndo) Palette.text else Palette.faint) } }
+        Tip("Redo", "Ctrl+Shift+Z") { IconButton(onClick = editor::redo, keepKeys, enabled = editor.canRedo) { Icon(Icons.redo, "Redo", tint = if (editor.canRedo) Palette.text else Palette.faint) } }
+        Tip("Finish the sketch", "Ctrl+Enter") { Surface(onClick = onFinish, shape = RoundedCornerShape(22.dp), color = Palette.mint, contentColor = Palette.ink, modifier = Modifier.padding(start = 4.dp, end = 6.dp)) {
             Text("Finish", Modifier.padding(horizontal = 18.dp, vertical = 11.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        }
+        } }
     }
 }
 
@@ -119,12 +122,25 @@ fun SketchStatus(editor: SketchEditor, modifier: Modifier = Modifier) {
  * done and the tools. [expanded] (large screens) shows every tool in one row.
  */
 @Composable
-fun SketchBottom(editor: SketchEditor, large: Boolean = false) {
+fun SketchBottom(editor: SketchEditor, large: Boolean = false, toolbar: Boolean = false) {
     editor.version
     // A phone on its side has width to spare and little height: every tool in one row, as on a large screen.
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val expanded = large || window.width > window.height
     val editing = editor.editing
+    // With the toolbar along the top, the bottom only holds what's being typed or sized, and a dimension is typed at the dimension.
+    if (toolbar) {
+        val placed = editor.placed
+        if (editing != null || (editor.transform == null && editor.textEdit == null && placed == null)) return
+        Column(Modifier.imePadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) {
+            when {
+                editor.transform != null -> TransformEntry(editor, editor.transform!!)
+                editor.textEdit != null -> TextEntry(editor, editor.textEdit!!)
+                placed != null -> PlacedSizes(editor, placed)
+            }
+        }
+        return
+    }
     Column(Modifier.imePadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when {
             editing != null -> DimensionEntry(editor, editing)
@@ -140,7 +156,7 @@ fun SketchBottom(editor: SketchEditor, large: Boolean = false) {
 }
 
 /** An action in a group's menu; a null [run] shows it greyed out, as it needs something picked. */
-private class SketchAction(val label: String, val icon: ImageVector, val run: (() -> Unit)?, val active: Boolean = false)
+private class SketchAction(val label: String, val icon: ImageVector, val run: (() -> Unit)?, val active: Boolean = false, val key: String? = null)
 
 /**
  * What can be done to the sketch, as one row of icons: single actions, and
@@ -152,44 +168,45 @@ private fun ActionBar(editor: SketchEditor) {
     val hasSelection = editor.selection.isNotEmpty()
     val curves = editor.selectedCurves
     fun tool(label: String, icon: ImageVector, t: SketchTool) =
-        SketchAction(label, icon, { editor.selectTool(if (editor.tool == t) SketchTool.Select else t) }, editor.tool == t)
-    fun withCurves(label: String, icon: ImageVector, run: () -> Unit) = SketchAction(label, icon, if (curves.isNotEmpty()) run else null)
+        SketchAction(label, icon, { editor.selectTool(if (editor.tool == t) SketchTool.Select else t) }, editor.tool == t, com.rm.parrotmetric.ui.sketchToolKeys[t])
+    fun withCurves(label: String, icon: ImageVector, key: String? = null, run: () -> Unit) = SketchAction(label, icon, if (curves.isNotEmpty()) run else null, key = key)
     val corners = editor.selectedCorner != null
     val change = listOfNotNull(
         tool("Trim", Icons.trim, SketchTool.Trim),
         tool("Extend", Icons.extend, SketchTool.Extend),
         tool("Break", Icons.breakTool, SketchTool.Break),
-        withCurves("Offset", Icons.offset) { editor.startOffset() },
-        SketchAction("Round corner", Icons.fillet, if (corners) ({ editor.startCornerFillet() }) else null),
-        SketchAction("Cut corner", Icons.chamfer, if (corners) ({ editor.startCornerChamfer() }) else null),
+        withCurves("Offset", Icons.offset, "O") { editor.startOffset() },
+        SketchAction("Round corner", Icons.fillet, if (corners) ({ editor.startCornerFillet() }) else null, key = "F"),
+        SketchAction("Cut corner", Icons.chamfer, if (corners) ({ editor.startCornerChamfer() }) else null, key = "Shift+F"),
         editor.selectedConic?.let { c -> SketchAction("Fullness ${kotlin.math.round(c.rho * 100) / 100}", Icons.conic, { editor.startConicFullness() }) },
         (editor.selection.singleOrNull() as? SketchItem.T)?.let { t -> SketchAction("Change text", Icons.text, { editor.editText(t.text) }) },
         (editor.selection.singleOrNull() as? SketchItem.T)?.let { t -> SketchAction("Into lines", Icons.spline, { editor.explodeText(t.text) }) },
     )
     val mirror = curves.size >= 2 && curves.any { it is com.rm.parrotmetric.sketch.Line }
     val copy = listOf(
-        withCurves("Move", Icons.move) { editor.startTransform(SketchTransform.Kind.Move) },
+        withCurves("Move", Icons.move, "M") { editor.startTransform(SketchTransform.Kind.Move) },
         withCurves("Scale", Icons.scale) { editor.startTransform(SketchTransform.Kind.Scale) },
-        SketchAction("Mirror", Icons.mirror, if (mirror) ({ editor.mirrorSelection() }) else null),
+        SketchAction("Mirror", Icons.mirror, if (mirror) ({ editor.mirrorSelection() }) else null, key = "Shift+M"),
         withCurves("Pattern", Icons.pattern) { editor.startTransform(SketchTransform.Kind.Row) },
         withCurves("Pattern round", Icons.patternRound) { editor.startTransform(SketchTransform.Kind.Round) },
     )
     val bring = buildList {
-        if (editor.outline != null) add(SketchAction("Project", Icons.project, { editor.projectOutline() }))
+        if (editor.outline != null) add(SketchAction("Project", Icons.project, { editor.projectOutline() }, key = "P"))
         for ((label, name) in editor.bodies()) add(SketchAction("Outline of $name", Icons.project, { editor.projectBody(label) }))
         if (editor.canAddDrawing) add(SketchAction("Add drawing", Icons.open, { editor.addDrawing() }))
     }
-    val constrain = editor.constraintChoices().map { c -> SketchAction(c.label, Icons.constrain, { editor.apply(c) }) }
+    val constrain = editor.constraintChoices().map { c -> SketchAction(c.label, Icons.constrain, { editor.apply(c) }, key = com.rm.parrotmetric.ui.constraintKeys[c.label]) }
     val dimension = tool("Dimension", Icons.dimension, SketchTool.Dimension)
-    val construction = SketchAction("Construction", Icons.construction, { editor.toggleConstruction() }, editor.construction && !hasSelection)
-    val delete = SketchAction("Delete", Icons.delete, if (hasSelection) ({ editor.deleteSelection() }) else null)
-    Surface(color = Palette.surface, shape = RoundedCornerShape(22.dp)) {
+    val construction = SketchAction("Construction", Icons.construction, { editor.toggleConstruction() }, editor.construction && !hasSelection, "X")
+    val delete = SketchAction("Delete", Icons.delete, if (hasSelection) ({ editor.deleteSelection() }) else null, key = "Delete")
+    Surface(color = Palette.surface, shape = RoundedCornerShape(if (LocalSizes.current.compact) 12.dp else 22.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
             // Spread out as far as the width allows: every action named, then every action as an
             // icon, then groups that open above. Constrain and Bring in stay groups, as their lists change.
             val flat = listOf(dimension) + change + copy + listOf(construction, delete)
             // Roughly how wide each layout is: a name about 7 dp a letter, an icon button 40, a group's 52.
-            val named = flat.sumOf { 46 + it.label.length * 7 } + 2 * 110
+            val badge = if (LocalSizes.current.compact) 30 else 0
+            val named = flat.sumOf { 46 + badge + it.label.length * 7 } + 2 * 110
             val icons = flat.size * 42 + 2 * 54
             val width = maxWidth.value
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -240,11 +257,12 @@ internal fun Named(label: String, content: @Composable () -> Unit) {
 @Composable
 private fun BarButton(a: SketchAction, showName: Boolean = false, tint: Color = Palette.yellow) {
     val enabled = a.run != null
-    Named(a.label) {
+    val compact = LocalSizes.current.compact
+    Named(a.label + (a.key?.let { "   $it" } ?: "")) {
         Surface(
             onClick = { a.run?.invoke() },
             enabled = enabled,
-            modifier = keepKeys.height(44.dp),
+            modifier = keepKeys.height(if (compact) 32.dp else 44.dp),
             shape = RoundedCornerShape(14.dp),
             color = if (a.active) Palette.yellow.copy(alpha = 0.18f) else Color.Transparent,
             contentColor = if (enabled) Palette.text else Palette.faint,
@@ -254,6 +272,7 @@ private fun BarButton(a: SketchAction, showName: Boolean = false, tint: Color = 
                 if (showName) {
                     Spacer(Modifier.width(6.dp))
                     Text(a.label, fontSize = 13.sp, fontWeight = if (a.active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                    if (compact) a.key?.let { com.rm.parrotmetric.ui.KeyBadge(it, Modifier.padding(start = 6.dp)) }
                 }
             }
         }
@@ -271,7 +290,7 @@ private fun BarGroup(label: String, icon: ImageVector, actions: List<SketchActio
             Surface(
                 onClick = { open = true },
                 enabled = enabled,
-                modifier = keepKeys.height(44.dp),
+                modifier = keepKeys.height(if (LocalSizes.current.compact) 32.dp else 44.dp),
                 shape = RoundedCornerShape(14.dp),
                 color = if (active || open) Palette.yellow.copy(alpha = 0.18f) else Color.Transparent,
                 contentColor = if (enabled) Palette.text else Palette.faint,
@@ -294,22 +313,22 @@ private fun BarGroup(label: String, icon: ImageVector, actions: List<SketchActio
                     onClick = { open = false; a.run?.invoke() },
                     enabled = a.run != null,
                     leadingIcon = { Icon(a.icon, null, Modifier.size(18.dp), tint = if (a.run != null) Palette.yellow else Palette.faint) },
+                    trailingIcon = a.key?.let { k -> { com.rm.parrotmetric.ui.KeyBadge(k) } },
                 )
             }
         }
     }
 }
 
-@Composable
-private fun ToolGrid(editor: SketchEditor, expanded: Boolean) {
-    val main = listOf(
+private fun mainTools() = listOf(
         Triple(SketchTool.Select, "Select", Icons.select),
         Triple(SketchTool.Line, "Line", Icons.line),
         Triple(SketchTool.Rectangle, "Rectangle", Icons.rectangle),
         Triple(SketchTool.Circle, "Circle", Icons.circleTool),
         Triple(SketchTool.Arc, "Arc", Icons.arc),
     )
-    val more = listOf(
+
+private fun moreTools() = listOf(
         Triple(SketchTool.Point, "Point", Icons.pointTool),
         Triple(SketchTool.Spline, "Spline", Icons.spline),
         Triple(SketchTool.Polygon, "Polygon", Icons.polygon),
@@ -318,6 +337,49 @@ private fun ToolGrid(editor: SketchEditor, expanded: Boolean) {
         Triple(SketchTool.Conic, "Conic", Icons.conic),
         Triple(SketchTool.Text, "Text", Icons.text),
     )
+
+/**
+ * The large layout's sketch controls along the top: every drawing tool with its name and key,
+ * how the tool in hand draws, then what can be done to the sketch.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun SketchToolbar(editor: SketchEditor) {
+    editor.version
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(color = Palette.surface, shape = RoundedCornerShape(12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for ((tool, label, icon) in mainTools() + moreTools()) {
+                        val active = editor.tool == tool
+                        Surface(
+                            onClick = { if (active && tool != SketchTool.Select) editor.endDrawing() else editor.selectTool(tool) },
+                            modifier = keepKeys.height(32.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (active) Palette.sketch.copy(alpha = 0.16f) else Color.Transparent,
+                            contentColor = if (active) Palette.sketch else Palette.text,
+                        ) {
+                            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, null, Modifier.size(18.dp), tint = Palette.sketch)
+                                Spacer(Modifier.width(5.dp))
+                                Text(label, fontSize = 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                                com.rm.parrotmetric.ui.sketchToolKeys[tool]?.let { com.rm.parrotmetric.ui.KeyBadge(it, Modifier.padding(start = 5.dp)) }
+                            }
+                        }
+                    }
+                }
+                StyleRow(editor)
+                if (editor.tool == SketchTool.Polygon) PolygonSides(editor)
+            }
+        }
+        ActionBar(editor)
+    }
+}
+
+@Composable
+private fun ToolGrid(editor: SketchEditor, expanded: Boolean) {
+    val main = mainTools()
+    val more = moreTools()
     var showMore by remember { mutableStateOf(editor.tool in more.map { it.first }) }
     if (expanded) showMore = false
     Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
@@ -406,14 +468,6 @@ private fun ChoiceRow(options: List<String>, chosen: Int, onPick: (Int) -> Unit)
     }
 }
 
-/** The drawing tools' keys, as the sketch shortcuts have them. */
-private val toolKeys = mapOf(
-    SketchTool.Text to "Shift+T",
-    SketchTool.Line to "L", SketchTool.Rectangle to "R", SketchTool.Circle to "C", SketchTool.Arc to "A",
-    SketchTool.Point to "Shift+P", SketchTool.Spline to "Shift+S", SketchTool.Polygon to "G", SketchTool.Slot to "Shift+L",
-    SketchTool.Ellipse to "Shift+C",
-)
-
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.ToolRow(editor: SketchEditor, tools: List<Triple<SketchTool, String, ImageVector>>) {
     run {
@@ -435,7 +489,7 @@ private fun androidx.compose.foundation.layout.RowScope.ToolRow(editor: SketchEd
                             Text(label, fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
                         }
                         // A narrow tool has no room for its key beside the icon.
-                        if (com.rm.parrotmetric.ui.LocalKeyboard.current && maxWidth >= 72.dp) toolKeys[tool]?.let {
+                        if (com.rm.parrotmetric.ui.LocalKeyboard.current && maxWidth >= 72.dp) com.rm.parrotmetric.ui.sketchToolKeys[tool]?.let {
                             com.rm.parrotmetric.ui.KeyBadge(it, Modifier.align(Alignment.TopEnd).padding(4.dp))
                         }
                     }
@@ -483,7 +537,7 @@ private fun PlacedSizes(editor: SketchEditor, sizes: List<PlacedSize>) {
                 ) {
                     com.rm.parrotmetric.ui.NumberField(
                         values[i].value,
-                        onValueChange = { values[i].value = it },
+                        onValueChange = { if (it.text != values[i].value.text) editor.placedUntouched = false; values[i].value = it },
                         modifier = Modifier.weight(1f),
                         fieldModifier = Modifier.typing().then(if (i == 0) Modifier.focusRequester(first) else Modifier)
                             .onFocusChanged { f -> if (f.isFocused) focused = i else if (focused == i) focused = -1 },
@@ -498,6 +552,51 @@ private fun PlacedSizes(editor: SketchEditor, sizes: List<PlacedSize>) {
                 Text("Set", Modifier.padding(horizontal = 16.dp, vertical = 10.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             IconButton(onClick = editor::dropPlaced) { Icon(Icons.close, "Leave it free", tint = Palette.muted) }
+        }
+    }
+}
+
+/** A small field for a dimension, at [at] on screen: Enter sets it, Esc cancels. */
+@Composable
+fun DimensionPopup(editor: SketchEditor, edit: DimensionEdit, at: androidx.compose.ui.geometry.Offset) {
+    val start = remember(edit) {
+        val v = round(edit.initial * 100) / 100
+        val text = edit.existing?.expression ?: if (v == kotlin.math.floor(v)) v.toLong().toString() else v.toString()
+        TextFieldValue(text, TextRange(0, text.length))
+    }
+    var value by remember(edit) { mutableStateOf(start) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(edit) { focus.requestFocus() }
+    DisposableEffect(edit) {
+        editor.fieldKey = { c -> value = TextFieldValue(c.toString(), TextRange(1)); focus.requestFocus() }
+        onDispose { editor.fieldKey = null }
+    }
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val width = (190 * density).toInt()
+    val x = (at.x + 14 * density).toInt().coerceIn(0, (window.width - width).coerceAtLeast(0))
+    val y = (at.y + 14 * density).toInt().coerceIn(0, (window.height - (60 * density).toInt()).coerceAtLeast(0))
+    Surface(
+        Modifier.offset { androidx.compose.ui.unit.IntOffset(x, y) },
+        color = Palette.raised, shape = RoundedCornerShape(8.dp), shadowElevation = 6.dp,
+    ) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(edit.label, fontSize = 12.sp, color = Palette.muted)
+            Spacer(Modifier.width(6.dp))
+            Row(
+                Modifier.width(84.dp).height(28.dp).clip(RoundedCornerShape(6.dp)).background(Palette.ground).padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.rm.parrotmetric.ui.NumberField(
+                    value,
+                    onValueChange = { value = it },
+                    modifier = Modifier.weight(1f),
+                    fieldModifier = Modifier.typing().focusRequester(focus),
+                    textStyle = TextStyle(color = Palette.text, fontSize = 14.sp, fontFamily = FontFamily.Monospace),
+                    onDone = { editor.commitDimension(value.text) },
+                )
+                Text(if (edit.isAngle) "°" else "mm", fontSize = 12.sp, color = Palette.muted)
+            }
         }
     }
 }

@@ -32,10 +32,13 @@ Press **?** for the list of every key, **S** to find a tool by typing its name a
 ## In a sketch
 
 - **L** line, **R** rectangle, **C** circle, **A** arc, **G** polygon, **Shift+L** slot, **Shift+S** spline, **Shift+C** ellipse, **Shift+P** point and **Shift+T** text. Pressing a tool's letter again switches between its styles.
-- **D** dimension, **T** trim, **E** extend, **B** break, **O** offset, **F** round corner, **Shift+F** cut corner, **M** move, **Shift+M** mirror and **X** construction. **H** and **V** make what's picked horizontal or vertical. **Delete** takes away what's picked.
+- **D** dimension, **T** trim, **E** extend, **B** break, **O** offset, **F** round corner, **Shift+F** cut corner, **M** move, **Shift+M** mirror and **X** construction. **Delete** takes away what's picked. **F6** fits the sketch in view.
+- Constraints, once the right things are picked: **H** horizontal, **V** vertical, **J** coincident, **Shift+J** concentric, **I** parallel, **U** perpendicular, **K** collinear, **Q** equal, **Y** tangent, **W** on line or on circle, **Shift+W** midpoint, **Z** symmetric and **Shift+K** fix.
+- A tool's letter works from any other tool, also right after drawing a shape, while its sizes are still showing. Once you type into a size, letters go to it again.
 - While drawing, type a size and it's used for the next point. **Tab** moves between sizes, such as the width and height of a rectangle, and **Enter** or a click places the shape that way.
 - While a size, text or pattern sheet is open, typing goes into it, not to the tools.
 - **Ctrl+Enter** finishes the sketch.
+- With a mouse on a large screen the tools are in a bar along the top, with their keys beside them, and the parts list and history stay in view. The history is for looking at while you sketch. A dimension is typed in a small field beside it: **Enter** sets it and **Esc** cancels.
 - The point, curve or text under the pointer lights up, whichever tool is in hand.
 - A click picks one thing in place of what was picked, and Shift or Ctrl and a click adds to it or takes away, as on the model. With a finger, each tap adds or takes away.
 - With **Select**, dragging on empty space picks what's in a box, the same as on the model: to the right what's wholly inside, to the left anything it touches. Hold **Shift** or **Ctrl** to add to what's picked. Double-click a curve to pick its whole outline.

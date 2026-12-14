@@ -86,6 +86,8 @@ fun SketchOverlay(
     onPan: (dx: Float, dy: Float) -> Unit,
     onZoom: (factor: Float) -> Unit,
     onZoomAt: (factor: Float, x: Float, y: Float) -> Unit = { f, _, _ -> onZoom(f) },
+    /** Dimensions are typed in a small field at the dimension, not in the bottom card. */
+    dimensionPopup: Boolean = false,
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
@@ -224,6 +226,10 @@ fun SketchOverlay(
         }
     }
     menuAt?.let { at -> SketchMenu(editor, at) { menuAt = null } }
+    if (dimensionPopup) {
+        editor.version
+        editor.editing?.let { edit -> DimensionPopup(editor, edit, popupAt(editor, proj, density, edit)) }
+    }
     }
 }
 
@@ -494,6 +500,21 @@ private fun DrawScope.drawCurve(c: Curve, editor: SketchEditor, proj: PlaneProje
             }
         }
     }
+}
+
+/** Where a dimension's field goes: at the dimension, or at what's picked for a new one. */
+private fun popupAt(editor: SketchEditor, proj: PlaneProjection, dp: Float, edit: DimensionEdit): Offset {
+    edit.existing?.let { d -> annotations(editor, proj, dp).firstOrNull { it.kind === d }?.let { return it.centre } }
+    val points = editor.selection.flatMap { item ->
+        when (item) {
+            is SketchItem.P -> listOf(item.point)
+            is SketchItem.C -> item.curve.points()
+            else -> emptyList()
+        }
+    }
+    if (points.isEmpty()) return Offset(200 * dp, 200 * dp)
+    val at = points.map { screen(it, editor, proj) }
+    return Offset(at.map { it.x }.average().toFloat(), at.map { it.y }.average().toFloat())
 }
 
 /** Where each dimension's pill and each constraint's glyph goes on screen. */

@@ -84,6 +84,7 @@ import com.rm.parrotmetric.ui.sketch.SketchEditor
 import com.rm.parrotmetric.ui.sketch.SketchOverlay
 import com.rm.parrotmetric.ui.sketch.SketchStatus
 import com.rm.parrotmetric.ui.sketch.SketchTopBar
+import com.rm.parrotmetric.ui.sketch.SketchToolbar
 import kotlinx.coroutines.delay
 
 /** What the model screen shows besides the design itself. */
@@ -359,6 +360,14 @@ fun ModelScreen(
                     val back = name.startsWith("Shift")
                     sketch?.typedNext(back) == true || (chain.any && chain.next(back))
                 }
+                // The size just drawn has the keys until it's touched, but a tool's or constraint's key still works unless a parameter name starts with it.
+                sketch != null && sketch.placed != null && sketch.placedUntouched && Typing.active &&
+                    name.removePrefix("Shift+").let { it.length == 1 && it[0].isLetter() && !sketch.startsName(it[0]) } &&
+                    shortcuts.any { name in it.keys && it.enabled } -> {
+                    started = typedChar(e)
+                    focus.requestFocus()
+                    shortcuts.press(name)
+                }
                 // A field keeps its own undo, copy, paste and select all.
                 name in fieldKeys && (Typing.active || chain.focused) -> false
                 name.startsWith("Ctrl+") -> shortcuts.press(name)
@@ -431,6 +440,8 @@ fun ModelScreen(
                 LayoutMode.Phone -> false
                 LayoutMode.Large -> true
             }
+            // With a mouse on the large layout the sketch gets a toolbar along the top and the parts and history stay up.
+            val bigSketch = expanded && pointer
             Box(Modifier.fillMaxSize().then(refocus)) { viewport() }
             if (state.screen == AppScreen.Start) {
                 StartScreen(startIcon, state, actions)
@@ -463,15 +474,31 @@ fun ModelScreen(
             } else if (sketch != null) {
                 state.camera?.let {
                     Box(Modifier.fillMaxSize().then(refocus)) {
-                        SketchOverlay(sketch, PlaneProjection(it, sketch.plane), actions::pan, actions::zoom, actions::zoomAt)
+                        SketchOverlay(sketch, PlaneProjection(it, sketch.plane), actions::pan, actions::zoom, actions::zoomAt, dimensionPopup = bigSketch)
                     }
                 }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     SketchTopBar(sketch, actions::fit, actions::finishSketch)
-                    Box(Modifier.weight(1f).fillMaxWidth().steadyOpenArea(actions, sketch)) {
+                    if (bigSketch) {
+                        SketchToolbar(sketch)
+                        // Parts on the left and history along the bottom stay in view; history only shows here.
+                        Row(Modifier.weight(1f).fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.width(300.dp)) { com.rm.parrotmetric.ui.design.PartsSheet(design, docked = true, onSelect = actions::selectBody) {} }
+                            Box(Modifier.weight(1f).fillMaxHeight().steadyOpenArea(actions, sketch)) {
+                                SketchStatus(sketch, Modifier.align(Alignment.TopCenter))
+                            }
+                        }
+                        Box(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp).alpha(0.7f)) {
+                            HistoryBar(design, actions, rows = true)
+                            // Opening a step would leave the sketch, so the list is for looking at.
+                            Box(Modifier.matchParentSize().pointerInput(Unit) {
+                                awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                            })
+                        }
+                    } else Box(Modifier.weight(1f).fillMaxWidth().steadyOpenArea(actions, sketch)) {
                         SketchStatus(sketch, Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
                     }
-                    SketchBottom(sketch, expanded)
+                    SketchBottom(sketch, expanded, toolbar = bigSketch)
                 }
             } else if (expanded) {
                 ExpandedModel(logo, state, design, actions, sheet) { sheet = it }
@@ -488,7 +515,7 @@ fun ModelScreen(
                             OrientationCube(state.yaw, state.pitch, actions::viewFrom, size = 72.dp)
                         }
                         Surface(color = Palette.surface.copy(alpha = 0.72f), shape = RoundedCornerShape(14.dp)) {
-                            IconButton(onClick = actions::fit, Modifier.focusProperties { canFocus = false }) { Icon(Icons.fit, "Fit the model in view", tint = Palette.text) }
+                            Tip("Fit the view", "V") { IconButton(onClick = actions::fit, Modifier.focusProperties { canFocus = false }) { Icon(Icons.fit, "Fit the model in view", tint = Palette.text) } }
                         }
                         ViewsButton(design, actions)
                     }
@@ -596,7 +623,7 @@ private fun TopBar(logo: @Composable () -> Unit, state: ModelState, design: Desi
     val bodies = design.built?.bodies?.size ?: 0
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
-            IconButton(onClick = { menu = true }) { logo() }
+            Tip("Menu") { IconButton(onClick = { menu = true }) { logo() } }
             DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
                 MenuRow({ Text("New") }, onClick = { menu = false; actions.newDesign() }, leadingIcon = { Icon(Icons.newFile, null, tint = Palette.mint) })
                 MenuRow({ Text("Open…") }, onClick = { menu = false; actions.openFile() }, leadingIcon = { Icon(Icons.open, null, tint = Palette.mint) })
@@ -629,9 +656,9 @@ private fun TopBar(logo: @Composable () -> Unit, state: ModelState, design: Desi
             )
         }
         val keepKeys = Modifier.focusProperties { canFocus = false }
-        IconButton(onClick = onParts, keepKeys) { Icon(Icons.parts, "Parts list", tint = Palette.text) }
-        IconButton(onClick = design::undo, keepKeys, enabled = design.canUndo) { Icon(Icons.undo, "Undo", tint = if (design.canUndo) Palette.text else Palette.faint) }
-        IconButton(onClick = design::redo, keepKeys, enabled = design.canRedo) { Icon(Icons.redo, "Redo", tint = if (design.canRedo) Palette.text else Palette.faint) }
+        Tip("Parts list") { IconButton(onClick = onParts, keepKeys) { Icon(Icons.parts, "Parts list", tint = Palette.text) } }
+        Tip("Undo", "Ctrl+Z") { IconButton(onClick = design::undo, keepKeys, enabled = design.canUndo) { Icon(Icons.undo, "Undo", tint = if (design.canUndo) Palette.text else Palette.faint) } }
+        Tip("Redo", "Ctrl+Shift+Z") { IconButton(onClick = design::redo, keepKeys, enabled = design.canRedo) { Icon(Icons.redo, "Redo", tint = if (design.canRedo) Palette.text else Palette.faint) } }
     }
 }
 
@@ -679,8 +706,10 @@ private fun SelectionChip(state: ModelState, actions: ModelActions) {
         Surface(color = Color(0xFF3A2C24), contentColor = Color(0xFFFFB48C), shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.height(36.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(parts.joinToString(", "), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = actions::clearSelection, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.close, "Clear the selection", Modifier.size(14.dp))
+                Tip("Clear the selection", "Esc") {
+                    IconButton(onClick = actions::clearSelection, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.close, "Clear the selection", Modifier.size(14.dp))
+                    }
                 }
             }
         }
@@ -975,7 +1004,7 @@ private fun ExpandedModel(
                         OrientationCube(state.yaw, state.pitch, actions::viewFrom, size = 72.dp)
                     }
                     Surface(color = Palette.surface.copy(alpha = 0.72f), shape = RoundedCornerShape(14.dp)) {
-                        IconButton(onClick = actions::fit, Modifier.focusProperties { canFocus = false }) { Icon(Icons.fit, "Fit the model in view", tint = Palette.text) }
+                        Tip("Fit the view", "V") { IconButton(onClick = actions::fit, Modifier.focusProperties { canFocus = false }) { Icon(Icons.fit, "Fit the model in view", tint = Palette.text) } }
                     }
                     ViewsButton(design, actions)
                 }
@@ -1099,7 +1128,7 @@ private fun ViewsButton(design: DesignEditor, actions: ModelActions) {
     design.viewsChanged
     Surface(color = Palette.surface.copy(alpha = 0.72f), shape = RoundedCornerShape(14.dp)) {
         Box {
-            IconButton(onClick = { menu = true }, Modifier.focusProperties { canFocus = false }) { Icon(Icons.camera, "Named views", tint = Palette.text) }
+            Tip("Named views") { IconButton(onClick = { menu = true }, Modifier.focusProperties { canFocus = false }) { Icon(Icons.camera, "Named views", tint = Palette.text) } }
             DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
                 for (v in design.design.views) MenuRow(
                     { Text(v.name) },

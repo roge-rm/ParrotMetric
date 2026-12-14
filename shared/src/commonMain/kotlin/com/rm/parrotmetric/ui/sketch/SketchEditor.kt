@@ -693,7 +693,14 @@ class SketchEditor(
     var placed by mutableStateOf<List<PlacedSize>?>(null)
         private set
 
+    /** False once a size just drawn has been typed into, so its field keeps the letters. */
+    var placedUntouched = true
+
+    /** True when a parameter name starts with [c], so the untouched size field takes it as typing. */
+    fun startsName(c: Char): Boolean = names().keys.any { it.startsWith(c, ignoreCase = true) }
+
     private fun offer(vararg sizes: PlacedSize) {
+        placedUntouched = true
         placed = sizes.toList()
     }
 

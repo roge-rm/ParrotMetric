@@ -4,7 +4,7 @@ The work from the UX review of 2026-12-13. On desktop and in the browser the app
 
 For how the code is laid out, how to build and the rules for text, read the top of `plans/missing-features.md`. Two rules matter here: never name other CAD programs anywhere, and run `python3 tools/gen_manual.py` after changing `manual/`.
 
-Status: milestones 1 (except thumbnails), 2 and 3 done and committed (46fcf4f, 8faebaa, 906caa9). Next is milestone 4. Milestone 3 was run once on desktop: shaders compile, hover shows on faces and edges, Ctrl+A in a field keeps the selection. The rest is only compiled.
+Status: milestones 1 (except thumbnails), 2 and 3 done and committed (46fcf4f, 8faebaa, 906caa9). Milestone 4's first half (toolbar, tooltips, dimension field, docked history and parts, keys, manual) is done and not yet committed; the snap half is next. Milestone 3 was run once on desktop: shaders compile, hover shows on faces and edges, Ctrl+A in a field keeps the selection. The rest is only compiled.
 
 How this work runs: one fresh `builder` agent per milestone, briefed with this file. It compiles desktop, wasm and Android (`heavy build ./gradlew :shared:compileKotlinDesktop :desktop:compileKotlin :webApp:compileKotlinWasmJs :app:compileDebugKotlin`, plus `:desktop:buildCore` after core changes) and doesn't commit. The main session reads the diff and commits.
 
@@ -76,6 +76,8 @@ Done (compiled only, the browser's core not yet rebuilt):
 - Keys for the common constraints (coincident, parallel, equal, tangent, and the rest that fit).
 - The C key switches to Circle while another tool is active (it didn't from Rectangle in the review).
 - The manual says how clicking selects in the sketch.
+
+Done (compiled only), first half: on the large layout with a mouse (`bigSketch` in `ModelScreen.kt`) the sketch has `SketchToolbar` along the top (every tool with its name and key badge, the style choices, then the action row with key badges, constraint menu items with their keys) and the bottom rows are gone; the bottom only holds the size, text and pattern sheets. The parts list is docked on the left and the history sits along the bottom, dimmed and not clickable (opening a step would drop the sketch). A dimension is typed in `DimensionPopup` at the dimension (or at what's picked), Enter sets and Esc cancels; phones keep the bottom card. `Tip` (`ui/Tooltips.kt`) gives the sketch and model top bars' icon buttons a tooltip with the key. Constraint keys and the tool keys are in `constraintKeys` and `sketchToolKeys` (`Shortcuts.kt`), all in the key list and manual. The C key failed from Rectangle because the just-drawn size's field had the keys: while that field is untouched (`placedUntouched`), a letter that is a shortcut now goes to the shortcut. Other tool keys go through the same path. The manual has the keys, the top bar and the clicking rules. Not done, for the snap half: snap markers, new snaps, guide lines. Tooltips on the other screens' icon buttons (sculpt, sheets, drawing) are not added. Not run by hand.
 
 ## 5. Workflow
 

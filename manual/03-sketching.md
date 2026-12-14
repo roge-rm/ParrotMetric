@@ -12,7 +12,7 @@ The view turns to look straight at the plane, with x running to the right. A ske
 
 ## Drawing
 
-The tools are along the bottom: **Select**, **Line**, **Rectangle**, **Circle** and **Arc**, and **More** has **Point**, **Spline**, **Polygon**, **Slot**, **Ellipse**, **Conic** and **Text**. On a large screen they're all in one row.
+On a phone the tools are along the bottom; with a mouse on a large screen they're in a bar along the top, with their keys, and a dimension is typed in a small field beside it. The tools are: **Select**, **Line**, **Rectangle**, **Circle** and **Arc**, and **More** has **Point**, **Spline**, **Polygon**, **Slot**, **Ellipse**, **Conic** and **Text**. On a large screen they're all in one row.
 
 Tap to place each point. Points snap to the ends and middles of what's already there, and lines snap to level and upright, and the matching constraints are added as you draw.
 
@@ -62,7 +62,7 @@ Constraints show as small marks beside what they hold. Tap one to pick it, and *
 
 ## Changing what's drawn
 
-With **Select** in hand, drag points or curves to move them. Each tap adds to what's picked or takes away; with a mouse a click picks in place of what was picked, and Shift or Ctrl and a click adds (see Mouse and keyboard). Tap a curve twice quickly to pick the whole outline it's part of. The row above the tools has these, some only once the right things are picked. Where there's room they're each a button, with their names on a wide screen; on a narrow one they're grouped under **Change**, **Copy and move** and **Bring in**, which open above the row. Hover over an icon, or press and hold it, to see its name.
+With **Select** in hand, drag points or curves to move them. Each tap adds to what's picked or takes away; with a mouse a click picks in place of what was picked, and Shift or Ctrl and a click adds (see Mouse and keyboard). Tap a curve twice quickly to pick the whole outline it's part of. The row above the tools has these, some only once the right things are picked. Where there's room they're each a button, with their names on a wide screen; on a narrow one they're grouped under **Change**, **Copy and move** and **Bring in**, which open above the row. Hover over an icon, or press and hold it, to see its name and key. A right-click opens a menu with the constraints that fit what's picked, **Construction** and **Delete**, and the middle button or a right drag moves the view along.
 
 - **Trim** takes away the piece of a curve you tap, up to where it crosses other curves.
 - **Extend** stretches the line end you tap to the next curve it would meet.

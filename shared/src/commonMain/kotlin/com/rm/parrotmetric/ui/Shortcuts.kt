@@ -54,6 +54,32 @@ import kotlin.math.PI
 
 private fun keys(vararg k: String) = k.toList()
 
+/** The constraints' keys, by the name the sketch gives them. Each works when the selection fits it. */
+val constraintKeys = linkedMapOf(
+    "Horizontal" to "H",
+    "Vertical" to "V",
+    "Coincident" to "J",
+    "Concentric" to "Shift+J",
+    "Parallel" to "I",
+    "Perpendicular" to "U",
+    "Collinear" to "K",
+    "Equal" to "Q",
+    "Tangent" to "Y",
+    "On line" to "W",
+    "On circle" to "W",
+    "Midpoint" to "Shift+W",
+    "Symmetric" to "Z",
+    "Fix" to "Shift+K",
+)
+
+/** The drawing tools' keys, as the sketch shortcuts have them. */
+val sketchToolKeys = mapOf(
+    SketchTool.Line to "L", SketchTool.Rectangle to "R", SketchTool.Circle to "C", SketchTool.Arc to "A",
+    SketchTool.Point to "Shift+P", SketchTool.Spline to "Shift+S", SketchTool.Polygon to "G", SketchTool.Slot to "Shift+L",
+    SketchTool.Ellipse to "Shift+C", SketchTool.Text to "Shift+T",
+    SketchTool.Dimension to "D", SketchTool.Trim to "T", SketchTool.Extend to "E", SketchTool.Break to "B",
+)
+
 /** The model screen's shortcuts: every tool, then file, edit and view. */
 fun modelShortcuts(c: ToolContext, openFinder: () -> Unit, openKeys: () -> Unit, panelOpen: Boolean): List<Shortcut> {
     val design = c.design
@@ -150,15 +176,11 @@ fun sketchShortcuts(e: SketchEditor, actions: ModelActions, openFinder: () -> Un
         Shortcut("Undo", keys("Ctrl+Z"), "Edit", e.canUndo) { e.undo() },
         Shortcut("Redo", keys("Ctrl+Shift+Z", "Ctrl+Y"), "Edit", e.canRedo) { e.redo() },
     ) + choices.map { ch ->
-        val key = when (ch.label) {
-            "Horizontal" -> keys("H")
-            "Vertical" -> keys("V")
-            else -> keys()
-        }
-        Shortcut(ch.label, key, "Constrain") { e.apply(ch) }
+        Shortcut(ch.label, keys(*listOfNotNull(constraintKeys[ch.label]).toTypedArray()), "Constrain") { e.apply(ch) }
+    } + constraintKeys.filter { (label, _) -> choices.none { it.label == label } }.map { (label, key) ->
+        // Listed in the key list even while the selection doesn't fit.
+        Shortcut(label, keys(key), "Constrain", false) {}
     } + listOf(
-        Shortcut("Horizontal", keys("H"), "Constrain", false) {},
-        Shortcut("Vertical", keys("V"), "Constrain", false) {},
         Shortcut("Fit the view", keys("F6"), "Sketch") { actions.fit() },
         Shortcut("Finish the sketch", keys("Ctrl+Enter"), "Sketch") { actions.finishSketch() },
         Shortcut("Find a tool", keys("S"), "Keys", run = openFinder),
