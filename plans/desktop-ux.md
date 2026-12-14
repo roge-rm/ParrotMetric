@@ -120,7 +120,7 @@ Chain: the Chain button in the selection chip adds the edges running on smoothly
 ## 7. Later
 
 - Drag handles in the view for extrude distance, press pull and fillet size.
-- A mouse style setting with a few common orbit, pan and zoom layouts.
+- A mouse style setting with a few common orbit, pan and zoom layouts. Done (compiled, unit test run): `ui/MouseStyle.kt`, Settings screen when there's a mouse.
 
 ## Bugs found during the review
 

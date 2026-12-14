@@ -60,9 +60,9 @@ object ScrollSource {
  * With a finger: one finger orbits, two pan and pinch to zoom, a tap selects
  * and a double tap fits the view.
  *
- * With a mouse: the middle button pans, Shift and the middle button orbits,
- * as does the right button, with Shift panning (for touchpads), and the wheel
- * zooms towards the pointer; in a browser a touchpad's two-finger scroll pans
+ * With a mouse: the buttons that turn and move the view follow [MouseSettings.style]
+ * (by default the right button turns, Shift and right pans, middle pans, Shift and
+ * middle turns), and the wheel zooms towards the pointer or the centre; in a browser a touchpad's two-finger scroll pans
  * and a pinch zooms; a double middle click fits the view. A click selects, Shift or
  * Ctrl adding to the selection; a left drag selects with a box; a right
  * click opens the menu. Moving the mouse with no button down lights what's
@@ -84,7 +84,7 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
         var mouse = false
         var button = 0
         var adding = false
-        var orbiting = false
+        var action = DragAction.None
         // Looking steeply down or up, a drag started on the far half of the view turns the other way, so the side grabbed follows.
         var farSide = false
         fun centre() = down.values.fold(Offset.Zero) { a, b -> a + b } / down.size.toFloat()
@@ -108,8 +108,10 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                             else -> 1
                         }
                         adding = event.keyboardModifiers.isShiftPressed || event.keyboardModifiers.isCtrlPressed
-                        // Shift swaps the two: right drag turns and Shift-right pans, for touchpads; middle pans and Shift-middle turns.
-                        orbiting = (button == 2) != event.keyboardModifiers.isShiftPressed
+                        action = mouseDragAction(
+                            MouseSettings.style, button,
+                            event.keyboardModifiers.isShiftPressed, event.keyboardModifiers.isCtrlPressed,
+                        )
                         val pitch = controls.pitch()
                         farSide = kotlin.math.abs(pitch) > 0.8f && (start.y < size.height / 2f) == (pitch > 0f)
                     } else if (!mouse) {
@@ -132,7 +134,11 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                         val d = c - lastCentre
                         when {
                             mouse && button == 1 -> onBox(Rect(start, c))
-                            mouse -> if (orbiting) controls.orbit(if (farSide) -d.x else d.x, d.y) else controls.pan(d.x, d.y)
+                            mouse -> when (action) {
+                                DragAction.Orbit -> controls.orbit(if (farSide) -d.x else d.x, d.y)
+                                DragAction.Pan -> controls.pan(d.x, d.y)
+                                DragAction.None -> {}
+                            }
                             down.size >= 2 -> {
                                 controls.pan(d.x, d.y)
                                 val s = spread(c)
@@ -195,7 +201,10 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                     ScrollSource.pan?.let { controls.pan(it.x, it.y); ScrollSource.pan = null; continue }
                     val steps = change.scrollDelta.y
                     // Browsers give bigger steps than desktops; a notch is at most three.
-                    if (steps != 0f) controls.zoomAt(1.15f.pow(-steps.coerceIn(-3f, 3f)), change.position.x, change.position.y)
+                    if (steps != 0f) {
+                        val factor = 1.15f.pow(-steps.coerceIn(-3f, 3f))
+                        if (MouseSettings.wheelAtPointer) controls.zoomAt(factor, change.position.x, change.position.y) else controls.zoom(factor)
+                    }
                 }
             }
         }

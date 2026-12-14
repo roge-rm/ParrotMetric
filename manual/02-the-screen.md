@@ -22,6 +22,8 @@ The mouse controls appear at the bottom of the 3D view for the first minute afte
 
 With a mouse or touchpad, **right drag** turns the view and **Shift + right drag** moves it along (pans). No middle button is needed. The wheel zooms towards the pointer; **Home** or the button under the cube fits everything in view. If you have a middle button, dragging it pans, Shift and middle drag turns the view, and a double middle click fits everything.
 
+In Settings, under **Mouse**, pick another layout: **Middle drag turns, Shift + middle pans**, **Middle drag turns, Ctrl + middle pans** or **Right drag pans, Ctrl + right turns**. Left click and left drag (a box) pick in all of them. **Wheel zooms towards the pointer** can be turned off to zoom about the centre. Both show only where there's a mouse.
+
 ## Picking things
 
 Tap a face, an edge or a corner to pick it, and tap it again to drop it. Tap empty space to clear what's picked. With an edge picked, **Chain** in the picked chip adds the edges running on smoothly from it, such as all of a rounded outline. Holding on an edge picks it the same way. Inside a finished sketch, tap an area to pick it, which is what Extrude and other tools use.

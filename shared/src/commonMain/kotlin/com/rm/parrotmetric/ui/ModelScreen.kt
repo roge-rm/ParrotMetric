@@ -113,6 +113,9 @@ data class ModelState(
     val detail: DisplayDetail = DisplayDetail.Automatic,
     /** Show navigation help during the first minute of this launch. Saved in Settings. */
     val navigationHints: Boolean = true,
+    val mouseStyle: MouseStyle = MouseStyle.RightOrbits,
+    /** The mouse wheel zooms towards the pointer, not the centre. */
+    val wheelAtPointer: Boolean = true,
     /** The launch-time window, independent of screen changes and the saved preference. */
     val navigationHintActive: Boolean = true,
     /** What Automatic picks on this device, once it's been measured. */
@@ -196,6 +199,8 @@ interface ModelActions {
     fun closeSettings()
     fun setDetail(detail: DisplayDetail)
     fun setNavigationHints(enabled: Boolean) {}
+    fun setMouseStyle(style: MouseStyle) {}
+    fun setWheelAtPointer(enabled: Boolean) {}
     /** Asks for a picture to lay on a plane. */
     fun insertCanvas()
     /** Builds another design into this one: from the projects folder by name, or with null one picked from the files. */
@@ -442,6 +447,8 @@ fun ModelScreen(
         }
     }
     Words.pointer = pointer
+    MouseSettings.style = state.mouseStyle
+    MouseSettings.wheelAtPointer = state.wheelAtPointer
     androidx.compose.runtime.CompositionLocalProvider(LocalSizes provides if (pointer) Sizes.compact else Sizes.touch) {
     MaterialTheme(colorScheme = Palette.scheme) {
         // The view stays put while the controls over it change, so it keeps its GL context.
@@ -613,7 +620,7 @@ fun ModelScreen(
 private fun NavigationHint(state: ModelState, modifier: Modifier = Modifier) {
     if (LocalKeyboard.current && state.navigationHints && state.navigationHintActive) {
         Text(
-            "Right drag: rotate · Shift + right drag: pan · Scroll: zoom · V: fit",
+            "${state.mouseStyle.hint} · Scroll: zoom · V: fit",
             modifier.clip(RoundedCornerShape(8.dp)).background(Palette.surface.copy(alpha = 0.85f))
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             fontSize = 12.sp,

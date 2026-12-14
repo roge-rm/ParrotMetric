@@ -12,6 +12,7 @@ import com.rm.parrotmetric.io.DesignFile
 import com.rm.parrotmetric.ui.AppScreen
 import com.rm.parrotmetric.ui.DisplayDetail
 import com.rm.parrotmetric.ui.LayoutMode
+import com.rm.parrotmetric.ui.MouseStyle
 import com.rm.parrotmetric.ui.ModelActions
 import com.rm.parrotmetric.ui.ModelState
 import com.rm.parrotmetric.ui.design.DesignEditor
@@ -128,6 +129,8 @@ class AppController(
             layout = LayoutMode.entries.firstOrNull { it.name == settings["layout"] } ?: LayoutMode.Automatic,
             detail = DisplayDetail.entries.firstOrNull { it.name == settings["detail"] } ?: DisplayDetail.Automatic,
             navigationHints = settings["navigationHints"]?.toBooleanStrictOrNull() ?: true,
+            mouseStyle = MouseStyle.entries.firstOrNull { it.name == settings["mouseStyle"] } ?: MouseStyle.RightOrbits,
+            wheelAtPointer = settings["wheelAtPointer"]?.toBooleanStrictOrNull() ?: true,
             autoDetail = settings["speed"]?.toDoubleOrNull()?.let(::detailFor),
             canQuit = quit != null,
             lastDesign = files.readAutosave()?.let { DesignFile.summary(it) },
@@ -652,6 +655,18 @@ class AppController(
 
         override fun insertCanvas() = files.open { name, bytes ->
             if (bytes == null) design.message = "Couldn't read the file" else design.startCanvas(name, bytes)
+        }
+
+        override fun setMouseStyle(style: MouseStyle) {
+            state = state.copy(mouseStyle = style)
+            settings["mouseStyle"] = style.name
+            saveSettings()
+        }
+
+        override fun setWheelAtPointer(enabled: Boolean) {
+            state = state.copy(wheelAtPointer = enabled)
+            settings["wheelAtPointer"] = enabled.toString()
+            saveSettings()
         }
 
         override fun setNavigationHints(enabled: Boolean) {

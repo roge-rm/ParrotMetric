@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.sp
 import com.rm.parrotmetric.ui.design.Segmented
 import com.rm.parrotmetric.ui.design.Toggle
@@ -191,6 +192,18 @@ fun SettingsScreen(state: ModelState, actions: ModelActions, onBack: () -> Unit)
                 state.autoDetail?.let { "${it.label} on this device" } ?: "Measuring this device…",
                 Modifier.padding(start = 6.dp), fontSize = 13.sp, color = Palette.muted,
             )
+        }
+        if (Words.pointer) {
+            Box(Modifier.size(6.dp))
+            Text("Mouse", fontSize = 14.sp, color = Palette.muted)
+            for (style in MouseStyle.entries) {
+                Text(
+                    (if (style == state.mouseStyle) "● " else "○ ") + style.label,
+                    Modifier.fillMaxWidth().clickable { actions.setMouseStyle(style) }.padding(horizontal = 6.dp, vertical = 5.dp),
+                    fontSize = 15.sp, color = if (style == state.mouseStyle) Palette.text else Palette.muted,
+                )
+            }
+            Toggle("Wheel zooms towards the pointer", state.wheelAtPointer, actions::setWheelAtPointer)
         }
         Box(Modifier.size(6.dp))
         Toggle("3D navigation hints", state.navigationHints, actions::setNavigationHints)
