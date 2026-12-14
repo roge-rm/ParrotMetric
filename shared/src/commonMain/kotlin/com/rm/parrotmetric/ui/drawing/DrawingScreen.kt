@@ -66,6 +66,10 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -99,6 +103,8 @@ import kotlin.math.pow
 
 private val ink = Color(0xFF1B1B1B)
 private val paper = Color(0xFFFBFAF7)
+// Under the mouse: lighter than a pick's orange, still clear on the paper.
+private val hoverColour = Color(0xFFF2AE82)
 
 /** The drawing: one sheet of views of the design, with dimensions and notes, to save as PDF, DXF or SVG. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -198,10 +204,18 @@ private fun TopBar(editor: DesignEditor, state: DrawingState, drawing: Drawing, 
     }
 }
 
-/** The sheet, panned and zoomed with fingers, the mouse or a touchpad. */
+/**
+ * The sheet, panned and zoomed with fingers, the mouse or a touchpad. With a
+ * mouse, what's under the pointer is lit, a drag from nothing picks with a box
+ * (see viewGestures), Shift or Ctrl adds to the picks and a right-click opens
+ * a menu.
+ */
 @Composable
 private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) {
     var zoom by remember { mutableFloatStateOf(0f) }
+    // The box being dragged, corner to corner on screen, and where the right-click menu is open.
+    var box by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var menuAt by remember { mutableStateOf<Offset?>(null) }
     var ox by remember { mutableFloatStateOf(0f) }
     var oy by remember { mutableFloatStateOf(0f) }
     var size by remember { mutableStateOf(Size.Zero) }
@@ -220,6 +234,7 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
     fun sx(x: Double) = ox + x.toFloat() * zoom
     fun sy(y: Double) = oy - y.toFloat() * zoom
     fun toSheet(p: Offset) = ((p.x - ox) / zoom).toDouble() to ((oy - p.y) / zoom).toDouble()
+    Box(Modifier.fillMaxSize()) {
     Canvas(
         Modifier.fillMaxSize().pointerInput(state) {
             awaitPointerEventScope {
@@ -231,6 +246,9 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
                 var target: DrawingPick? = null
                 var firstStep = true
                 var panOnly = false
+                var mouse = false
+                var right = false
+                var adding = false
                 var lastTap = 0L
                 fun centre() = down.values.fold(Offset.Zero) { a, b -> a + b } / down.size.toFloat()
                 fun spread(c: Offset) = if (down.size < 2) 0f else down.values.map { (it - c).getDistance() }.average().toFloat()
@@ -244,8 +262,11 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
                                 start = e.changes.first().position
                                 dragging = false
                                 firstStep = true
-                                val mouse = e.changes.first().type == PointerType.Mouse
-                                // Middle or right drag pans; so does a drag that starts on nothing.
+                                mouse = e.changes.first().type == PointerType.Mouse
+                                right = mouse && e.buttons.isSecondaryPressed
+                                adding = e.keyboardModifiers.isShiftPressed || e.keyboardModifiers.isCtrlPressed
+                                state.hovered = null
+                                // Middle or right drag pans; so does a finger's drag that starts on nothing, where the mouse draws a box.
                                 panOnly = mouse && !e.buttons.isPrimaryPressed
                                 val (x, y) = toSheet(start)
                                 target = if (!panOnly && state.tool == DrawingTool.Select) state.pickAt(x, y, 10.0 / zoom) else null
@@ -254,7 +275,15 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
                             lastSpread = spread(last)
                         }
                         PointerEventType.Move -> {
-                            if (down.isEmpty()) continue
+                            if (down.isEmpty()) {
+                                val c = e.changes.first()
+                                if (c.type == PointerType.Mouse && zoom > 0f) {
+                                    val (x, y) = toSheet(c.position)
+                                    val h = if (state.tool == DrawingTool.Select) state.pickAt(x, y, 10.0 / zoom) else null
+                                    if (h != state.hovered) state.hovered = h
+                                }
+                                continue
+                            }
                             for (c in e.changes) if (c.id in down) down[c.id] = c.position
                             val c = centre()
                             if (!dragging && (c - start).getDistance() > viewConfiguration.touchSlop) {
@@ -275,6 +304,8 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
                                 } else if (t != null) {
                                     state.drag(t, (d.x / zoom).toDouble(), (-d.y / zoom).toDouble(), firstStep)
                                     firstStep = false
+                                } else if (mouse && !panOnly && state.tool == DrawingTool.Select) {
+                                    box = androidx.compose.ui.geometry.Rect(start, c)
                                 } else {
                                     ox += d.x; oy += d.y
                                 }
@@ -286,7 +317,19 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
                             if (down.isEmpty()) {
                                 val at = e.changes.first().position
                                 val now = e.changes.first().uptimeMillis
-                                if (!dragging && !panOnly) {
+                                val dragged = box
+                                box = null
+                                if (dragged != null) {
+                                    val (x0, y0) = toSheet(dragged.topLeft)
+                                    val (x1, y1) = toSheet(at)
+                                    state.pickBox(x0, y0, x1, y1, crossing = at.x < start.x, add = adding)
+                                } else if (right && !dragging) {
+                                    // What's under a right-click is picked for the menu, unless it already is.
+                                    val (x, y) = toSheet(at)
+                                    val p = if (state.tool == DrawingTool.Select) state.pickAt(x, y, 10.0 / zoom) else null
+                                    if (p != null && p !in state.allPicked()) state.picked = p
+                                    menuAt = at
+                                } else if (!dragging && !panOnly) {
                                     val (x, y) = toSheet(at)
                                     val double = now - lastTap < 350
                                     lastTap = now
@@ -298,7 +341,8 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
                                             if (double && p is DrawingPick.Note && p == state.picked) {
                                                 state.drawing.notes.firstOrNull { it.id == p.id }?.let { n -> state.noteAt = Triple(n.x, n.y, n) }
                                             }
-                                            state.picked = p
+                                            // A plain click takes the picks' place; Shift or Ctrl adds, and a finger's tap picks just the one.
+                                            state.click(p, mouse && adding)
                                         }
                                         DrawingTool.Dimension -> state.dimensionTap(x, y, 12.0 / zoom)
                                         DrawingTool.Note -> state.noteAt = Triple(x, y, null)
@@ -310,6 +354,7 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
                                 lastSpread = spread(last)
                             }
                         }
+                        PointerEventType.Exit -> if (down.isEmpty()) state.hovered = null
                         PointerEventType.Scroll -> {
                             val c = e.changes.first()
                             val zoomBy = ScrollSource.zoom?.also { ScrollSource.zoom = null }
@@ -334,34 +379,35 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
         // The paper, with a soft edge.
         drawRect(Color.Black.copy(alpha = 0.35f), Offset(sx(0.0) + 4, sy(drawing.height) + 4), Size(drawing.width.toFloat() * zoom, drawing.height.toFloat() * zoom))
         drawRect(paper, Offset(sx(0.0), sy(drawing.height)), Size(drawing.width.toFloat() * zoom, drawing.height.toFloat() * zoom))
-        val picked = state.picked
-        val pickedMarks: List<Mark> = when (picked) {
-            is DrawingPick.Dimension -> {
-                val m = drawing.dimensions.firstOrNull { it.id == picked.id }
+        drawMarks(marks, ink, zoom, ::sx, ::sy, measurer, density.density)
+        // Picked: a dimension drawn in orange, a view or note with a box round it; under the mouse the same in a lighter colour.
+        fun highlight(p: DrawingPick, colour: Color) {
+            if (p is DrawingPick.Dimension) {
+                val m = drawing.dimensions.firstOrNull { it.id == p.id }
                 val v = m?.let { d -> drawing.views.firstOrNull { it.id == d.view } }
                 val g = v?.let { state.geometryOf(it) }
-                if (m != null && v != null && g != null) mutableListOf<Mark>().also { Sheet.dimension(drawing, v, g, m, it, state.holeLines()[m.id]) } else emptyList()
+                if (m != null && v != null && g != null) {
+                    val list = mutableListOf<Mark>().also { Sheet.dimension(drawing, v, g, m, it, state.holeLines()[m.id]) }
+                    drawMarks(list, colour, zoom, ::sx, ::sy, measurer, density.density)
+                }
+                return
             }
-            else -> emptyList()
-        }
-        drawMarks(marks, ink, zoom, ::sx, ::sy, measurer, density.density)
-        if (pickedMarks.isNotEmpty()) drawMarks(pickedMarks, Palette.orange, zoom, ::sx, ::sy, measurer, density.density)
-        // A picked view or note: a box round it.
-        val box: DoubleArray? = when (picked) {
-            is DrawingPick.View -> drawing.views.firstOrNull { it.id == picked.id }?.let { state.boxOf(it) }
-            is DrawingPick.Note -> drawing.notes.firstOrNull { it.id == picked.id }?.let { n ->
-                val lines = n.text.split('\n')
-                val w = lines.maxOf { DrawingExport.textWidth(it, n.height) }
-                doubleArrayOf(n.x, n.y - (lines.size - 1) * n.height * 1.5 - n.height * 0.3, n.x + w, n.y + n.height)
-            }
-            else -> null
-        }
-        box?.let { b ->
+            val b = state.boundsOf(p) ?: return
             val pad = 2.0
             drawRect(
-                Palette.orange, Offset(sx(b[0] - pad), sy(b[3] + pad)), Size(((b[2] - b[0] + 2 * pad) * zoom).toFloat(), ((b[3] - b[1] + 2 * pad) * zoom).toFloat()),
+                colour, Offset(sx(b[0] - pad), sy(b[3] + pad)), Size(((b[2] - b[0] + 2 * pad) * zoom).toFloat(), ((b[3] - b[1] + 2 * pad) * zoom).toFloat()),
                 style = Stroke(1.5f * density.density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))),
             )
+        }
+        val picks = state.allPicked()
+        state.hovered?.takeIf { it !in picks }?.let { highlight(it, hoverColour) }
+        for (p in picks) highlight(p, Palette.orange)
+        box?.let { r ->
+            val crossing = r.right < r.left
+            val tl = Offset(minOf(r.left, r.right), minOf(r.top, r.bottom))
+            val sz = Size(kotlin.math.abs(r.right - r.left), kotlin.math.abs(r.bottom - r.top))
+            drawRect(Palette.sketch.copy(alpha = 0.10f), tl, sz)
+            drawRect(Palette.sketch, tl, sz, style = Stroke(1.5f * density.density, pathEffect = if (crossing) PathEffect.dashPathEffect(floatArrayOf(6 * density.density, 4 * density.density)) else null))
         }
         // Where dimensions can catch, while measuring; the first point picked bigger.
         if (state.tool == DrawingTool.Dimension) {
@@ -378,6 +424,41 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
                 val (px, py) = Sheet.place(drawing, v, g, x, y)
                 drawCircle(Palette.orange, 5f * density.density, Offset(sx(px), sy(py)))
             }
+        }
+    }
+    menuAt?.let { at -> SheetMenu(state, drawing, at, fit = { fit() }) { menuAt = null } }
+    }
+}
+
+/** The sheet's right-click menu at [at]: what can be done with the picks, or with none, the tools. */
+@Composable
+private fun SheetMenu(state: DrawingState, drawing: Drawing, at: Offset, fit: () -> Unit, close: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val px = with(LocalDensity.current) { androidx.compose.ui.unit.DpOffset(at.x.toDp(), at.y.toDp()) }
+    val picks = state.allPicked()
+    val one = picks.singleOrNull()
+    Box(Modifier.offset(px.x, px.y)) {
+        DropdownMenu(true, onDismissRequest = close, containerColor = Palette.raised) {
+            when (one) {
+                is DrawingPick.View -> drawing.views.firstOrNull { it.id == one.id }?.let { v ->
+                    if (v.cut == null && v.side != ViewSide.Iso) MenuRow({ Text("Section") }, onClick = { close(); scope.launch { state.addSection(v) } })
+                    MenuRow({ Text(if (v.hidden) "Hidden lines off" else "Hidden lines shown") }, onClick = {
+                        close()
+                        state.editor.changeDrawing { d -> d.copy(views = d.views.map { if (it.id == v.id) it.copy(hidden = !it.hidden) else it }) }
+                    })
+                }
+                is DrawingPick.Note -> drawing.notes.firstOrNull { it.id == one.id }?.let { n ->
+                    MenuRow({ Text("Change") }, onClick = { close(); state.noteAt = Triple(n.x, n.y, n) })
+                }
+                else -> {}
+            }
+            if (picks.isNotEmpty()) {
+                MenuRow({ Text("Delete") }, onClick = { close(); state.deletePicked() })
+                androidx.compose.material3.HorizontalDivider(color = Palette.line)
+            }
+            MenuRow({ Text("Dimension") }, onClick = { close(); state.tool = DrawingTool.Dimension; state.picked = null })
+            MenuRow({ Text("Note") }, onClick = { close(); state.tool = DrawingTool.Note; state.firstPoint = null })
+            MenuRow({ Text("Fit the sheet") }, onClick = { close(); fit() })
         }
     }
 }
@@ -438,6 +519,15 @@ private fun DrawScope.drawMarks(
 private fun PickedBar(state: DrawingState, drawing: Drawing) {
     val p = state.picked ?: return
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    if (state.more.isNotEmpty()) {
+        Surface(color = Palette.surface, shape = RoundedCornerShape(22.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${state.allPicked().size} picked", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
+                IconButton(onClick = state::deletePicked) { Icon(Icons.delete, "Delete", tint = Palette.orange) }
+            }
+        }
+        return
+    }
     Surface(color = Palette.surface, shape = RoundedCornerShape(22.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when (p) {

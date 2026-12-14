@@ -149,4 +149,7 @@ object Core : NativeCore {
     override external fun viewFrom(yaw: Float, pitch: Float)
     /** Yaw, pitch, viewport width and height, then the last frame's view-projection matrix. */
     override external fun cameraState(): FloatArray
+    override external fun hover(x: Float, y: Float): Boolean
+    override external fun selectBody(body: Int, add: Boolean): IntArray
+    override external fun menuPick(x: Float, y: Float): IntArray
 }

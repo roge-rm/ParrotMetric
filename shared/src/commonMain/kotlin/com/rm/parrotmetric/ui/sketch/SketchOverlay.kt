@@ -20,6 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.foundation.layout.offset
+import com.rm.parrotmetric.ui.MenuRow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -60,6 +63,8 @@ import kotlin.math.sin
 private val free = Color(0xFF8CC8F0)
 private val pinned = Color(0xFFF2E4CF)
 private val chosen = Color(0xFFFF7A3D)
+// Under the mouse: lighter than the selection.
+private val lit = Color(0xFFFFD0A8)
 private val constructionColour = Color(0xFFD9B84A)
 
 /** A dimension's pill or a constraint's glyph, placed on screen. */
@@ -69,6 +74,10 @@ private class Annotation(val item: SketchItem, val centre: Offset, val text: Str
  * Draws the sketch over the 3D view, lined up with it through [projection],
  * and turns touches into sketch edits. Two fingers pan and zoom the view;
  * so does one finger on empty space when nothing's being drawn.
+ *
+ * With a mouse: what's under the pointer is lit, a plain click takes the
+ * selection's place and Shift or Ctrl adds, the middle button pans, and a
+ * right-click opens a menu for the selection (a right drag pans too).
  */
 @Composable
 fun SketchOverlay(
@@ -88,7 +97,10 @@ fun SketchOverlay(
     var touching by remember { mutableStateOf(false) }
     // A box being dragged with the mouse to select, corner to corner on screen.
     var box by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
+    // Where the right-click menu is open, on screen.
+    var menuAt by remember { mutableStateOf<Offset?>(null) }
 
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Canvas(
         Modifier.fillMaxSize().pointerInput(editor) {
             // With a mouse, the shape being drawn follows the pointer between clicks.
@@ -119,8 +131,9 @@ fun SketchOverlay(
                 var last = down.position
                 var lastSpan = 0f
                 val start = plane(down.position)
-                // The middle (or right) mouse button pans; only the left draws and picks.
-                val panButton = down.type == PointerType.Mouse && (currentEvent.buttons.isTertiaryPressed || currentEvent.buttons.isSecondaryPressed)
+                // The middle (or right) mouse button pans; only the left draws and picks. A right click without moving opens the menu.
+                val rightButton = down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed
+                val panButton = down.type == PointerType.Mouse && (currentEvent.buttons.isTertiaryPressed || rightButton)
                 val grabbed = !panButton && start != null && editor.press(start.first, start.second, tol())
                 // With a mouse, dragging from empty space while selecting draws a box; a finger pans instead.
                 val boxing = !grabbed && !panButton && down.type == PointerType.Mouse && editor.tool == SketchTool.Select
@@ -153,10 +166,16 @@ fun SketchOverlay(
                         touching = false
                         val dragged = box
                         box = null
+                        val adding = event.keyboardModifiers.isShiftPressed || event.keyboardModifiers.isCtrlPressed
+                        // A plain mouse click takes the selection's place; a finger's tap adds or takes out.
+                        val replace = down.type == PointerType.Mouse && !adding
                         if (dragged != null && !multi) {
                             val a = plane(dragged.first)
                             val b = plane(dragged.second)
-                            if (a != null && b != null) editor.boxSelect(a.first, a.second, b.first, b.second, dragged.second.x < dragged.first.x, event.keyboardModifiers.isShiftPressed)
+                            if (a != null && b != null) editor.boxSelect(a.first, a.second, b.first, b.second, dragged.second.x < dragged.first.x, adding)
+                        } else if (rightButton && !moved) {
+                            plane(down.position)?.let { editor.pickForMenu(it.first, it.second, tol()) }
+                            menuAt = down.position
                         } else if (!multi && !panButton) {
                             val up = event.changes.firstOrNull()?.position ?: last
                             // A label or glyph takes the tap, unless a point or curve is right under it.
@@ -167,9 +186,9 @@ fun SketchOverlay(
                             } else null
                             if (tappedNote != null) {
                                 editor.cancelPress()
-                                editor.tap(tappedNote.item)
+                                editor.tap(tappedNote.item, replace = replace)
                             } else {
-                                plane(up)?.let { editor.release(it.first, it.second, tol(), moved) }
+                                plane(up)?.let { editor.release(it.first, it.second, tol(), moved, replace) }
                             }
                         }
                         break
@@ -204,6 +223,23 @@ fun SketchOverlay(
             drawCircle(if (snapped) Palette.mint else free, 6 * density, lens, style = Stroke(2 * density))
         }
     }
+    menuAt?.let { at -> SketchMenu(editor, at) { menuAt = null } }
+    }
+}
+
+/** The sketch's right-click menu at [at]: the constraints that fit the selection, Construction and Delete. */
+@Composable
+private fun SketchMenu(editor: SketchEditor, at: Offset, close: () -> Unit) {
+    val px = with(LocalDensity.current) { androidx.compose.ui.unit.DpOffset(at.x.toDp(), at.y.toDp()) }
+    val choices = remember(editor.version) { editor.constraintChoices() }
+    androidx.compose.foundation.layout.Box(Modifier.offset(px.x, px.y)) {
+        androidx.compose.material3.DropdownMenu(true, onDismissRequest = close, containerColor = Palette.raised) {
+            for (c in choices) MenuRow({ androidx.compose.material3.Text(c.label) }, onClick = { close(); editor.apply(c) })
+            if (choices.isNotEmpty()) androidx.compose.material3.HorizontalDivider(color = Palette.line)
+            MenuRow({ androidx.compose.material3.Text("Construction") }, onClick = { close(); editor.toggleConstruction() })
+            MenuRow({ androidx.compose.material3.Text("Delete") }, onClick = { close(); editor.deleteSelection() }, enabled = editor.selection.isNotEmpty())
+        }
+    }
 }
 
 private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, density: Float, measurer: TextMeasurer, magnified: Boolean = false) {
@@ -235,20 +271,22 @@ private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, de
 
     val freedom = editor.freedom
     val selected = editor.selection.toSet()
+    val hovered = editor.hovered
     for (c in sketch.curves) {
         val colour = when {
             SketchItem.C(c) in selected -> chosen
+            SketchItem.C(c) == hovered -> lit
             c.construction -> constructionColour
             c in freedom.freeCurves -> free
             else -> pinned
         }
         val effect = if (c.construction) PathEffect.dashPathEffect(floatArrayOf(6 * dp, 5 * dp)) else null
-        drawCurve(c, editor, proj, colour, line * (if (SketchItem.C(c) in selected) 1.4f else 1f), effect)
+        drawCurve(c, editor, proj, colour, line * (if (SketchItem.C(c) in selected || SketchItem.C(c) == hovered) 1.4f else 1f), effect)
     }
     // Text, coloured by whether its anchor can still move.
     for (t in sketch.texts) {
         val picked = SketchItem.T(t) in selected
-        val colour = if (picked) chosen else if (t.anchor in freedom.freePoints) free else pinned
+        val colour = if (picked) chosen else if (SketchItem.T(t) == hovered) lit else if (t.anchor in freedom.freePoints) free else pinned
         for (p in sketch.placedOutline(t)) {
             if (p.kind == com.rm.parrotmetric.sketch.ProfileCurve.Kind.Line) drawLine(colour, proj.toScreen(p.x1, p.y1), proj.toScreen(p.x2, p.y2), line, StrokeCap.Round)
             else drawPolyline((0..10).map { i ->
@@ -296,13 +334,15 @@ private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, de
     // Points: the origin, line ends and centres.
     for (p in sketch.points) {
         val s = screen(p, editor, proj)
+        val near = SketchItem.P(p) == hovered && !magnified
         val colour = when {
             SketchItem.P(p) in selected -> chosen
+            near -> lit
             p === sketch.origin -> Palette.mint
             p in freedom.freePoints -> free
             else -> pinned
         }
-        drawCircle(colour, (if (p === sketch.origin) 4f else 3.2f) * dp * (if (magnified) 0.5f else 1f), s)
+        drawCircle(colour, (if (p === sketch.origin) 4f else if (near) 4.5f else 3.2f) * dp * (if (magnified) 0.5f else 1f), s)
     }
     if (o.x.isFinite()) drawCircle(Palette.ground, 1.6f * dp, o)
 

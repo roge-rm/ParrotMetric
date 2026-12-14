@@ -156,6 +156,8 @@ interface ModelActions {
     /** Hands the bodies to an app such as a slicer, one of [ModelState.handOffs]. */
     fun handOff(to: String, request: com.rm.parrotmetric.ui.design.ExportRequest) {}
     fun clearSelection()
+    /** Selects a body's faces in the view, in place of the selection or with [add] added to it. */
+    fun selectBody(label: String, add: Boolean) {}
     fun fit()
     /** Fits an open sketch in view if any of it has gone past the edges. */
     fun keepSketchInView() {}
@@ -357,15 +359,15 @@ fun ModelScreen(
                     val back = name.startsWith("Shift")
                     sketch?.typedNext(back) == true || (chain.any && chain.next(back))
                 }
-                // A field keeps its own undo, copy and paste.
-                name in fieldKeys && Typing.active -> false
+                // A field keeps its own undo, copy, paste and select all.
+                name in fieldKeys && (Typing.active || chain.focused) -> false
                 name.startsWith("Ctrl+") -> shortcuts.press(name)
                 else -> false
             }
         }
         .onKeyEvent { e ->
             // Only keys no field took; a field on the desktop lets key presses through, keeping the typed text.
-            if (e.type != KeyEventType.KeyDown || !screenFocused || finder || keyList || state.screen != AppScreen.Model) return@onKeyEvent false
+            if (e.type != KeyEventType.KeyDown || !screenFocused || Typing.active || finder || keyList || state.screen != AppScreen.Model) return@onKeyEvent false
             val name = keyName(e)
             val c = typedChar(e)
             // A sheet with fields is open: what's typed goes into it, not to the tools.
@@ -501,7 +503,7 @@ fun ModelScreen(
                         // Kept to under a third of the screen, so the model stays in view above it.
                         FeaturePanel(design, maxHeight = (screenHeight * 0.3f).coerceIn(160.dp, 400.dp))
                     } else if (sheet == "parts") {
-                        com.rm.parrotmetric.ui.design.PartsSheet(design) { sheet = null }
+                        com.rm.parrotmetric.ui.design.PartsSheet(design, onSelect = actions::selectBody) { sheet = null }
                     } else if (sheet == "measure") {
                         com.rm.parrotmetric.ui.design.MeasureSheet(design) { design.stopMeasuring(); sheet = null }
                     } else if (sheet == "section") {
@@ -899,7 +901,8 @@ enum class ToolGroup(val label: String, val icon: ImageVector, val colour: Color
 
 /**
  * The right-click menu: the last tool again, the tools that suit what's
- * selected, and a few things to do with the selection.
+ * selected, the step that made the picked face or edge, and a few things to
+ * do with the selection. With nothing picked: sketch on a plane, fit and show all.
  */
 @Composable
 private fun SelectionMenu(at: Offset, context: ToolContext, close: () -> Unit) {
@@ -908,18 +911,31 @@ private fun SelectionMenu(at: Offset, context: ToolContext, close: () -> Unit) {
     val repeat = design.lastTool?.let { Tools.byId(it) }?.takeIf { it.enabled(context) }
     val suggested = Tools.all.filter { it.suggest(state) && it.enabled(context) && it != repeat }
     val px = with(LocalDensity.current) { DpOffset(at.x.toDp(), at.y.toDp()) }
+    val picked = state.selectedFaces + state.selectedEdges + state.selectedAreas + state.selectedPlanes + state.selectedCorners > 0
+    val step = remember(at) { design.pickedStep()?.let { id -> design.history().firstOrNull { it.id == id } } }
     Box(Modifier.offset(px.x, px.y)) {
-        // Groups, with a divider between each: repeat, tools for the selection, show and hide, view.
+        // Groups, with a divider between each: repeat, tools for the selection, its step, show and hide, view.
         val groups = buildList<List<Pair<String, () -> Unit>>> {
             add(listOfNotNull(repeat?.let { "Repeat ${it.label}" to { Tools.run(it, context) } }))
             add(suggested.map { t -> t.label to { Tools.run(t, context) } })
+            if (step != null) add(listOf(
+                "Edit ${step.name}" to { context.actions.openHistory(step.id) },
+                (if (step.off) "Turn on ${step.name}" else "Turn off ${step.name}") to { design.setOff(step.id, !step.off) },
+                "Delete ${step.name}" to { design.delete(step.id) },
+            ))
+            if (!picked) add(listOf(
+                "Sketch on Top" to { context.actions.startSketch(SketchPlane.Top) },
+                "Sketch on Front" to { context.actions.startSketch(SketchPlane.Front) },
+                "Sketch on Right" to { context.actions.startSketch(SketchPlane.Right) },
+            ))
             add(buildList {
                 if (state.selectedFaces > 0) add("Hide" to { design.hideSelectedBodies() })
                 if (state.selectedFaces > 0) add("Isolate" to { design.isolateSelectedBodies() })
+                if (design.anyHidden) add("Show all" to { design.showEverything() })
             })
             add(buildList {
                 add("Fit the view" to { context.actions.fit() })
-                if (state.selectedFaces + state.selectedEdges + state.selectedAreas + state.selectedPlanes + state.selectedCorners > 0) add("Clear selection" to { context.actions.clearSelection() })
+                if (picked) add("Clear selection" to { context.actions.clearSelection() })
             })
         }.filter { it.isNotEmpty() }
         DropdownMenu(true, onDismissRequest = close, containerColor = Palette.raised) {
@@ -947,7 +963,7 @@ private fun ExpandedModel(
         TopBar(logo, state, design, actions, onParts = { partsOpen = !partsOpen }, onExport = { setSheet("export") }, onVersions = { setSheet("versions") })
         Toolbar(context)
         Row(Modifier.weight(1f).fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (partsOpen) Box(Modifier.width(300.dp)) { com.rm.parrotmetric.ui.design.PartsSheet(design, docked = true) { partsOpen = false } }
+            if (partsOpen) Box(Modifier.width(300.dp)) { com.rm.parrotmetric.ui.design.PartsSheet(design, docked = true, onSelect = actions::selectBody) { partsOpen = false } }
             Box(Modifier.weight(1f).fillMaxHeight().openArea(actions)) {
                 NavigationHint(state, Modifier.align(Alignment.BottomCenter).padding(8.dp))
                 Column(

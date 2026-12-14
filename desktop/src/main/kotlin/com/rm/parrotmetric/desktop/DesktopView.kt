@@ -62,6 +62,11 @@ class DesktopView(
     private var lastCamera = FloatArray(0)
 
     @Volatile private var wanted = IntSize.Zero
+    // Where the mouse is for the hover pick, and whether the view was still moving at the last frame.
+    @Volatile private var hoverX = -1f
+    @Volatile private var hoverY = -1f
+    @Volatile private var moving = false
+    private val hoverQueued = AtomicBoolean(false)
     @Volatile var density = 1f
     private val drawQueued = AtomicBoolean(false)
 
@@ -85,6 +90,34 @@ class DesktopView(
         val counts = Core.tap(x, y)
         SwingUtilities.invokeLater { onSelection(counts) }
         if (double) Core.fit()
+    }
+
+    /**
+     * Lights what's under the mouse, or nothing with x below 0. The pick draws
+     * the whole view again, so moves are gathered and picked at most once a
+     * frame, and not while the view is moving.
+     */
+    fun hover(x: Float, y: Float) {
+        hoverX = x
+        hoverY = y
+        if (hoverQueued.compareAndSet(false, true)) thread.schedule(::hoverNow, 16, TimeUnit.MILLISECONDS)
+    }
+
+    private fun hoverNow() {
+        hoverQueued.set(false)
+        if (!ready() || size.width <= 0) return
+        val x = hoverX
+        if (moving && x >= 0) return
+        if (Core.hover(x, hoverY)) requestDraw()
+    }
+
+    /** A right-click: picks what's under it unless it's already picked, then [then] opens the menu on the main thread. */
+    fun menuAt(x: Float, y: Float, then: () -> Unit) = gl {
+        val counts = Core.menuPick(x, y)
+        SwingUtilities.invokeLater {
+            onSelection(counts)
+            then()
+        }
     }
 
     /** A selection change on the GL thread, reported on the main one. */
@@ -120,6 +153,7 @@ class DesktopView(
             pixels = ByteArray(s.width * s.height * 4)
         }
         val moving = Core.drawFrame()
+        this.moving = moving
         DesktopGl.read(pixels)
         val image = Image.makeRaster(ImageInfo(s.width, s.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL), pixels, s.width * 4)
             .toComposeImageBitmap()
@@ -156,8 +190,9 @@ fun DesktopViewport(view: DesktopView, onMenu: (Float, Float) -> Unit, collectin
             override fun clickChain(x: Float, y: Float, add: Boolean) = view.select { Core.clickChain(x, y, add || collecting()) }
             override fun box(rect: androidx.compose.ui.geometry.Rect, crossing: Boolean, add: Boolean) =
                 view.select { Core.selectBox(rect.left, rect.top, rect.right, rect.bottom, crossing, add) }
-            override fun menu(x: Float, y: Float) = onMenu(x, y)
+            override fun menu(x: Float, y: Float) = view.menuAt(x, y) { onMenu(x, y) }
             override fun pitch() = Core.cameraState()[1]
+            override fun hover(x: Float, y: Float) = view.hover(x, y)
         }
     }
     Box(Modifier.fillMaxSize().onSizeChanged { view.resize(it) }.viewGestures(controls) { box = it }) {

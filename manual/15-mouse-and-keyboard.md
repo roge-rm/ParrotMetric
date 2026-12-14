@@ -8,10 +8,13 @@ Everything works by touch, but with a mouse and a keyboard most things are quick
 - **Right drag** turns the view, and **Shift + right drag** moves it along (pans). These work with a mouse or a touchpad's secondary-click drag, without a middle button. If you have a middle button, dragging it pans and Shift and middle drag turns the view. Looking steeply down or up at the model, a turn started on the far half of the view goes the other way, so the side you grab follows the mouse.
 - The wheel zooms towards the pointer. **V** or the button under the cube fits everything in view; a double middle click does too.
 - In a browser, a two-finger scroll on a touchpad drags the view along and a pinch zooms.
+- The face, edge or corner under the pointer lights up before you click, in a paler colour than what's picked.
 - A click picks one thing in place of what was picked, and Shift or Ctrl and a click adds to it or takes away.
 - A double-click on an edge also picks the edges running on smoothly from it.
 - Dragging on empty space picks what's in a box: to the right, what's wholly inside it; to the left, anything it touches.
-- A right-click gives **Repeat** for the last tool, the tools that suit what's picked, **Hide**, **Fit the view** and **Clear selection**. On a history chip it gives the chip's menu.
+- A right-click on something not yet picked picks it first. The menu gives **Repeat** for the last tool, the tools that suit what's picked, **Hide**, **Isolate**, **Fit the view** and **Clear selection**. With a face or edge picked it also has the step that made it: edit it, turn it off or on, or delete it. With nothing picked it has **Sketch on Top**, **Front** and **Right**, and **Show all** when bodies are hidden. On a history chip it gives the chip's menu.
+- In the parts list, a click on a body's name picks the whole body in the view, and Shift or Ctrl adds it. A right-click on a body or component opens its menu.
+- On a drawing, what's under the pointer lights up, a drag from empty paper picks what's in a box, Shift or Ctrl and a click adds to what's picked, and a right-click opens a menu with **Delete** and what suits the pick. The middle or right button drags the sheet along.
 
 ## Keys
 
@@ -33,7 +36,11 @@ Press **?** for the list of every key, **S** to find a tool by typing its name a
 - While drawing, type a size and it's used for the next point. **Tab** moves between sizes, such as the width and height of a rectangle, and **Enter** or a click places the shape that way.
 - While a size, text or pattern sheet is open, typing goes into it, not to the tools.
 - **Ctrl+Enter** finishes the sketch.
-- With **Select**, dragging on empty space picks what's in a box, the same as on the model: to the right what's wholly inside, to the left anything it touches. Hold **Shift** to add to what's picked. Double-click a curve to pick its whole outline.
+- The point, curve or text under the pointer lights up, whichever tool is in hand.
+- A click picks one thing in place of what was picked, and Shift or Ctrl and a click adds to it or takes away, as on the model. With a finger, each tap adds or takes away.
+- With **Select**, dragging on empty space picks what's in a box, the same as on the model: to the right what's wholly inside, to the left anything it touches. Hold **Shift** or **Ctrl** to add to what's picked. Double-click a curve to pick its whole outline.
+- A right-click opens a menu with the constraints that suit what's picked, **Construction** and **Delete**. Right-clicking something not yet picked picks it first. The middle button, or a right drag, moves the view along.
+- In a text field, **Ctrl+A** picks all its text and leaves what's picked in the view alone.
 
 ## Sculpting
 

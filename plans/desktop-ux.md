@@ -4,7 +4,7 @@ The work from the UX review of 2026-12-13. On desktop and in the browser the app
 
 For how the code is laid out, how to build and the rules for text, read the top of `plans/missing-features.md`. Two rules matter here: never name other CAD programs anywhere, and run `python3 tools/gen_manual.py` after changing `manual/`.
 
-Status: milestones 1 (except thumbnails) and 2 done; not yet run by hand, only compiled.
+Status: milestones 1 (except thumbnails), 2 and 3 done; not yet run by hand, only compiled.
 
 ## 1. Window basics
 
@@ -50,6 +50,14 @@ Done (compiled only): `ModelScreen(pointer = true)` from desktop and web `Main.k
 - The parts list gets a right-click menu (same as its ⋮ menu), and clicking a body selects it in the view.
 - The drawing screen gets box select, a right-click menu and hover, sharing the model's handling.
 - Ctrl+A in a text field selects the text and leaves the selection in the view alone.
+
+Done (compiled only, the browser's core not yet rebuilt):
+- Hover in the model: new core calls `hover(x, y)` and `selectBody(body, add)` (`jni.cpp`, `NativeCore`, `Core.kt`, bridge regenerated). The renderer keeps a hover pick and writes it into the selection textures as 100 against 255 for picked; the face and edge shaders light it a pale orange, and a hovered corner is drawn a little bigger. `ViewControls.hover` is called on mouse moves with no button and with -1 on leaving or pressing. `DesktopView.hover` gathers moves and picks on the GL thread at most every 16 ms, not while the view moves; the browser's `WebView` picks once a frame in its draw loop and only draws again if what's lit changed. Each pick draws the whole id pass and reads back an 11-pixel square, so on a big model a moving mouse costs up to one extra id render a frame. The browser needs `web/core/build.sh` run before release; an old core throws on `hover` and the view stops asking.
+- Sketch: `SketchEditor.hovered` (hit test on every mouse move, in every tool), drawn in a lighter colour. A plain mouse click replaces the selection, Shift or Ctrl adds (`tap(..., replace)`), touch still toggles. Right-click without moving picks what's under it (Select tool) and opens `SketchMenu`: constraints, Construction, Delete. Middle or right drag pans.
+- Model right-click menu: Edit, Turn on/off and Delete for the step that made the picked face or edge (`DesignEditor.pickedStep`, from the face name's `F<id>` prefix). With nothing picked: Sketch on Top, Front, Right, and Show all (`showEverything`, also shows hidden bodies) when anything's hidden. Rename is left for milestone 5, as steps have no rename yet. A right-click first picks what's under it unless it's already picked (core `menuPick`). Fillet with only a face picked opens with no edges and the face pick is dropped: that's how it was before this milestone (`openEdges` takes edges only).
+- Parts list: right-click on a body or component row opens its ⋮ menu; a click on a body name selects the whole body in the view (`ModelActions.selectBody`), Shift or Ctrl adds; with a body tool open it still picks for the tool.
+- Drawing: hover lights views, notes and dimensions; a mouse drag from nothing draws a box (`DrawingState.pickBox`); Shift or Ctrl click adds (`DrawingState.more`, `click`); several picked show "N picked" with Delete; right-click opens `SheetMenu` (Section, hidden lines, Change, Delete, Dimension, Note, Fit the sheet). It keeps its own gesture code; the box and hover follow the model's rules.
+- Ctrl+A: the field keys skip the shortcuts when a chain field has focus as well as a `typing()` one, and the screen's key handler ignores keys while any field types. The path that dropped the selection in the review wasn't found in the code, so check it by hand.
 
 ## 4. Sketcher on desktop
 
@@ -97,3 +105,5 @@ Done (compiled only): `ModelScreen(pointer = true)` from desktop and web `Main.k
 ## Before release
 
 Run once at the end, not per milestone: `./gradlew :model:jvmTest :shared:desktopTest`, the web build, a reviewer pass over the whole diff, and hand checks on desktop, browser, the emulator and the Fire HD 8 (menu bar, drag and drop, hover, compact sizes, phone layout unchanged, number pad).
+
+This work ships as 0.7.0 (release 18, set in app/build.gradle.kts). At release, update the version and download table in README.md.

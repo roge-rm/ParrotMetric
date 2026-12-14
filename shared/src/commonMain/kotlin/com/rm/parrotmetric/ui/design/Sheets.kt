@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -134,9 +138,27 @@ private fun BodyRow(label: String, on: Boolean, indent: Boolean = false, toggle:
     }
 }
 
-/** The parts list: bodies grouped by component, to show or hide, rename and group. */
+/** A right-click calls [onMenu]; any other press tells [adding] whether Shift or Ctrl was held. */
+private fun Modifier.rightClick(key: Any, onMenu: () -> Unit, adding: (Boolean) -> Unit = {}): Modifier = pointerInput(key) {
+    awaitPointerEventScope {
+        while (true) {
+            val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (e.type != androidx.compose.ui.input.pointer.PointerEventType.Press) continue
+            if (e.buttons.isSecondaryPressed) {
+                e.changes.forEach { it.consume() }
+                onMenu()
+            } else adding(e.keyboardModifiers.isShiftPressed || e.keyboardModifiers.isCtrlPressed)
+        }
+    }
+}
+
+/**
+ * The parts list: bodies grouped by component, to show or hide, rename and
+ * group. A click on a body's name selects it in the view through [onSelect],
+ * with Shift or Ctrl adding it; a right-click opens its menu.
+ */
 @Composable
-fun PartsSheet(editor: DesignEditor, docked: Boolean = false, close: () -> Unit) {
+fun PartsSheet(editor: DesignEditor, docked: Boolean = false, onSelect: (label: String, add: Boolean) -> Unit = { _, _ -> }, close: () -> Unit) {
     val sizes = LocalSizes.current
     editor.version
     val bodies = editor.allBodies()
@@ -155,7 +177,7 @@ fun PartsSheet(editor: DesignEditor, docked: Boolean = false, close: () -> Unit)
                     val allHidden = list.isNotEmpty() && list.all { editor.design.info(it.label).hidden }
                     val taking = editor.activeComponent == component
                     var menu by remember(component) { mutableStateOf(false) }
-                    Row(Modifier.fillMaxWidth().heightIn(min = if (sizes.compact) sizes.listRow else 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = if (sizes.compact) sizes.listRow else 48.dp).rightClick(component, { menu = true }), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { editor.setComponentHidden(component, !allHidden) }, sizes.iconButton()) {
                             Icon(if (allHidden) Icons.hidden else Icons.shown, if (allHidden) "Show" else "Hide", tint = if (allHidden) Palette.faint else Palette.mint)
                         }
@@ -182,16 +204,21 @@ fun PartsSheet(editor: DesignEditor, docked: Boolean = false, close: () -> Unit)
                 for (b in list) {
                     val info = editor.design.info(b.label)
                     var menu by remember(b.label) { mutableStateOf(false) }
-                    Row(Modifier.fillMaxWidth().height(sizes.listRow).padding(start = if (component != null) 14.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                    var adding by remember(b.label) { mutableStateOf(false) }
+                    Row(
+                        Modifier.fillMaxWidth().height(sizes.listRow).padding(start = if (component != null) 14.dp else 0.dp)
+                            .rightClick(b.label, { menu = true }) { adding = it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         IconButton(onClick = { editor.setHidden(b.label, !info.hidden) }, sizes.iconButton()) {
                             Icon(if (info.hidden) Icons.hidden else Icons.shown, if (info.hidden) "Show" else "Hide", tint = if (info.hidden) Palette.faint else Palette.mint)
                         }
-                        // With a body tool open, a tap on the name picks the body for it.
+                        // With a body tool open, a tap on the name picks the body for it; otherwise it selects the body in the view.
                         val picking = editor.picksBodies()
                         val size = remember(editor.version, b.handle) { editor.sizeOf(b.label) }
                         Column(
                             Modifier.weight(1f).alpha(if (info.hidden) 0.5f else 1f)
-                                .then(if (picking != null) Modifier.clickable { editor.toggleBody(b.label) } else Modifier),
+                                .clickable { if (picking != null) editor.toggleBody(b.label) else onSelect(b.label, adding) },
                         ) {
                             Text(
                                 editor.design.nameOf(b.label),

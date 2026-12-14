@@ -208,6 +208,12 @@ private class WebView(private val app: () -> AppController) {
         private set
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var lastCamera = FloatArray(0)
+    // Something changed that needs a frame; a hover alone draws only if what's lit changed.
+    private var drawWanted = false
+    private var moving = false
+    private var hoverAt: Pair<Float, Float>? = null
+    // A core built before hover was added: stop asking.
+    private var hoverBroken = false
 
     fun start() {
         if (started || problem != null) return
@@ -222,6 +228,7 @@ private class WebView(private val app: () -> AppController) {
 
     fun gl(work: () -> Unit) {
         if (started) work()
+        drawWanted = true
         wake.trySend(Unit)
     }
 
@@ -229,6 +236,14 @@ private class WebView(private val app: () -> AppController) {
         if (!started) return
         glResize(width, height)
         WebCore.surfaceChanged(width, height)
+        drawWanted = true
+        wake.trySend(Unit)
+    }
+
+    /** Lights what's under the mouse, or nothing with x below 0; picked once a frame at most, not while the view moves. */
+    fun hover(x: Float, y: Float) {
+        if (!started || hoverBroken) return
+        hoverAt = x to y
         wake.trySend(Unit)
     }
 
@@ -237,7 +252,20 @@ private class WebView(private val app: () -> AppController) {
             wake.receive()
             do {
                 withFrameNanos { }
-                val moving = started && WebCore.drawFrame()
+                hoverAt?.let { (x, y) ->
+                    hoverAt = null
+                    if (!moving || x < 0) {
+                        try {
+                            if (WebCore.hover(x, y)) drawWanted = true
+                        } catch (e: Throwable) {
+                            hoverBroken = true
+                        }
+                    }
+                }
+                if (!drawWanted) break
+                drawWanted = false
+                moving = started && WebCore.drawFrame()
+                if (moving) drawWanted = true
                 if (started) {
                     val camera = WebCore.cameraState()
                     if (!camera.contentEquals(lastCamera)) {
@@ -291,7 +319,12 @@ private fun WebApp() {
                 view.gl { app.selectionChanged(WebCore.clickChain(x, y, add || app.design.panel != null)) }
             override fun box(rect: androidx.compose.ui.geometry.Rect, crossing: Boolean, add: Boolean) =
                 view.gl { app.selectionChanged(WebCore.selectBox(rect.left, rect.top, rect.right, rect.bottom, crossing, add)) }
-            override fun menu(x: Float, y: Float) = app.openMenu(x, y)
+            // What's under a right-click is picked first, unless it already is; an older core without menuPick just opens the menu.
+            override fun menu(x: Float, y: Float) = view.gl {
+                try { app.selectionChanged(WebCore.menuPick(x, y)) } catch (e: Throwable) {}
+                app.openMenu(x, y)
+            }
+            override fun hover(x: Float, y: Float) = view.hover(x, y)
         }
     }
     var box by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }

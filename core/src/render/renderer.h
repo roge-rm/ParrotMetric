@@ -106,6 +106,10 @@ public:
     void setCanvases(std::vector<Canvas> canvases);
     void setBodies(std::vector<DisplayMesh> bodies, bool refit);
     void setSelection(const std::vector<Pick>& selection);
+    /** What the pointer is over, lit lighter than the selection; a Pick of None for nothing. True if it changed. */
+    bool setHover(const Pick& hover);
+    /** How many faces a shown body has. */
+    uint32_t faceCount(uint32_t body) const { return body < bodies_.size() ? bodies_[body].faceCount : 0; }
     Pick pick(float x, float y);
     /**
      * What a tap at (x, y) means, looking [reach] dp round it for what's hard
@@ -223,6 +227,7 @@ private:
     bool bodiesDirty_ = false;
     std::vector<Pick> selection_;
     bool selectionDirty_ = false;
+    Pick hover_;
 
     // Camera. Z is up, as on a print bed; the camera orbits target_.
     float centre_[3] = {0, 0, 0};

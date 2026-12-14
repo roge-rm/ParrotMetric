@@ -34,7 +34,7 @@ The layers button in the top bar opens the parts list on a phone. On a large scr
 
 - Under each body is its size along x, y and z.
 - The eye shows or hides a body.
-- With a tool open that works on whole bodies, such as Mirror, tap a body's name to pick it.
+- With a tool open that works on whole bodies, such as Mirror, tap a body's name to pick it for the tool. Otherwise tapping its name picks the whole body in the view.
 - The dot sets its colour, which also goes into 3MF files, and how it looks: **Plain**, **Matte**, **Glossy** or **Metal**. The look is only for the view.
 - The menu beside it has **Rename…**, **Isolate**, **See-through**, and puts the body into a component or takes it out (see Components and joints). A component's menu has **Isolate** and **See-through** too. A see-through body shows what's inside it, such as a board in its case; **Solid** turns it back.
 

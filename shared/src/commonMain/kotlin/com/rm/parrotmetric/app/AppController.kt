@@ -778,6 +778,13 @@ class AppController(
             design.selectionChanged()
         }
 
+        override fun selectBody(label: String, add: Boolean) {
+            val i = design.shownIndex(label)
+            if (i < 0) return
+            selectionChanged(core.selectBody(i, add))
+            gl {}
+        }
+
         override fun keepSketchInView() {
             val sketch = state.sketch ?: return
             val camera = state.camera ?: return

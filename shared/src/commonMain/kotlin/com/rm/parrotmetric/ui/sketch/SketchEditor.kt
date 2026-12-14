@@ -236,9 +236,18 @@ class SketchEditor(
         return false
     }
 
-    /** The mouse moved with no button down: the shape being drawn follows it. Null when it leaves the sketch. */
+    /** What a click at the mouse would take, lit while the mouse is over it; null for nothing. */
+    var hovered: SketchItem? = null
+        private set
+
+    /** The mouse moved with no button down: the shape being drawn follows it and what's under it is lit. Null when it leaves the sketch. */
     fun hover(u: Double?, v: Double, tol: Double) {
         if (u != null) aim = u to v
+        val under = if (u == null) null else hitTest(u, v, tol)
+        if (under != hovered) {
+            hovered = under
+            version++
+        }
         preview = when {
             u == null || !isDrawing() -> null
             typed != null -> typedTarget(u, v).let { Snap(it.first, it.second) }
@@ -273,8 +282,8 @@ class SketchEditor(
         version++
     }
 
-    /** The finger lifted. [moved] if it went further than a tap. */
-    fun release(u: Double, v: Double, tol: Double, moved: Boolean) {
+    /** The finger lifted. [moved] if it went further than a tap. [replace]: a plain mouse click, which takes the selection's place. */
+    fun release(u: Double, v: Double, tol: Double, moved: Boolean, replace: Boolean = false) {
         if (isDrawing() && typed != null && pending.isNotEmpty()) {
             // Sizes were typed: the click places the shape at them, towards the pointer.
             aim = u to v
@@ -305,11 +314,14 @@ class SketchEditor(
             return
         }
         dragging = emptyList()
-        if (!moved) tap(hitTest(u, v, tol), u, v)
+        if (!moved) tap(hitTest(u, v, tol), u, v, replace)
     }
 
-    /** Something was tapped: from [release], or a dimension or glyph the overlay found on screen. */
-    fun tap(item: SketchItem?, u: Double = 0.0, v: Double = 0.0) {
+    /**
+     * Something was tapped: from [release], or a dimension or glyph the overlay found on screen.
+     * A tap adds to the selection or takes out; with [replace] (a plain mouse click) it takes the selection's place.
+     */
+    fun tap(item: SketchItem?, u: Double = 0.0, v: Double = 0.0, replace: Boolean = false) {
         if (tool == SketchTool.Trim || tool == SketchTool.Extend || tool == SketchTool.Break) {
             val c = (item as? SketchItem.C)?.curve ?: return
             checkpoint()
@@ -355,9 +367,23 @@ class SketchEditor(
         }
         when {
             item == null -> selection.clear()
+            replace -> {
+                selection.clear()
+                selection += item
+            }
             item in selection -> selection.remove(item)
             else -> selection += item
         }
+        version++
+    }
+
+    /** A right-click at (u, v) with the Select tool: what's under it becomes the selection, unless it's already in it. */
+    fun pickForMenu(u: Double, v: Double, tol: Double) {
+        if (tool != SketchTool.Select) return
+        val item = hitTest(u, v, tol) ?: return
+        if (item in selection) return
+        selection.clear()
+        selection += item
         version++
     }
 

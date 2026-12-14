@@ -107,9 +107,13 @@ void main() {
         else own = vec3(0.62, 0.78, 0.70);
     }
     if (masking) own = mix(own, vec3(0.36, 0.42, 0.52), clamp(thick, 0.0, 1.0) * 0.7);
-    vec3 base = mix(own, vec3(1.0, 0.48, 0.24), chosen * 0.55);
-    float alpha = faceColour.a < 1.0 ? mix(faceColour.a, 0.55, chosen) : 1.0;
-    colour = vec4(base * (ambient + 0.72 * key) + rim * (1.0 - chosen), alpha);
+    // Selected is 1, under the pointer about 0.4, lit a lighter colour.
+    float picked = step(0.7, chosen);
+    float under = step(0.2, chosen) - picked;
+    vec3 base = mix(own, vec3(1.0, 0.48, 0.24), picked * 0.55);
+    base = mix(base, vec3(1.0, 0.82, 0.66), under * 0.35);
+    float alpha = faceColour.a < 1.0 ? mix(faceColour.a, 0.55, picked) : 1.0;
+    colour = vec4(base * (ambient + 0.72 * key) + rim * (1.0 - picked), alpha);
     if (!(analysed && analysis > 0)) {
         // The light's reflection off the face, and what the room round it would show in it.
         vec3 r = reflect(-normalize(vec3(-0.45, 0.65, 0.62)), n);
@@ -156,7 +160,7 @@ void main() {
     vec2 d = sb - sa;
     vec2 dir = length(d) > 1e-4 ? normalize(d) : vec2(1.0, 0.0);
     chosen = texelFetch(selected, ivec2(int(edge) % 1024, int(edge) / 1024), 0).r;
-    float w = mix(width, selectedWidth, chosen);
+    float w = mix(width, selectedWidth, step(0.7, chosen) + (step(0.2, chosen) - step(0.7, chosen)) * 0.6);
     p.xy += vec2(-dir.y, dir.x) * corner.y * w * 0.5 / (viewport * 0.5) * p.w;
     id = edge;
     gl_Position = p;
@@ -173,7 +177,9 @@ uniform bool clipping;
 out vec4 colour;
 void main() {
     if (clipping && dot(vec4(world, 1.0), clip) < 0.0) discard;
-    colour = mix(edgeColour, vec4(1.0, 0.48, 0.24, 1.0), chosen);
+    float picked = step(0.7, chosen);
+    colour = mix(edgeColour, vec4(1.0, 0.48, 0.24, 1.0), picked);
+    colour = mix(colour, vec4(1.0, 0.82, 0.66, 1.0), step(0.2, chosen) - picked);
 })";
 
 // The id passes write the picked number as colour.
@@ -365,6 +371,7 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit) {
     bodies_ = std::move(bodies);
     bodiesDirty_ = true;
     selection_.clear();
+    hover_ = Pick();
     bedZ_ = 1e30f;
     for (const auto& b : bodies_)
         if (b.body)
@@ -407,6 +414,13 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit) {
 void Renderer::setSelection(const std::vector<Pick>& selection) {
     selection_ = selection;
     selectionDirty_ = true;
+}
+
+bool Renderer::setHover(const Pick& hover) {
+    if (hover == hover_) return false;
+    hover_ = hover;
+    selectionDirty_ = true;
+    return true;
 }
 
 void Renderer::releaseGpu() {
@@ -532,6 +546,8 @@ void Renderer::uploadSelection() {
             uint32_t count = kind == 0 ? g.faceCount : g.edgeCount;
             int rows = int(std::max<uint32_t>(1, (count + kSelectionRow - 1) / kSelectionRow));
             std::vector<uint8_t> texels(size_t(kSelectionRow * rows), 0);
+            // Under the pointer: a value the shaders light less than the selection.
+            if (hover_.body == i && hover_.kind == (kind == 0 ? Pick::Face : Pick::Edge) && hover_.index < count) texels[hover_.index] = 100;
             for (const Pick& p : selection_) {
                 if (p.body == i && p.kind == (kind == 0 ? Pick::Face : Pick::Edge) && p.index < count) texels[p.index] = 255;
             }
@@ -807,6 +823,13 @@ void Renderer::drawScene(bool ids, const float* vp, const float* normal) {
         glUniform1f(glGetUniformLocation(cornerProgram, "size"), 10.0f * density_);
         for (const auto& p : selection_)
             if (p.kind == Pick::Vertex && p.body == i && int(p.index) < g.cornerCount) glDrawArrays(GL_POINTS, GLint(p.index), 1);
+        if (hover_.kind == Pick::Vertex && hover_.body == i && int(hover_.index) < g.cornerCount &&
+            std::find(selection_.begin(), selection_.end(), hover_) == selection_.end()) {
+            const float near[4] = {1.0f, 0.82f, 0.66f, 1.0f};
+            glUniform4fv(glGetUniformLocation(cornerProgram, "cornerColour"), 1, near);
+            glUniform1f(glGetUniformLocation(cornerProgram, "size"), 8.0f * density_);
+            glDrawArrays(GL_POINTS, GLint(hover_.index), 1);
+        }
     }
     glDepthFunc(GL_LESS);
     glBindVertexArray(0);

@@ -986,4 +986,25 @@ object WebCore : NativeCore {
         args.string(targetFace)
         return call(112, args).long()
     }
+
+    override fun hover(x: Float, y: Float): Boolean {
+        val args = Args()
+        args.float(x)
+        args.float(y)
+        return call(113, args).boolean()
+    }
+
+    override fun selectBody(body: Int, add: Boolean): IntArray {
+        val args = Args()
+        args.int(body)
+        args.boolean(add)
+        return call(114, args).ints()!!
+    }
+
+    override fun menuPick(x: Float, y: Float): IntArray {
+        val args = Args()
+        args.float(x)
+        args.float(y)
+        return call(115, args).ints()!!
+    }
 }

@@ -117,6 +117,9 @@ JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_setPull(JNIEnv*, jobject, j
 JNIEXPORT jlong JNICALL Java_com_rm_parrotmetric_Core_surfaceFromLines(JNIEnv*, jobject, jint, jdoubleArray, jintArray, jintArray, jdoubleArray, jboolean, jdouble, jdouble, jdouble, jdouble, jdouble, jdouble, jdouble);
 JNIEXPORT jlong JNICALL Java_com_rm_parrotmetric_Core_offsetSurface(JNIEnv*, jobject, jint, jlong, jobjectArray, jdouble);
 JNIEXPORT jlong JNICALL Java_com_rm_parrotmetric_Core_replaceFaces(JNIEnv*, jobject, jint, jlong, jobjectArray, jlong, jstring);
+JNIEXPORT jboolean JNICALL Java_com_rm_parrotmetric_Core_hover(JNIEnv*, jobject, jfloat, jfloat);
+JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_selectBody(JNIEnv*, jobject, jint, jboolean);
+JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_menuPick(JNIEnv*, jobject, jfloat, jfloat);
 }
 
 namespace pmweb {
@@ -1074,6 +1077,27 @@ void dispatch(int call, Reader& in, Writer& out, JNIEnv* env) {
             auto a3 = in.i64();
             auto a4 = in.string();
             auto r = Java_com_rm_parrotmetric_Core_replaceFaces(env, nullptr, a0, a1, a2, a3, a4);
+            if (!failed()) out.put(r);
+            break;
+        }
+        case 113: {  // hover
+            auto a0 = in.f32();
+            auto a1 = in.f32();
+            auto r = Java_com_rm_parrotmetric_Core_hover(env, nullptr, a0, a1);
+            if (!failed()) out.put(r);
+            break;
+        }
+        case 114: {  // selectBody
+            auto a0 = in.i32();
+            auto a1 = in.boolean();
+            auto r = Java_com_rm_parrotmetric_Core_selectBody(env, nullptr, a0, a1);
+            if (!failed()) out.put(r);
+            break;
+        }
+        case 115: {  // menuPick
+            auto a0 = in.f32();
+            auto a1 = in.f32();
+            auto r = Java_com_rm_parrotmetric_Core_menuPick(env, nullptr, a0, a1);
             if (!failed()) out.put(r);
             break;
         }

@@ -423,6 +423,33 @@ class DesignEditor(
         changed()
     }
 
+    /** Whether any body is hidden or bodies are isolated. */
+    val anyHidden get() = design.isolated.isNotEmpty() || design.bodies.values.any { it.hidden }
+
+    /** Shows every body: ends isolating and shows the hidden ones. */
+    fun showEverything() {
+        if (!anyHidden) return
+        checkpoint()
+        design.isolated.clear()
+        for ((label, info) in design.bodies.toList()) if (info.hidden) design.bodies[label] = info.copy(hidden = false)
+        changed()
+    }
+
+    /** A body's place among the bodies shown, or -1. */
+    fun shownIndex(label: String) = shownBodies.indexOfFirst { it.label == label }
+
+    /**
+     * The step that made the first selected face, or the later of an edge's
+     * two faces, by its id; null with neither. Face names start with the
+     * making step's id, as "F3.s12".
+     */
+    fun pickedStep(): Int? {
+        val order = design.features.mapIndexed { i, f -> f.id to i }.toMap()
+        fun stepOf(name: String) = Regex("F(\\d+)").find(name)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in order }
+        viewport.selectedFaces().firstNotNullOfOrNull { stepOf(it.second) }?.let { return it }
+        return viewport.selectedEdges().firstNotNullOfOrNull { e -> e.split('|').mapNotNull(::stepOf).maxByOrNull { order[it] ?: -1 } }
+    }
+
     fun rename(label: String, name: String) = setInfo(label) { it.copy(name = name.trim().ifEmpty { null }) }
 
     fun setSeeThrough(labels: List<String>, on: Boolean) = labels.forEach { l -> setInfo(l) { it.copy(seeThrough = on) } }
@@ -959,13 +986,13 @@ class DesignEditor(
                     }
                 }
                 built = result.first
+                // A message about the panel's last attempt goes once it has built again.
+                panelMessage = null
                 // An inserted design's bodies go into its own component.
                 for ((l, component) in result.first.linked) if (design.info(l).component == null) design.bodies[l] = design.info(l).copy(component = component)
                 // New bodies go into the component that's taking them.
                 val labels = result.first.bodies.map { it.label }.toSet()
                 val into = activeComponent
-                // A message about the panel's last attempt goes once it has built again.
-                panelMessage = null
                 if (into != null) knownLabels?.let { known ->
                     for (l in labels - known) if (design.info(l).component == null) {
                         design.bodies[l] = design.info(l).copy(component = into)
@@ -1984,13 +2011,13 @@ class DesignEditor(
 
     fun cancelPanel() {
         panel = null
+        panelMessage = null
         rebuild()
     }
 
     /** Why the panel's feature didn't build, if it didn't. */
     fun panelProblem(): String? = panel?.feature()?.id?.let { built?.errors?.get(it) }
 
-        panelMessage = null
     /** Puts the panel's feature into the history. False, with a message, if it isn't ready. */
     fun confirmPanel(): Boolean {
         val d = panel ?: return false
@@ -1999,13 +2026,13 @@ class DesignEditor(
             panelMessageFor = d
             return false
         }
+        panelMessage = null
         checkpoint()
         if (f is HoleFeature) lastHole = f
         if (design.feature(f.id) != null) design.replace(f) else design.add(f)
         if (d.exprs.isEmpty()) design.expressions.remove(f.id) else design.expressions[f.id] = d.exprs.toMap()
         panel = null
         changed()
-        panelMessage = null
         return true
     }
 

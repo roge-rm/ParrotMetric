@@ -149,10 +149,9 @@ fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 
             }
         }
     }
-}
     }
+}
 
-@Composable
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun HeaderButton(icon: ImageVector, tint: Color, tip: String, onClick: () -> Unit) {
@@ -174,8 +173,8 @@ private data class HeaderData(val title: String, val icon: ImageVector, val tint
 /** Where a panel's [Header] hands its content on the compact size, so the panel can keep it above the scrolling part. */
 private val LocalHeaderSink = androidx.compose.runtime.compositionLocalOf<androidx.compose.runtime.MutableState<HeaderData?>?> { null }
 
+@Composable
 internal fun Header(title: String, icon: ImageVector, tint: Color, picked: String?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
     val sink = LocalHeaderSink.current
     if (sink != null && LocalSizes.current.compact) {
         val data = HeaderData(title, icon, tint, picked)
@@ -187,6 +186,7 @@ internal fun Header(title: String, icon: ImageVector, tint: Color, picked: Strin
 
 @Composable
 private fun HeaderRow(h: HeaderData, editor: DesignEditor?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(h.icon, null, Modifier.size(22.dp), tint = h.tint)
         Spacer(Modifier.width(10.dp))
         Text(h.title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
@@ -195,12 +195,12 @@ private fun HeaderRow(h: HeaderData, editor: DesignEditor?) {
                 Text(h.picked, Modifier.padding(horizontal = 12.dp, vertical = 7.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-    }
         if (editor != null) {
             Spacer(Modifier.width(6.dp))
             HeaderButton(Icons.check, Palette.mint, "Done (Enter)") { editor.confirmPanel() }
             HeaderButton(Icons.close, Palette.muted, "Cancel (Esc)") { editor.cancelPanel() }
         }
+    }
 }
 
 internal fun count(n: Int, one: String, many: String) = if (n == 1) "1 $one" else "$n $many"
@@ -766,6 +766,7 @@ fun NumberRow(
         if (!bad && (v != value || field.text != (expression ?: text(value)))) onChange(v!!, field.text)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        val sizes = LocalSizes.current
         Text(label, Modifier.width(80.dp), fontSize = 14.sp, color = Palette.muted)
         Row(
             Modifier.weight(1f).height(sizes.field).clip(RoundedCornerShape(sizes.corner))
@@ -792,7 +793,6 @@ fun NumberRow(
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        val sizes = LocalSizes.current
 @Composable
 fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     // More than fit across: they wrap onto more lines.
@@ -839,6 +839,7 @@ internal fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().height(sizes.row), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), fontSize = 14.sp, color = Palette.text)
         androidx.compose.material3.Switch(
+            modifier = if (sizes.compact) Modifier.scale(0.75f) else Modifier,
             checked = on,
             onCheckedChange = onChange,
             colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Palette.mint, checkedThumbColor = Palette.ink),
@@ -865,7 +866,6 @@ internal fun FaceSettings(editor: DesignEditor, d: DesignEditor.FaceDraft) {
     Header(d.tool.title, icon, Palette.modify, if (d.faces.isEmpty()) null else count(d.faces.size, "face", "faces"))
     when (d.tool) {
         DesignEditor.FaceTool.Draft -> {
-            modifier = if (sizes.compact) Modifier.scale(0.75f) else Modifier,
             Segmented(listOf("Faces to tilt", "Pivot face"), if (d.pickingPivot) 1 else 0) { d.pickingPivot = it == 1 }
             Field(editor, d, "size", "Angle", d.size, "°", allowNegative = true) { d.size = it; editor.draftChanged() }
         }

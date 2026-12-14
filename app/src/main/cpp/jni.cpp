@@ -1634,6 +1634,49 @@ JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_selectBox(JNIEnv* env,
     return selectionCounts(env);
 }
 
+/**
+ * Lights what a click at (x, y) would pick, or nothing when x is below 0.
+ * GL thread: it draws the pick pass, so call it at most once a frame. True if
+ * what's lit changed and the view needs drawing.
+ */
+JNIEXPORT jboolean JNICALL Java_com_rm_parrotmetric_Core_hover(JNIEnv*, jobject, jfloat x, jfloat y) {
+    std::lock_guard<std::mutex> g(lock);
+    pm::Pick p;
+    if (x >= 0) p = pickable(renderer.pickNear(x, y, 5, [](const pm::Pick& q) { return pickable(q).kind != pm::Pick::None; }));
+    return renderer.setHover(p) ? JNI_TRUE : JNI_FALSE;
+}
+
+/**
+ * A right-click: what's under the point becomes the selection, unless it's
+ * already in it or there's nothing there. GL thread. Returns the counts.
+ */
+JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_menuPick(JNIEnv* env, jobject, jfloat x, jfloat y) {
+    std::lock_guard<std::mutex> g(lock);
+    pm::Pick p = pickable(renderer.pickNear(x, y, 5, [](const pm::Pick& q) { return pickable(q).kind != pm::Pick::None; }));
+    if (p.kind != pm::Pick::None && std::find(selection.begin(), selection.end(), p) == selection.end()) {
+        selection.clear();
+        selection.push_back(p);
+        renderer.setSelection(selection);
+    }
+    return selectionCounts(env);
+}
+
+/** Selects every face of a shown body, by its place in the bodies shown, in place of the selection or with add, added to it. */
+JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_selectBody(JNIEnv* env, jobject, jint body, jboolean add) {
+    std::lock_guard<std::mutex> g(lock);
+    if (!add) selection.clear();
+    uint32_t b = uint32_t(body);
+    if (body >= 0 && b < shown.size() && !shown[b].sketch && shown[b].plane == -1) {
+        uint32_t faces = renderer.faceCount(b);
+        for (uint32_t f = 0; f < faces; ++f) {
+            pm::Pick p{pm::Pick::Face, b, f};
+            if (std::find(selection.begin(), selection.end(), p) == selection.end()) selection.push_back(p);
+        }
+    }
+    renderer.setSelection(selection);
+    return selectionCounts(env);
+}
+
 JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_clearSelection(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> g(lock);
     selection.clear();

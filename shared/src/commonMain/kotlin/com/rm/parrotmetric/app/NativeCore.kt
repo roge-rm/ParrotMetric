@@ -189,6 +189,12 @@ interface NativeCore {
     /** A copy of a body's faces moved out by a distance, as a surface. */
     fun offsetSurface(id: Int, body: Long, faces: Array<String>, distance: Double): Long
     fun replaceFaces(id: Int, body: Long, faces: Array<String>, target: Long, targetFace: String): Long
+    /** Lights what a click at (x, y) would pick, or nothing with x below 0. GL thread, at most once a frame. True if it changed. */
+    fun hover(x: Float, y: Float): Boolean
+    /** Selects every face of a shown body, by its place in the bodies shown; with add, added to the selection. Counts as tap gives them. */
+    fun selectBody(body: Int, add: Boolean): IntArray
+    /** A right-click: what's under (x, y) becomes the selection unless it's already in it. GL thread. Counts as tap gives them. */
+    fun menuPick(x: Float, y: Float): IntArray
 }
 
 /** File formats, by the numbers the core uses. */

@@ -50,7 +50,79 @@ class DrawingState(val editor: DesignEditor) {
     var callouts by mutableStateOf<List<DesignEditor.HoleCallout>>(emptyList())
 
     var tool by mutableStateOf(DrawingTool.Select)
-    var picked by mutableStateOf<DrawingPick?>(null)
+    private var first by mutableStateOf<DrawingPick?>(null)
+    /** What's picked; setting it drops any [more]. */
+    var picked: DrawingPick?
+        get() = first
+        set(p) {
+            first = p
+            more = emptyList()
+        }
+    /** Picked as well as [picked], with a box or Shift and Ctrl clicks. */
+    var more by mutableStateOf<List<DrawingPick>>(emptyList())
+        private set
+    /** Under the mouse with the Select tool, lit before it's clicked. */
+    var hovered by mutableStateOf<DrawingPick?>(null)
+
+    /** Everything picked. */
+    fun allPicked(): List<DrawingPick> = listOfNotNull(first) + more
+
+    private fun setPicks(list: List<DrawingPick>) {
+        val all = list.distinct()
+        first = all.firstOrNull()
+        more = all.drop(1)
+    }
+
+    /** A click with the Select tool: [p] takes the picks' place, or with [add] is added or taken out. */
+    fun click(p: DrawingPick?, add: Boolean) {
+        if (!add) picked = p
+        else if (p != null) setPicks(if (p in allPicked()) allPicked() - p else allPicked() + p)
+    }
+
+    /** A box dragged from (x0, y0) to (x1, y1), sheet mm: picks what's wholly inside, or with [crossing] anything it overlaps. */
+    fun pickBox(x0: Double, y0: Double, x1: Double, y1: Double, crossing: Boolean, add: Boolean) {
+        val xa = minOf(x0, x1); val xb = maxOf(x0, x1); val ya = minOf(y0, y1); val yb = maxOf(y0, y1)
+        val all = drawing.views.map { DrawingPick.View(it.id) } + drawing.dimensions.map { DrawingPick.Dimension(it.id) } + drawing.notes.map { DrawingPick.Note(it.id) }
+        val taken = all.filter { p ->
+            val b = boundsOf(p) ?: return@filter false
+            if (crossing) b[0] <= xb && b[2] >= xa && b[1] <= yb && b[3] >= ya
+            else b[0] >= xa && b[2] <= xb && b[1] >= ya && b[3] <= yb
+        }
+        setPicks((if (add) allPicked() else emptyList()) + taken)
+    }
+
+    /** A pick's box on the sheet, x0, y0, x1, y1 in mm, or null if it's gone. */
+    fun boundsOf(p: DrawingPick): DoubleArray? = when (p) {
+        is DrawingPick.View -> drawing.views.firstOrNull { it.id == p.id }?.let { boxOf(it) }
+        is DrawingPick.Note -> drawing.notes.firstOrNull { it.id == p.id }?.let { noteBox(it) }
+        is DrawingPick.Dimension -> {
+            val m = drawing.dimensions.firstOrNull { it.id == p.id }
+            val v = m?.let { d -> drawing.views.firstOrNull { it.id == d.view } }
+            val g = v?.let { geometryOf(it) }
+            if (m == null || v == null || g == null) null
+            else {
+                val marks = mutableListOf<Mark>()
+                Sheet.dimension(drawing, v, g, m, marks, holeLines()[m.id])
+                val xs = mutableListOf<Double>(); val ys = mutableListOf<Double>()
+                for (k in marks) when (k) {
+                    is Mark.Line -> { xs += k.x1; xs += k.x2; ys += k.y1; ys += k.y2 }
+                    is Mark.Text -> {
+                        val w = DrawingExport.textWidth(k.text, k.height)
+                        xs += k.x - w; xs += k.x + w; ys += k.y; ys += k.y + k.height
+                    }
+                    else -> {}
+                }
+                if (xs.isEmpty()) null else doubleArrayOf(xs.min(), ys.min(), xs.max(), ys.max())
+            }
+        }
+    }
+
+    /** A note's box on the sheet, x0, y0, x1, y1 in mm. */
+    fun noteBox(n: DrawingNote): DoubleArray {
+        val lines = n.text.split('\n')
+        val w = lines.maxOf { DrawingExport.textWidth(it, n.height) }
+        return doubleArrayOf(n.x, n.y - (lines.size - 1) * n.height * 1.5 - n.height * 0.3, n.x + w, n.y + n.height)
+    }
 
     /** The first point of a dimension being made: view id and model x, y. */
     var firstPoint by mutableStateOf<Triple<Int, Double, Double>?>(null)
@@ -320,16 +392,19 @@ class DrawingState(val editor: DesignEditor) {
     }
 
     fun deletePicked() {
-        val p = picked ?: return
+        val all = allPicked().ifEmpty { return }
         editor.changeDrawing { d ->
-            when (p) {
-                // A view goes with its dimensions.
-                is DrawingPick.View -> d.copy(views = d.views.filter { it.id != p.id }, dimensions = d.dimensions.filter { it.view != p.id })
-                is DrawingPick.Dimension -> d.copy(dimensions = d.dimensions.filter { it.id != p.id })
-                is DrawingPick.Note -> d.copy(notes = d.notes.filter { it.id != p.id })
+            all.fold(d) { out, p ->
+                when (p) {
+                    // A view goes with its dimensions.
+                    is DrawingPick.View -> out.copy(views = out.views.filter { it.id != p.id }, dimensions = out.dimensions.filter { it.view != p.id })
+                    is DrawingPick.Dimension -> out.copy(dimensions = out.dimensions.filter { it.id != p.id })
+                    is DrawingPick.Note -> out.copy(notes = out.notes.filter { it.id != p.id })
+                }
             }
         }
         picked = null
+        hovered = null
     }
 
     fun saveNote(text: String) {

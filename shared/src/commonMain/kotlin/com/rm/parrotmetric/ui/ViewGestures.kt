@@ -40,6 +40,8 @@ interface ViewControls {
     fun menu(x: Float, y: Float)
     /** How far the view looks down on the model, radians; below 0 looks up at it. */
     fun pitch(): Float = 0f
+    /** The mouse moved with no button down: lights what a click there would pick. x below 0 when it left or a button went down. */
+    fun hover(x: Float, y: Float) {}
 }
 
 /**
@@ -63,7 +65,8 @@ object ScrollSource {
  * zooms towards the pointer; in a browser a touchpad's two-finger scroll pans
  * and a pinch zooms; a double middle click fits the view. A click selects, Shift or
  * Ctrl adding to the selection; a left drag selects with a box; a right
- * click opens the menu. [onBox] gets the box as it's dragged, then null.
+ * click opens the menu. Moving the mouse with no button down lights what's
+ * under it. [onBox] gets the box as it's dragged, then null.
  */
 fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): Modifier = pointerInput(controls) {
     awaitPointerEventScope {
@@ -94,6 +97,7 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                     for (c in event.changes) if (c.pressed) down[c.id] = c.position
                     val change = event.changes.first()
                     if (first) {
+                        if (change.type == PointerType.Mouse) controls.hover(-1f, -1f)
                         start = change.position
                         downAt = change.uptimeMillis
                         dragging = false
@@ -116,7 +120,11 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                     lastSpread = spread(lastCentre)
                 }
                 PointerEventType.Move -> {
-                    if (down.isEmpty()) continue
+                    if (down.isEmpty()) {
+                        val c = event.changes.first()
+                        if (c.type == PointerType.Mouse && !c.pressed) controls.hover(c.position.x, c.position.y)
+                        continue
+                    }
                     for (c in event.changes) if (c.id in down) down[c.id] = c.position
                     val c = centre()
                     if (!dragging && (c - start).getDistance() > viewConfiguration.touchSlop) dragging = true
@@ -180,6 +188,7 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                         lastSpread = spread(lastCentre)
                     }
                 }
+                PointerEventType.Exit -> if (down.isEmpty()) controls.hover(-1f, -1f)
                 PointerEventType.Scroll -> {
                     val change = event.changes.first()
                     ScrollSource.zoom?.let { controls.zoomAt(it, change.position.x, change.position.y); ScrollSource.zoom = null; continue }
