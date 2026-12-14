@@ -685,7 +685,8 @@ private fun TextEntry(editor: SketchEditor, edit: TextEdit) {
         onDispose { editor.fieldKey = null }
     }
     Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
-        com.rm.parrotmetric.ui.PadColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        com.rm.parrotmetric.ui.PadColumn(Modifier.fillMaxWidth().then(if (LocalSizes.current.compact) Modifier else Modifier.heightIn(max = 360.dp)), Arrangement.spacedBy(12.dp)) {
             BasicTextField(
                 text,
                 onValueChange = { text = it },
@@ -720,6 +721,7 @@ private fun TextEntry(editor: SketchEditor, edit: TextEdit) {
                 align = com.rm.parrotmetric.sketch.TextAlign.entries[it]
             }
             com.rm.parrotmetric.ui.design.NumberRow("Turned", degrees, "°", allowNegative = true, onDone = { set() }) { degrees = it }
+        }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(onClick = editor::cancelText, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(18.dp), color = Palette.raised, contentColor = Palette.text) {
                     Box(contentAlignment = Alignment.Center) { Text("Cancel", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
@@ -738,7 +740,8 @@ private fun TextEntry(editor: SketchEditor, edit: TextEdit) {
 @Composable
 private fun TransformEntry(editor: SketchEditor, t: SketchTransform) {
     Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
-        com.rm.parrotmetric.ui.PadColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(16.dp), Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+        com.rm.parrotmetric.ui.PadColumn(Modifier.fillMaxWidth().then(if (LocalSizes.current.compact) Modifier else Modifier.heightIn(max = 360.dp)), Arrangement.spacedBy(10.dp)) {
             Text(t.kind.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
             when (t.kind) {
                 SketchTransform.Kind.Move -> {
@@ -769,6 +772,7 @@ private fun TransformEntry(editor: SketchEditor, t: SketchTransform) {
                     com.rm.parrotmetric.ui.design.NumberRow("Angle", t.degrees, "°", true) { t.degrees = it }
                 }
             }
+        }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(onClick = editor::cancelTransform, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(18.dp), color = Palette.raised, contentColor = Palette.text) {
                     Box(contentAlignment = Alignment.Center) { Text("Cancel", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }

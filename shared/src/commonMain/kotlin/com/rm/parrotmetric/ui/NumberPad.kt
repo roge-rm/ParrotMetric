@@ -10,8 +10,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
@@ -75,6 +79,55 @@ val LocalNumberPad = compositionLocalOf { false }
 class PadInset {
     var height by mutableIntStateOf(0)
     var users by mutableIntStateOf(0)
+    var scroll: ScrollState? = null
+    /** The scrolling area's top and bottom in the window, pixels. */
+    var viewTop by mutableIntStateOf(0)
+    var viewBottom by mutableIntStateOf(0)
+}
+
+/**
+ * Provided by a screen whose scrolling panels sit at the bottom: while a field there uses the
+ * docked pad, [held] is the pad's height in pixels and the screen lifts the panels by it, so
+ * they end above the pad instead of under it.
+ */
+class PadLift {
+    var users by mutableIntStateOf(0)
+    var height by mutableIntStateOf(0)
+    var held by mutableIntStateOf(0)
+}
+
+val LocalPadLift = compositionLocalOf<PadLift?> { null }
+
+/** The lift stays a moment after a field gives up the pad, as the next field takes it straight over. */
+@Composable
+fun rememberPadLift(): PadLift {
+    val lift = remember { PadLift() }
+    LaunchedEffect(lift.users, lift.height) {
+        if (lift.users > 0) lift.held = lift.height else { delay(250); lift.held = 0 }
+    }
+    return lift
+}
+
+/** The pad's height, as laid out, in dp. */
+internal const val PadHeightDp = 218
+
+/** Room above the docked pad a lifted panel needs: top bar, its buttons, and a field or two. */
+internal const val PadMinAboveDp = 240
+
+/** Whether the docked pad ([padTotal] pixels from the window's bottom edge up) leaves [minAbove] pixels of a [windowHeight] window above it. */
+internal fun padFits(windowHeight: Int, padTotal: Int, minAbove: Int) = windowHeight <= 0 || windowHeight - padTotal >= minAbove
+
+/**
+ * How far to scroll down (negative: up) so a field spanning [fieldTop] to [fieldBottom] shows in the
+ * scrolling area [viewTop] to [viewBottom], above the pad whose top is [padTop] (all window pixels).
+ * The field's top wins when it can't all fit.
+ */
+internal fun padScrollDelta(fieldTop: Float, fieldBottom: Float, viewTop: Float, viewBottom: Float, padTop: Float, margin: Float): Float {
+    val bottom = minOf(viewBottom, padTop) - margin
+    var d = 0f
+    if (fieldBottom > bottom) d = fieldBottom - bottom
+    if (fieldTop - d < viewTop) d = fieldTop - viewTop
+    return d
 }
 
 /** Set by [PadColumn]: a field under it docks the pad at the bottom of the window and scrolls itself above it. */
@@ -85,17 +138,31 @@ val LocalPadInset = compositionLocalOf<PadInset?> { null }
  * at the end, so the last field can scroll above the pad.
  */
 @Composable
-fun PadColumn(modifier: Modifier, arrangement: Arrangement.Vertical, content: @Composable ColumnScope.() -> Unit) {
+fun PadColumn(
+    modifier: Modifier, arrangement: Arrangement.Vertical, contentPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val inset = remember { PadInset() }
+    val state = rememberScrollState()
+    inset.scroll = state
+    // Under a [LocalPadLift] the screen lifts the panel instead, so no room is added.
+    val lifted = LocalPadLift.current != null
     // The room stays a moment after a field gives up the pad, as the next field takes it straight over.
     var room by remember { mutableStateOf(false) }
     LaunchedEffect(inset.users) {
         if (inset.users > 0) room = true else { delay(250); room = false }
     }
     CompositionLocalProvider(LocalPadInset provides inset) {
-        Column(modifier.verticalScroll(rememberScrollState()), arrangement) {
+        Column(
+            modifier.onGloballyPositioned {
+                val top = it.positionInRoot().y.toInt()
+                inset.viewTop = top
+                inset.viewBottom = top + it.size.height
+            }.verticalScroll(state).padding(contentPadding),
+            arrangement,
+        ) {
             content()
-            if (room && inset.height > 0) Spacer(Modifier.height(with(LocalDensity.current) { inset.height.toDp() }))
+            if (!lifted && room && inset.height > 0) Spacer(Modifier.height(with(LocalDensity.current) { inset.height.toDp() }))
         }
     }
 }
@@ -161,16 +228,28 @@ fun NumberField(
     }
     val inset = LocalPadInset.current
     val showPad = pad && focused && !letters
-    val bring = remember { BringIntoViewRequester() }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    // Docked in a scrolling panel: scroll so the field and the pad's height below it are in view.
-    if (inset != null) LaunchedEffect(showPad, inset.height, size) {
-        if (showPad && inset.height > 0 && size.width > 0) {
+    val lift = LocalPadLift.current
+    val density = LocalDensity.current
+    val edge = WindowInsets.safeDrawing.getBottom(density) + with(density) { 8.dp.roundToPx() }
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var windowHeight by remember { mutableIntStateOf(0) }
+    // In a scrolling panel the pad docks at the bottom, if the window leaves room above it; else it floats beside the field.
+    val docked = inset != null && padFits(windowHeight, with(density) { PadHeightDp.dp.roundToPx() } + edge, with(density) { PadMinAboveDp.dp.roundToPx() })
+    // Scroll so the field is above the pad.
+    if (inset != null) LaunchedEffect(showPad, docked, inset.height, inset.viewTop, inset.viewBottom) {
+        val state = inset.scroll
+        if (showPad && docked && inset.height > 0 && state != null) {
             withFrameNanos { }
-            bring.bringIntoView(Rect(0f, 0f, size.width.toFloat(), (size.height + inset.height).toFloat()))
+            val c = coords?.takeIf { it.isAttached } ?: return@LaunchedEffect
+            val top = c.positionInRoot().y
+            val d = padScrollDelta(
+                top, top + c.size.height, inset.viewTop.toFloat(), inset.viewBottom.toFloat(),
+                (windowHeight - inset.height).toFloat(), with(density) { 8.dp.toPx() },
+            )
+            if (d != 0f) state.animateScrollBy(d)
         }
     }
-    Box(modifier.bringIntoViewRequester(bring).onSizeChanged { size = it }) {
+    Box(modifier.onGloballyPositioned { coords = it; windowHeight = it.findRootCoordinates().size.height }) {
         // The system keyboard waits until abc is pressed.
         InterceptPlatformTextInput({ request, nextHandler ->
             if (pad) snapshotFlow { letters }.first { it }
@@ -193,15 +272,18 @@ fun NumberField(
             )
         }
         if (showPad) {
-            val docked = inset != null
             if (docked) DisposableEffect(inset) {
                 inset!!.users++
-                onDispose { inset.users-- }
+                if (inset.height == 0) inset.height = with(density) { PadHeightDp.dp.roundToPx() } + edge
+                lift?.let { if (it.users++ == 0 || it.height == 0) it.height = with(density) { PadHeightDp.dp.roundToPx() } }
+                onDispose {
+                    inset.users--
+                    lift?.let { it.users-- }
+                }
             }
-            val edge = WindowInsets.safeDrawing.getBottom(LocalDensity.current) + with(LocalDensity.current) { 8.dp.roundToPx() }
             Popup(popupPositionProvider = if (docked) AtBottom(edge) else BesideField, properties = PopupProperties(focusable = false)) {
                 Pad(
-                    modifier = if (docked) Modifier.onSizeChanged { inset!!.height = it.height + edge } else Modifier,
+                    modifier = if (docked) Modifier.onSizeChanged { inset!!.height = it.height + edge; lift?.height = it.height } else Modifier,
                     onKey = { onValueChange(padKey(current.value, it)) },
                     onLetters = { letters = true },
                     onDone = {

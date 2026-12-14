@@ -135,12 +135,15 @@ class ModelView(
                 lastX = x; lastY = y
             }
             MotionEvent.ACTION_UP -> {
-                if (!dragging && event.eventTime - downTime < 400 && !com.rm.parrotmetric.ui.ChainTap.on) tapped(event.x, event.y, event.eventTime)
+                val chain = com.rm.parrotmetric.ui.ChainTap.on
+                if (!dragging && event.eventTime - downTime < 400 && !chain) tapped(event.x, event.y, event.eventTime)
                 // A long press, or a tap after the Chain button, on an edge adds it and the edges running on smoothly from it.
-                else if (!dragging && !multi) gl {
+                else if (!dragging && !multi) {
                     com.rm.parrotmetric.ui.ChainTap.on = false
-                    val counts = Core.clickChain(event.x, event.y, true)
-                    post { onSelection(counts) }
+                    gl {
+                        val counts = Core.clickChain(event.x, event.y, true)
+                        post { onSelection(counts) }
+                    }
                 }
             }
         }

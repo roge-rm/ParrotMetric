@@ -84,7 +84,7 @@ fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 
             if (sizes.compact) header.value?.let { HeaderRow(it, editor) }
             // Long panels scroll, so the model stays in view above them. Docked, they fill their column.
             com.rm.parrotmetric.ui.PadColumn(
-                if (docked) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = maxHeight),
+                if (docked) Modifier.weight(1f, fill = false) else Modifier.weight(1f, fill = false).heightIn(max = maxHeight),
                 Arrangement.spacedBy(sizes.gap),
             ) {
             when (d) {

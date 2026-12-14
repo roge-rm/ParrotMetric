@@ -28,4 +28,28 @@ class NumberPadTest {
         assertEquals("", keys(TextFieldValue("12", TextRange(0, 2)), "⌫").text)
         assertEquals("12", keys(TextFieldValue("12", TextRange(0)), "⌫").text)
     }
+
+    @Test
+    fun theFieldScrollsIntoTheRoomAboveThePad() {
+        // Visible already: no scroll.
+        assertEquals(0f, padScrollDelta(100f, 150f, 50f, 400f, 300f, 8f))
+        // Under the pad (its top at 300): up to 8 above it.
+        assertEquals(58f, padScrollDelta(250f, 350f, 50f, 600f, 300f, 8f))
+        // Above the area: scroll back up.
+        assertEquals(-30f, padScrollDelta(20f, 70f, 50f, 400f, 300f, 8f))
+        // A field taller than the room shows its top.
+        assertEquals(10f, padScrollDelta(60f, 500f, 50f, 400f, 300f, 8f))
+    }
+
+    @Test
+    fun thePadDocksOnlyWhereTheWindowLeavesRoom() {
+        val pad = 218 + 8
+        // 360x640 portrait with a 48 nav bar (dp as pixels): room.
+        assertEquals(true, padFits(640, pad + 48, PadMinAboveDp))
+        // Fire HD 8 landscape.
+        assertEquals(true, padFits(530, pad + 48, PadMinAboveDp))
+        // A phone on its side: the pad floats beside the field.
+        assertEquals(false, padFits(360, pad, PadMinAboveDp))
+        assertEquals(false, padFits(412, pad + 24, PadMinAboveDp))
+    }
 }

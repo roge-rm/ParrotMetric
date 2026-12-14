@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
@@ -313,6 +314,10 @@ fun ModelScreen(
             else if (sketch != null) actions.finishSketch() else actions.showScreen(AppScreen.Start)
         }
     }
+    // The Chain button only waits while edges are selected, on this screen and design.
+    LaunchedEffect(state.selectedEdges) { if (state.selectedEdges == 0) ChainTap.on = false }
+    LaunchedEffect(state.screen, design) { ChainTap.on = false }
+    DisposableEffect(Unit) { onDispose { ChainTap.on = false } }
     // Keys come here when no field is focused, so the screen's own focus has to come back after fields and dialogs close.
     LaunchedEffect(state.screen, sketch, design.panel, sketch?.editing, sketch?.textEdit, finder, keyList, sheet) {
         if (!finder && sketch?.editing == null && sketch?.textEdit == null && !chain.focused) focus.requestFocus()
@@ -535,7 +540,10 @@ fun ModelScreen(
                         Message(design)
                     }
                 }
-                Column(Modifier.imePadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // A number pad docked at the bottom lifts what's here above it, so the field being typed in stays in view.
+                val padLift = com.rm.parrotmetric.ui.rememberPadLift()
+                androidx.compose.runtime.CompositionLocalProvider(com.rm.parrotmetric.ui.LocalPadLift provides padLift) {
+                Column(Modifier.imePadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp).padding(bottom = with(LocalDensity.current) { padLift.held.toDp() }), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (design.panel != null) {
                         // Kept to under a third of the screen, so the model stays in view above it.
                         FeaturePanel(design, maxHeight = (screenHeight * 0.3f).coerceIn(160.dp, 400.dp))
@@ -572,6 +580,7 @@ fun ModelScreen(
                         if (openGroup == null) HistoryBar(design, actions, rows = false)
                         GroupBar(openGroup) { openGroup = if (openGroup == it) null else it }
                     }
+                }
                 }
             }
             com.rm.parrotmetric.ui.design.StepRenameDialog(design)
@@ -757,8 +766,10 @@ private fun HistoryBar(design: DesignEditor, actions: ModelActions, rows: Boolea
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val room = maxWidth.value - 8
-        val named = history.sumOf { 48.0 + it.name.length * 7.5 } + 24
-        val icon = 42.0
+        // On touch each chip also has the ⋮ button.
+        val touch = !LocalSizes.current.compact
+        val named = history.sumOf { 48.0 + (if (touch) 12 else 0) + it.name.length * 7.5 } + 24
+        val icon = if (touch) 62.0 else 42.0
         val perRow = ((room - 24) / icon).toInt().coerceAtLeast(1)
         val showNames = named <= room
         val wrap = rows && !showNames && history.size <= perRow * 3
