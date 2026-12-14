@@ -17,14 +17,7 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import kotlin.math.pow
-
-/** Set by the Chain button for touch: the next tap on an edge also takes the edges running on smoothly from it, then this goes off. */
-object ChainTap {
-    var on by androidx.compose.runtime.mutableStateOf(false)
-}
 
 /** What the 3D view does with the pointer, in pixels. Called on the main thread. */
 interface ViewControls {
@@ -159,9 +152,8 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                         val now = change.uptimeMillis
                         when {
                             !mouse -> if (!dragging) {
-                                if (now - downAt >= 400 || ChainTap.on) {
-                                    // Held, or after the Chain button: an edge and those running on smoothly from it.
-                                    ChainTap.on = false
+                                if (now - downAt >= 400) {
+                                    // Held: an edge and those running on smoothly from it.
                                     controls.clickChain(at.x, at.y, true)
                                 } else {
                                     val double = now - lastTap < 350

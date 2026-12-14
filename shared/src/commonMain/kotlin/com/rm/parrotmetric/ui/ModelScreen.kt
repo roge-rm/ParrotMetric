@@ -163,6 +163,8 @@ interface ModelActions {
     fun clearSelection()
     /** Selects a body's faces in the view, in place of the selection or with [add] added to it. */
     fun selectBody(label: String, add: Boolean) {}
+    /** Adds the edges running on smoothly from each picked edge. */
+    fun chainSelection() {}
     fun fit()
     /** Fits an open sketch in view if any of it has gone past the edges. */
     fun keepSketchInView() {}
@@ -315,9 +317,6 @@ fun ModelScreen(
         }
     }
     // The Chain button only waits while edges are selected, on this screen and design.
-    LaunchedEffect(state.selectedEdges) { if (state.selectedEdges == 0) ChainTap.on = false }
-    LaunchedEffect(state.screen, design) { ChainTap.on = false }
-    DisposableEffect(Unit) { onDispose { ChainTap.on = false } }
     // Keys come here when no field is focused, so the screen's own focus has to come back after fields and dialogs close.
     LaunchedEffect(state.screen, sketch, design.panel, sketch?.editing, sketch?.textEdit, finder, keyList, sheet) {
         if (!finder && sketch?.editing == null && sketch?.textEdit == null && !chain.focused) focus.requestFocus()
@@ -736,9 +735,9 @@ private fun SelectionChip(state: ModelState, actions: ModelActions) {
         Surface(color = Color(0xFF3A2C24), contentColor = Color(0xFFFFB48C), shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.height(36.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(parts.joinToString(", "), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                // Touch only: the same as a long press on an edge.
-                if (!LocalSizes.current.compact && state.selectedEdges > 0) TextButton(onClick = { ChainTap.on = !ChainTap.on }) {
-                    Text(if (ChainTap.on) "Tap an edge" else "Chain", color = if (ChainTap.on) Palette.mint else Color(0xFFFFB48C), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                // Touch only: the same as a long press on each picked edge.
+                if (!LocalSizes.current.compact && state.selectedEdges > 0) TextButton(onClick = actions::chainSelection) {
+                    Text("Chain", color = Color(0xFFFFB48C), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Tip("Clear the selection", "Esc") {
                     IconButton(onClick = actions::clearSelection, modifier = Modifier.size(36.dp)) {

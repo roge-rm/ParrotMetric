@@ -24,7 +24,7 @@ With a mouse or touchpad, **right drag** turns the view and **Shift + right drag
 
 ## Picking things
 
-Tap a face, an edge or a corner to pick it, and tap it again to drop it. Tap empty space to clear what's picked. With an edge picked, **Chain** in the picked chip, then a tap on an edge, picks that edge and the edges running on smoothly from it, such as all of a rounded outline. Holding on an edge does the same. Inside a finished sketch, tap an area to pick it, which is what Extrude and other tools use.
+Tap a face, an edge or a corner to pick it, and tap it again to drop it. Tap empty space to clear what's picked. With an edge picked, **Chain** in the picked chip adds the edges running on smoothly from it, such as all of a rounded outline. Holding on an edge picks it the same way. Inside a finished sketch, tap an area to pick it, which is what Extrude and other tools use.
 
 With a mouse, a click picks just that thing and Shift or Ctrl and a click adds to what's picked. A double-click on an edge picks it and the edges running on smoothly from it, such as all of a rounded outline. Drag on empty space to pick everything in a box: dragging to the right picks what's fully inside it, and dragging to the left also picks what it touches. A right-click opens a menu with **Repeat** for the last tool, the tools that suit what's picked, **Hide**, **Isolate**, **Fit the view** and **Clear selection**.
 

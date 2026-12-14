@@ -1013,4 +1013,9 @@ object WebCore : NativeCore {
         args.strings(faces)
         return call(116, args).strings()!!
     }
+
+    override fun chainSelection(): IntArray {
+        val args = Args()
+        return call(117, args).ints()!!
+    }
 }

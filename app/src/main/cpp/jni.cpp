@@ -1616,6 +1616,22 @@ JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_clickChain(JNIEnv* env
     return selectionCounts(env);
 }
 
+/** Adds the edges running on smoothly from each selected edge. */
+JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_chainSelection(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> g(lock);
+    std::vector<pm::Pick> grown = selection;
+    for (const pm::Pick& p : selection) {
+        if (p.kind != pm::Pick::Edge || p.body >= shownBodies.size() || !shownBodies[p.body].solid || shown[p.body].sketch) continue;
+        for (int e : pm::tangentChain(shownBodies[p.body].solid->shape, int(p.index))) {
+            pm::Pick q{pm::Pick::Edge, p.body, uint32_t(e)};
+            if (std::find(grown.begin(), grown.end(), q) == grown.end()) grown.push_back(q);
+        }
+    }
+    selection = grown;
+    renderer.setSelection(selection);
+    return selectionCounts(env);
+}
+
 /**
  * Selects what's in a screen box: with crossing, anything partly in it;
  * else what's wholly inside. In place of the selection, or added with add.

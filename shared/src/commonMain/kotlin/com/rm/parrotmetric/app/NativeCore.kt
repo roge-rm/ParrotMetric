@@ -197,6 +197,8 @@ interface NativeCore {
     fun menuPick(x: Float, y: Float): IntArray
     /** The names of the edges round faces given as "body number\tface name", for a body shown. */
     fun faceEdges(faces: Array<String>): Array<String>
+    /** Adds the edges running on smoothly from each selected edge; selection counts as tap gives them. */
+    fun chainSelection(): IntArray
 }
 
 /** File formats, by the numbers the core uses. */

@@ -780,6 +780,11 @@ class AppController(
             design.selectionChanged()
         }
 
+        override fun chainSelection() {
+            selectionChanged(core.chainSelection())
+            gl {}
+        }
+
         override fun selectBody(label: String, add: Boolean) {
             val i = design.shownIndex(label)
             if (i < 0) return
