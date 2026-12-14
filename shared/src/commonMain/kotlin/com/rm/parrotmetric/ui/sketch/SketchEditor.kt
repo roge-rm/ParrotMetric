@@ -91,6 +91,7 @@ class Snap(
             tangent -> SnapKind.Tangent
             perpendicular -> SnapKind.Perpendicular
             curve != null -> SnapKind.OnCurve
+            levelWith != null && uprightWith != null -> SnapKind.LevelUpright
             levelWith != null -> SnapKind.Level
             uprightWith != null -> SnapKind.Upright
             grid -> SnapKind.Grid
@@ -716,6 +717,9 @@ class SketchEditor(
     /** False once a size just drawn has been typed into, so its field keeps the letters. */
     var placedUntouched = true
 
+    /** A placed size field has focus. */
+    var placedFocused = false
+
     /** True when a parameter name starts with [c], so the untouched size field takes it as typing. */
     fun startsName(c: Char): Boolean = names().keys.any { it.startsWith(c, ignoreCase = true) }
 
@@ -1263,6 +1267,9 @@ class SketchEditor(
     /** Grid spacing in mm for snapping, set from the view's zoom; 0 turns the grid snap off. */
     var gridStep = 0.0
 
+    /** False for a touch, which snaps to the origin's axes and the last point's angle but not the grid or other points' lines. */
+    var mouse = true
+
     private val tangentTmp = DoubleArray(4)
 
     /**
@@ -1294,6 +1301,14 @@ class SketchEditor(
             if (hypot(mx - u, my - v) < tol) return Snap(mx, my, midpointOf = c)
         }
 
+        var onCurve: Curve? = null
+        var cu = 0.0; var cv = 0.0
+        var curveD = tol
+        for (c in sketch.curves) {
+            val q = nearestOn(c, u, v) ?: continue
+            val d = hypot(q.first - u, q.second - v)
+            if (d < curveD) { curveD = d; onCurve = c; cu = q.first; cv = q.second }
+        }
         if (lineTool && last != null) {
             val lx = sketch.x(last); val ly = sketch.y(last)
             var best: Curve? = null
@@ -1325,31 +1340,30 @@ class SketchEditor(
                     else -> {}
                 }
             }
-            if (best != null) return Snap(bu, bv, curve = best, tangent = best !is Line, perpendicular = best is Line)
+            // A different curve under the pointer, nearer than the tangent or square point, wins.
+            if (best != null && (onCurve == null || onCurve === best || curveD >= bestD)) return Snap(bu, bv, curve = best, tangent = best !is Line, perpendicular = best is Line)
         }
 
-        var onCurve: Curve? = null
-        var cu = 0.0; var cv = 0.0
-        var curveD = tol
-        for (c in sketch.curves) {
-            val q = nearestOn(c, u, v) ?: continue
-            val d = hypot(q.first - u, q.second - v)
-            if (d < curveD) { curveD = d; onCurve = c; cu = q.first; cv = q.second }
-        }
         if (onCurve != null) return Snap(cu, cv, curve = onCurve)
 
-        // Level or upright with a point. The origin and the last point reach as far as a touch does, others half that.
         var level: Point? = null
         var upright: Point? = null
-        var levelD = Double.MAX_VALUE
-        var uprightD = Double.MAX_VALUE
-        for (p in sketch.points) {
-            if (!lineTool && pending.contains(p)) continue
-            val reach = if (p === last || p === sketch.origin) tol else tol / 2
-            val dv = abs(v - sketch.y(p))
-            if (dv < reach && dv < levelD) { levelD = dv; level = p }
-            val du = abs(u - sketch.x(p))
-            if (du < reach && du < uprightD) { uprightD = du; upright = p }
+        if (mouse) {
+            // Level or upright with a point. The origin and the last point reach as far as a touch does, others half that.
+            var levelD = Double.MAX_VALUE
+            var uprightD = Double.MAX_VALUE
+            for (p in sketch.points) {
+                if (!lineTool && pending.contains(p)) continue
+                val reach = if (p === last || p === sketch.origin) tol else tol / 2
+                val dv = abs(v - sketch.y(p))
+                if (dv < reach && dv < levelD) { levelD = dv; level = p }
+                val du = abs(u - sketch.x(p))
+                if (du < reach && du < uprightD) { uprightD = du; upright = p }
+            }
+        } else {
+            // A touch lines up with the origin only.
+            val o = sketch.origin
+            if (abs(v - sketch.y(o)) < tol) level = o else if (abs(u - sketch.x(o)) < tol) upright = o
         }
         if (level == null && upright == null && last != null && lineTool) {
             val angle = abs(atan2(v - sketch.y(last), u - sketch.x(last)))
@@ -1364,7 +1378,7 @@ class SketchEditor(
             )
         }
 
-        if (gridStep > 0.0) {
+        if (mouse && gridStep > 0.0) {
             val gu = onGrid(u, gridStep); val gv = onGrid(v, gridStep)
             val reach = minOf(tol, gridStep * 0.3)
             if (abs(gu - u) < reach && abs(gv - v) < reach) return Snap(gu, gv, grid = true)

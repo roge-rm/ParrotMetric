@@ -13,14 +13,19 @@ import kotlin.math.sin
 /** What a snap caught, for the marker drawn at it. */
 enum class SnapKind(val label: String) {
     None(""), End("End"), Middle("Middle"), Centre("Centre"), OnCurve("On curve"),
-    Tangent("Tangent"), Perpendicular("Square"), Level("Level"), Upright("Upright"), Grid("Grid"),
+    Tangent("Tangent"), Perpendicular("Square"), Level("Level"), Upright("Upright"), LevelUpright("Level and upright"), Grid("Grid"),
 }
 
 /** The grid's spacing in mm for a view where [want] mm is the nearest comfortable gap, stepped 1-2-5. */
 fun gridStepFor(want: Double): Double {
     if (want <= 0.0 || want.isNaN() || want.isInfinite()) return 0.0
     val decade = 10.0.pow(floor(ln(want) / ln(10.0)))
-    return listOf(1.0, 2.0, 5.0, 10.0).map { it * decade }.first { it >= want }
+    return when {
+        want <= decade -> decade
+        want <= 2 * decade -> 2 * decade
+        want <= 5 * decade -> 5 * decade
+        else -> 10 * decade
+    }
 }
 
 /** [x] moved to the nearest multiple of [step]. */

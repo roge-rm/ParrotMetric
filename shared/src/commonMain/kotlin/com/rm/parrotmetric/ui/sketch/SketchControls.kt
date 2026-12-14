@@ -515,6 +515,7 @@ private fun PlacedSizes(editor: SketchEditor, sizes: List<PlacedSize>) {
         }
     }
     val first = remember { FocusRequester() }
+    DisposableEffect(Unit) { onDispose { editor.placedFocused = false } }
     val keyboard = com.rm.parrotmetric.ui.LocalKeyboard.current
     LaunchedEffect(sizes) { if (keyboard) first.requestFocus() }
     val set = { editor.setPlaced(values.map { it.value.text }) }
@@ -540,7 +541,10 @@ private fun PlacedSizes(editor: SketchEditor, sizes: List<PlacedSize>) {
                         onValueChange = { if (it.text != values[i].value.text) editor.placedUntouched = false; values[i].value = it },
                         modifier = Modifier.weight(1f),
                         fieldModifier = Modifier.typing().then(if (i == 0) Modifier.focusRequester(first) else Modifier)
-                            .onFocusChanged { f -> if (f.isFocused) focused = i else if (focused == i) focused = -1 },
+                            .onFocusChanged { f ->
+                                editor.placedFocused = f.isFocused
+                                if (f.isFocused) focused = i else if (focused == i) focused = -1
+                            },
                         textStyle = TextStyle(color = Palette.text, fontSize = 17.sp, fontFamily = FontFamily.Monospace),
                         next = i != sizes.lastIndex,
                         onDone = { set() },
@@ -558,7 +562,7 @@ private fun PlacedSizes(editor: SketchEditor, sizes: List<PlacedSize>) {
 
 /** A small field for a dimension, at [at] on screen: Enter sets it, Esc cancels. */
 @Composable
-fun DimensionPopup(editor: SketchEditor, edit: DimensionEdit, at: androidx.compose.ui.geometry.Offset) {
+fun DimensionPopup(editor: SketchEditor, edit: DimensionEdit, at: androidx.compose.ui.geometry.Offset, area: androidx.compose.ui.geometry.Rect? = null) {
     val start = remember(edit) {
         val v = round(edit.initial * 100) / 100
         val text = edit.existing?.expression ?: if (v == kotlin.math.floor(v)) v.toLong().toString() else v.toString()
@@ -574,8 +578,13 @@ fun DimensionPopup(editor: SketchEditor, edit: DimensionEdit, at: androidx.compo
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val width = (190 * density).toInt()
-    val x = (at.x + 14 * density).toInt().coerceIn(0, (window.width - width).coerceAtLeast(0))
-    val y = (at.y + 14 * density).toInt().coerceIn(0, (window.height - (60 * density).toInt()).coerceAtLeast(0))
+    // Kept inside the free view area, clear of the toolbar and docked panels.
+    val left = area?.left?.toInt() ?: 0
+    val top = area?.top?.toInt() ?: 0
+    val right = area?.right?.toInt() ?: window.width
+    val bottom = area?.bottom?.toInt() ?: window.height
+    val x = (at.x + 14 * density).toInt().coerceIn(left, (right - width).coerceAtLeast(left))
+    val y = (at.y + 14 * density).toInt().coerceIn(top, (bottom - (60 * density).toInt()).coerceAtLeast(top))
     Surface(
         Modifier.offset { androidx.compose.ui.unit.IntOffset(x, y) },
         color = Palette.raised, shape = RoundedCornerShape(8.dp), shadowElevation = 6.dp,

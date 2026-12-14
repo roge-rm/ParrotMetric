@@ -134,4 +134,40 @@ class SketchSnapTest {
         e.gridStep = 0.0
         assertEquals(SnapKind.None, e.snap(20.4, 30.3, tol).kind)
     }
+
+    @Test
+    fun levelAndUprightTogether() {
+        val e = editor()
+        e.selectTool(SketchTool.Point)
+        e.tap(30.0, 5.0); e.tap(5.0, 40.0)
+        assertEquals(SnapKind.LevelUpright, e.snap(30.2, 40.2, tol).kind)
+    }
+
+    @Test
+    fun touchOnlySnapsToOriginAxes() {
+        val e = editor()
+        e.mouse = false
+        e.gridStep = 10.0
+        e.selectTool(SketchTool.Point)
+        e.tap(30.0, 40.0)
+        assertEquals(SnapKind.None, e.snap(55.0, 40.3, tol).kind)
+        assertEquals(SnapKind.None, e.snap(20.4, 30.3, tol).kind)
+        assertEquals(SnapKind.Level, e.snap(55.0, 0.3, tol).kind)
+    }
+
+    @Test
+    fun curveUnderPointerBeatsTangentToAnother() {
+        val out = DoubleArray(4)
+        tangentPoints(40.0, 20.0, 0.0, 50.0, 10.0, out)
+        val e = editor()
+        // A line passing 0.8 mm from the tangent point, with the pointer on it.
+        e.selectTool(SketchTool.Line)
+        e.tap(out[0] + 0.8, out[1] - 30.0); e.tap(out[0] + 0.8, out[1] + 50.0)
+        e.selectTool(SketchTool.Circle)
+        e.tap(0.0, 50.0); e.tap(10.0, 50.0)
+        e.selectTool(SketchTool.Line)
+        e.tap(40.0, 20.0)
+        assertEquals(SnapKind.OnCurve, e.snap(out[0] + 0.8, out[1], tol).kind)
+        assertEquals(SnapKind.Tangent, e.snap(out[0] + 0.1, out[1], tol).kind)
+    }
 }

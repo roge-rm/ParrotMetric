@@ -88,6 +88,8 @@ fun SketchOverlay(
     onZoomAt: (factor: Float, x: Float, y: Float) -> Unit = { f, _, _ -> onZoom(f) },
     /** Dimensions are typed in a small field at the dimension, not in the bottom card. */
     dimensionPopup: Boolean = false,
+    /** The part of the screen not covered by panels, in this overlay's pixels; the dimension field stays inside it. */
+    freeArea: androidx.compose.ui.geometry.Rect? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
@@ -117,7 +119,7 @@ fun SketchOverlay(
                     }
                     if (c.type != PointerType.Mouse || c.pressed) continue
                     when (e.type) {
-                        PointerEventType.Move -> proj.toPlane(c.position)?.let { editor.gridStep = gridStepFor(14 * density * proj.mmPerPixel()); editor.hover(it.first, it.second, reach * proj.mmPerPixel()) }
+                        PointerEventType.Move -> proj.toPlane(c.position)?.let { editor.mouse = true; editor.gridStep = gridStepFor(14 * density * proj.mmPerPixel()); editor.hover(it.first, it.second, reach * proj.mmPerPixel()) }
                         PointerEventType.Exit -> editor.hover(null, 0.0, 0.0)
                     }
                 }
@@ -126,6 +128,7 @@ fun SketchOverlay(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 touching = down.type != PointerType.Mouse
+                editor.mouse = !touching
                 fun plane(o: Offset) = proj.toPlane(o)
                 fun tol() = reach * proj.mmPerPixel()
                 var multi = false
@@ -136,7 +139,7 @@ fun SketchOverlay(
                 // The middle (or right) mouse button pans; only the left draws and picks. A right click without moving opens the menu.
                 val rightButton = down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed
                 val panButton = down.type == PointerType.Mouse && (currentEvent.buttons.isTertiaryPressed || rightButton)
-                editor.gridStep = gridStepFor(14 * density * proj.mmPerPixel())
+                editor.gridStep = if (touching) 0.0 else gridStepFor(14 * density * proj.mmPerPixel())
                 val grabbed = !panButton && start != null && editor.press(start.first, start.second, tol())
                 // With a mouse, dragging from empty space while selecting draws a box; a finger pans instead.
                 val boxing = !grabbed && !panButton && down.type == PointerType.Mouse && editor.tool == SketchTool.Select
@@ -229,7 +232,7 @@ fun SketchOverlay(
     menuAt?.let { at -> SketchMenu(editor, at) { menuAt = null } }
     if (dimensionPopup) {
         editor.version
-        editor.editing?.let { edit -> DimensionPopup(editor, edit, popupAt(editor, proj, density, edit)) }
+        editor.editing?.let { edit -> DimensionPopup(editor, edit, popupAt(editor, proj, density, edit), freeArea) }
     }
     }
 }
@@ -722,6 +725,10 @@ private fun DrawScope.drawSnapMarker(kind: SnapKind, c: Offset, r: Float, colour
             drawLine(colour, Offset(c.x + r * 0.45f, c.y - r), Offset(c.x + r * 0.45f, c.y + r), w)
         }
         // Plus: a grid crossing.
+        SnapKind.LevelUpright -> {
+            drawSnapMarker(SnapKind.Level, c, r, colour, w)
+            drawSnapMarker(SnapKind.Upright, c, r, colour, w)
+        }
         SnapKind.Grid -> {
             drawLine(colour, Offset(c.x - r, c.y), Offset(c.x + r, c.y), w)
             drawLine(colour, Offset(c.x, c.y - r), Offset(c.x, c.y + r), w)

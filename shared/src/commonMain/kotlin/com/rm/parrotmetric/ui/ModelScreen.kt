@@ -361,7 +361,7 @@ fun ModelScreen(
                     sketch?.typedNext(back) == true || (chain.any && chain.next(back))
                 }
                 // The size just drawn has the keys until it's touched, but a tool's or constraint's key still works unless a parameter name starts with it.
-                sketch != null && sketch.placed != null && sketch.placedUntouched && Typing.active &&
+                sketch != null && sketch.placed != null && sketch.placedUntouched && sketch.placedFocused &&
                     name.removePrefix("Shift+").let { it.length == 1 && it[0].isLetter() && !sketch.startsName(it[0]) } &&
                     shortcuts.any { name in it.keys && it.enabled } -> {
                     started = typedChar(e)
@@ -472,9 +472,10 @@ fun ModelScreen(
                     com.rm.parrotmetric.ui.sculpt.SculptBottom(sculpt, expanded)
                 }
             } else if (sketch != null) {
+                var freeArea by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
                 state.camera?.let {
                     Box(Modifier.fillMaxSize().then(refocus)) {
-                        SketchOverlay(sketch, PlaneProjection(it, sketch.plane), actions::pan, actions::zoom, actions::zoomAt, dimensionPopup = bigSketch)
+                        SketchOverlay(sketch, PlaneProjection(it, sketch.plane), actions::pan, actions::zoom, actions::zoomAt, dimensionPopup = bigSketch, freeArea = freeArea)
                     }
                 }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -484,7 +485,7 @@ fun ModelScreen(
                         // Parts on the left and history along the bottom stay in view; history only shows here.
                         Row(Modifier.weight(1f).fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(Modifier.width(300.dp)) { com.rm.parrotmetric.ui.design.PartsSheet(design, docked = true, onSelect = actions::selectBody) {} }
-                            Box(Modifier.weight(1f).fillMaxHeight().steadyOpenArea(actions, sketch)) {
+                            Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { freeArea = it.boundsInRoot() }.steadyOpenArea(actions, sketch)) {
                                 SketchStatus(sketch, Modifier.align(Alignment.TopCenter))
                             }
                         }
