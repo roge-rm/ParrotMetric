@@ -331,6 +331,11 @@ fun main(args: Array<String>) {
                     Item("Redo\u2003\u2003Ctrl+Shift+Z", enabled = inModel) { menu.run("Redo") }
                     Separator()
                     Item("Delete\u2003\u2003Delete", enabled = inModel) { menu.run("Delete") }
+                    Separator()
+                    Item("Select all\u2003\u2003Ctrl+A", enabled = inModel) { menu.run("Select all") }
+                    Item("Copy\u2003\u2003Ctrl+C", enabled = inModel) { menu.run("Copy", "Copy step") }
+                    Item("Paste\u2003\u2003Ctrl+V", enabled = inModel) { menu.run("Paste", "Paste step") }
+                    Item("Duplicate\u2003\u2003Ctrl+D", enabled = inModel) { menu.run("Duplicate", "Duplicate step") }
                 }
                 Menu("View") {
                     Item("Fit the view\u2003\u2003Home", enabled = inModel) { menu.run("Fit the view") }

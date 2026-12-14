@@ -171,6 +171,14 @@ class Design {
         marker = to.coerceIn(0, list.size)
     }
 
+    /** Puts the step at place [to]. The marker stays where it is, so it only goes across to a place on its own side (see [moveRange]). */
+    fun moveTo(id: Int, to: Int) {
+        val i = list.indexOfFirst { it.id == id }
+        if (i < 0) return
+        val f = list.removeAt(i)
+        list.add(to.coerceIn(0, list.size), f)
+    }
+
     fun feature(id: Int) = list.firstOrNull { it.id == id }
     fun indexOf(id: Int) = list.indexOfFirst { it.id == id }
 

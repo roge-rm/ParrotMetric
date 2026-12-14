@@ -94,7 +94,7 @@ private fun onFullscreenKey(): Unit = js("""{
 /** Keeps the browser from taking Ctrl+S, Ctrl+O and Ctrl+Shift+S (save page, open file) for itself. Ctrl+N can't be stopped; Alt+N does the same. */
 private fun keepFileKeys(): Unit = js("""{
     window.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S' || e.key === 'o' || e.key === 'O')) e.preventDefault();
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S' || e.key === 'o' || e.key === 'O' || e.key === 'd' || e.key === 'D')) e.preventDefault();
     }, { capture: true });
 }""")
 

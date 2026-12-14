@@ -574,6 +574,7 @@ fun ModelScreen(
                     }
                 }
             }
+            com.rm.parrotmetric.ui.design.StepRenameDialog(design)
             if (finder) ToolFinder(shortcuts) { finder = false }
             if (keyList) KeyList(shortcuts) { keyList = false }
             design.leaving?.let { go ->
@@ -838,6 +839,7 @@ private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: Hist
         DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
             if (!showName) Text(entry.name, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fontSize = 13.sp, color = Palette.muted, fontWeight = FontWeight.SemiBold)
             MenuRow({ Text("Edit") }, onClick = { menu = false; actions.openHistory(entry.id) })
+            MenuRow({ Text("Rename…") }, onClick = { menu = false; design.renamingStep = entry.id })
             if (entry.kind == HistoryEntry.Kind.Sketch) MenuRow(
                 { Text("Move to picked face") }, onClick = { menu = false; design.moveSketch(entry.id) }, enabled = design.hasPickedPlane(),
             )
@@ -970,6 +972,7 @@ private fun SelectionMenu(at: Offset, context: ToolContext, close: () -> Unit) {
             if (step != null) add(listOf(
                 "Edit ${step.name}" to { context.actions.openHistory(step.id) },
                 (if (step.off) "Turn on ${step.name}" else "Turn off ${step.name}") to { design.setOff(step.id, !step.off) },
+                "Rename ${step.name}…" to { design.renamingStep = step.id },
                 "Delete ${step.name}" to { design.delete(step.id) },
             ))
             if (!picked) add(listOf(
@@ -1012,7 +1015,11 @@ private fun ExpandedModel(
         TopBar(logo, state, design, actions, onParts = { partsOpen = !partsOpen }, onExport = { setSheet("export") }, onVersions = { setSheet("versions") })
         Toolbar(context)
         Row(Modifier.weight(1f).fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (partsOpen) Box(Modifier.width(300.dp)) { com.rm.parrotmetric.ui.design.PartsSheet(design, docked = true, onSelect = actions::selectBody) { partsOpen = false } }
+            // Parts above and the history below, each taking at most half the height.
+            Column(Modifier.width(300.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (partsOpen) Box(Modifier.weight(1f, fill = false)) { com.rm.parrotmetric.ui.design.PartsSheet(design, docked = true, onSelect = actions::selectBody) { partsOpen = false } }
+                Box(Modifier.weight(1f, fill = false)) { com.rm.parrotmetric.ui.design.HistoryList(design, actions) }
+            }
             Box(Modifier.weight(1f).fillMaxHeight().openArea(actions)) {
                 NavigationHint(state, Modifier.align(Alignment.BottomCenter).padding(8.dp))
                 Column(
@@ -1051,7 +1058,6 @@ private fun ExpandedModel(
                 }
             }
         }
-        Box(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) { HistoryBar(design, actions, rows = true) }
     }
 }
 

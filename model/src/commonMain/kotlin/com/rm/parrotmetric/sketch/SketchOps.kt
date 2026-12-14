@@ -622,6 +622,61 @@ object SketchOps {
     }
 
     /**
+     * Copies [curves] and the lone [points] of [s] into [to] (the same sketch or another), moved by (dx, dy).
+     * Constraints wholly among the copied shapes come along (not a fixed
+     * point, which would hold the copy where the original is); constraints to
+     * anything else don't. Returns the new curves and points.
+     */
+    fun paste(s: Sketch, curves: List<Curve>, points: List<Point>, to: Sketch, dx: Double, dy: Double): Pair<List<Curve>, List<Point>> {
+        val pm = LinkedHashMap<Point, Point>()
+        fun of(p: Point) = pm.getOrPut(p) { to.addPoint(s.x(p) + dx, s.y(p) + dy) }
+        val cm = LinkedHashMap<Curve, Curve>()
+        for (c in curves) cm[c] = when (c) {
+            is Line -> to.addLine(of(c.a), of(c.b), c.construction)
+            is Circle -> to.addCircle(of(c.centre), s.radius(c), c.construction)
+            is Arc -> to.addArc(of(c.centre), of(c.start), of(c.end), c.construction)
+            is Spline -> to.addSpline(c.through.map(::of), c.construction, c.shape, c.rho)
+        }
+        val lone = points.filter { it !in pm && it !== s.origin }.map { of(it) }
+        fun p(x: Point) = pm.getValue(x)
+        fun l(x: Line) = cm.getValue(x) as Line
+        fun k(x: Curve) = cm.getValue(x)
+        for (c in s.constraints.toList()) {
+            if (c is Constraint.ArcRadius || c is Constraint.EllipseAxes || c is Constraint.Fixed) continue
+            if (c.points().any { it !in pm } || c.curves().any { it !in cm }) continue
+            val made: Constraint = when (c) {
+                is Constraint.Coincident -> Constraint.Coincident(p(c.p), p(c.q))
+                is Constraint.Horizontal -> Constraint.Horizontal(l(c.line))
+                is Constraint.Vertical -> Constraint.Vertical(l(c.line))
+                is Constraint.HorizontalPoints -> Constraint.HorizontalPoints(p(c.p), p(c.q))
+                is Constraint.VerticalPoints -> Constraint.VerticalPoints(p(c.p), p(c.q))
+                is Constraint.Parallel -> Constraint.Parallel(l(c.l1), l(c.l2))
+                is Constraint.Perpendicular -> Constraint.Perpendicular(l(c.l1), l(c.l2))
+                is Constraint.Equal -> Constraint.Equal(k(c.c1), k(c.c2))
+                is Constraint.Midpoint -> Constraint.Midpoint(p(c.p), l(c.line))
+                is Constraint.Collinear -> Constraint.Collinear(l(c.l1), l(c.l2))
+                is Constraint.OnLine -> Constraint.OnLine(p(c.p), l(c.line))
+                is Constraint.OnCircle -> Constraint.OnCircle(p(c.p), k(c.curve))
+                is Constraint.TangentLine -> Constraint.TangentLine(l(c.line), k(c.curve))
+                is Constraint.TangentCircles -> Constraint.TangentCircles(k(c.c1), k(c.c2), c.inside)
+                is Constraint.TangentJoin -> Constraint.TangentJoin(k(c.c1), k(c.c2), p(c.at))
+                is Constraint.SameStep -> Constraint.SameStep(p(c.a), p(c.b), p(c.c), p(c.d))
+                is Constraint.Symmetric -> Constraint.Symmetric(p(c.p), p(c.q), l(c.line))
+                is Constraint.Distance -> Constraint.Distance(p(c.p), p(c.q), c.value)
+                is Constraint.Length -> Constraint.Length(l(c.line), c.value)
+                is Constraint.AxisDistance -> Constraint.AxisDistance(p(c.p), p(c.q), c.vertical, c.value)
+                is Constraint.PointLineDistance -> Constraint.PointLineDistance(p(c.p), l(c.line), c.value)
+                is Constraint.Radius -> Constraint.Radius(k(c.curve), c.diameter, c.value)
+                is Constraint.Angle -> Constraint.Angle(l(c.l1), l(c.l2), c.value)
+                else -> continue
+            }
+            if (made is Constraint.Dimension && c is Constraint.Dimension) made.expression = c.expression
+            to.add(made)
+        }
+        return cm.values.toList() to lone
+    }
+
+    /**
      * Copies [curves] [count] times along (dx, dy), and with [rows] above 1,
      * that row again [rows] times, each row [rowGap] on from the last, square
      * to the row. The copies stay tied to the originals: the first copy's

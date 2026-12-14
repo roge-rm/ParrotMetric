@@ -201,6 +201,12 @@ object DesignFile {
         RegionRef(o.arr("curves").map { (it as Json.Num).value.toInt() }, o.num("u"), o.num("v"))
     }
 
+    /** A copy of a step with its own id and name, made by writing it out and reading it back, so nothing is shared with the original. Null if it can't be saved. */
+    fun copyOf(f: Feature, id: Int, name: String): Feature? = try {
+        val o = feature(f) as Json.Obj
+        feature(Json.Obj(o.fields + mapOf("id" to Json.Num(id.toDouble()), "name" to Json.Str(name))))
+    } catch (e: IllegalArgumentException) { null }
+
     private fun feature(f: Feature): Json {
         extraCodecs.firstNotNullOfOrNull { c -> c.write(f)?.let { c.type to it } }?.let { (type, fields) ->
             return Json.of(mapOf("type" to type, "id" to f.id, "name" to f.name) + fields)

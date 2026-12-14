@@ -1934,6 +1934,66 @@ class SketchEditor(
         changed()
     }
 
+    /** Selects every shape (not the constraints), with the Select tool. */
+    fun selectAll() {
+        if (tool != SketchTool.Select) selectTool(SketchTool.Select)
+        selection.clear()
+        for (c in sketch.curves) selection += SketchItem.C(c)
+        for (p in sketch.points) if (p !== sketch.origin && sketch.curves.none { p in it.points() }) selection += SketchItem.P(p)
+        version++
+    }
+
+    /** The picked shapes: curves, and points that belong to none of them. */
+    private fun pickedShapes(): Pair<List<Curve>, List<Point>> {
+        val curves = selectedCurves
+        val lone = selection.filterIsInstance<SketchItem.P>().map { it.point }.filter { p -> curves.none { p in it.points() } }
+        return curves to lone
+    }
+
+    val canCopy get() = selection.any { it is SketchItem.C || it is SketchItem.P }
+    val canPaste get() = SketchClipboard.shapes != null
+
+    /** Keeps the picked shapes, and the constraints among them, to paste here or into another sketch. */
+    fun copySelection() {
+        val (curves, lone) = pickedShapes()
+        if (curves.isEmpty() && lone.isEmpty()) return
+        val kept = Sketch()
+        SketchOps.paste(sketch, curves, lone, kept, 0.0, 0.0)
+        SketchClipboard.shapes = kept
+        SketchClipboard.pastes = 0
+        message = "Copied"
+    }
+
+    /** How far a paste or duplicate sits from what it copies: two grid steps. */
+    private fun pasteOffset() = if (gridStep > 0.0) gridStep * 2 else 5.0
+
+    private fun add(from: Sketch, curves: List<Curve>, lone: List<Point>, offset: Double) {
+        checkpoint()
+        val (made, points) = SketchOps.paste(from, curves, lone, sketch, offset, offset)
+        if (tool != SketchTool.Select) selectTool(SketchTool.Select)
+        selection.clear()
+        for (c in made) selection += SketchItem.C(c)
+        for (p in points) selection += SketchItem.P(p)
+        changed()
+    }
+
+    /** Puts the copied shapes in, a little further over each time so they show. */
+    fun pasteSelection() {
+        val from = SketchClipboard.shapes ?: return
+        val curves = from.curves.toList()
+        val lone = from.points.filter { p -> p !== from.origin && curves.none { p in it.points() } }
+        if (curves.isEmpty() && lone.isEmpty()) return
+        SketchClipboard.pastes++
+        add(from, curves, lone, pasteOffset() * SketchClipboard.pastes)
+    }
+
+    /** Copies the picked shapes in place, offset, and picks the copies. */
+    fun duplicateSelection() {
+        val (curves, lone) = pickedShapes()
+        if (curves.isEmpty() && lone.isEmpty()) return
+        add(sketch, curves, lone, pasteOffset())
+    }
+
     fun deleteSelection() {
         if (selection.isEmpty()) return
         checkpoint()
@@ -2012,4 +2072,10 @@ internal fun anticlockwiseBetween(centre: Pair<Double, Double>, ax: Double, ay: 
     fun angle(x: Double, y: Double) = atan2(y - centre.second, x - centre.first)
     fun from(a: Double): Double { var d = a - angle(ax, ay); while (d < 0) d += 2 * PI; return d }
     return from(angle(mx, my)) < from(angle(bx, by))
+}
+
+/** Shapes copied in a sketch, kept as a sketch of their own so they paste into any sketch. */
+internal object SketchClipboard {
+    var shapes: Sketch? = null
+    var pastes = 0
 }

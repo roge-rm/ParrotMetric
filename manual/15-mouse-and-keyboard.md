@@ -12,7 +12,7 @@ Everything works by touch, but with a mouse and a keyboard most things are quick
 - A click picks one thing in place of what was picked, and Shift or Ctrl and a click adds to it or takes away.
 - A double-click on an edge also picks the edges running on smoothly from it.
 - Dragging on empty space picks what's in a box: to the right, what's wholly inside it; to the left, anything it touches.
-- A right-click on something not yet picked picks it first. The menu gives **Repeat** for the last tool, the tools that suit what's picked, **Hide**, **Isolate**, **Fit the view** and **Clear selection**. With a face or edge picked it also has the step that made it: edit it, turn it off or on, or delete it. With nothing picked it has **Sketch on Top**, **Front** and **Right**, and **Show all** when bodies are hidden. On a history chip it gives the chip's menu.
+- A right-click on something not yet picked picks it first. The menu gives **Repeat** for the last tool, the tools that suit what's picked, **Hide**, **Isolate**, **Fit the view** and **Clear selection**. With a face or edge picked it also has the step that made it: edit it, turn it off or on, or delete it. With nothing picked it has **Sketch on Top**, **Front** and **Right**, and **Show all** when bodies are hidden. On a history chip or row it gives that step's menu. With a face or edge picked, its step also has **Rename**.
 - In the parts list, a click on a body's name picks the whole body in the view, and Shift or Ctrl adds it. A right-click on a body or component opens its menu.
 - On a drawing, what's under the pointer lights up, a drag from empty paper picks what's in a box, Shift or Ctrl and a click adds to what's picked, and a right-click opens a menu with **Delete** and what suits the pick. The middle or right button drags the sheet along.
 
@@ -20,8 +20,8 @@ Everything works by touch, but with a mouse and a keyboard most things are quick
 
 Press **?** for the list of every key, **S** to find a tool by typing its name and **F1** for this manual. When a keyboard is attached, the buttons show their keys.
 
-- Most tools have a letter: **E** extrude, **F** fillet, **H** hole, **P** pattern, **M** move, **I** measure and so on. Shift and the letter is often the tool next to it, like **Shift+E** revolve and **Shift+F** chamfer. **N** sketches on a plane or flat face that's picked. **F** with only a face picked rounds that face's edges. **Delete** takes away the step that made what's picked, and **Ctrl+Z** brings it back; the menu bar's **Edit**, **Delete** does the same, or deletes in the sketch while sketching.
-- **Ctrl+N**, **Ctrl+O**, **Ctrl+S**, **Ctrl+Shift+S** and **Ctrl+E** are new, open, save, save as and export. **Ctrl+Z** undoes, and **Ctrl+Shift+Z** or **Ctrl+Y** redoes. Alt works in place of Ctrl, for keyboards without one.
+- Most tools have a letter: **E** extrude, **F** fillet, **H** hole, **P** pattern, **M** move, **I** measure and so on. Shift and the letter is often the tool next to it, like **Shift+E** revolve and **Shift+F** chamfer. **N** sketches on a plane or flat face that's picked. **F** with only a face picked rounds that face's edges. **Delete** takes away the step that made what's picked, and **Ctrl+Z** brings it back; the menu bar's **Edit**, **Delete** does the same, or deletes in the sketch while sketching. The menu bar's **Edit** also has **Select all**, **Copy**, **Paste** and **Duplicate**.
+- **Ctrl+N**, **Ctrl+O**, **Ctrl+S**, **Ctrl+Shift+S** and **Ctrl+E** are new, open, save, save as and export. **Ctrl+Z** undoes, and **Ctrl+Shift+Z** or **Ctrl+Y** redoes. **Ctrl+C**, **Ctrl+V** and **Ctrl+D** copy, paste and duplicate a history step (in the sketch, the picked shapes). Alt works in place of Ctrl, for keyboards without one.
 - The desktop app has a menu bar with File, Edit, View and Help, and the same keys are shown beside its items. The window's title is the design's name, with a star after it when the design has a file of its own and changes not yet written to it. Closing the window then asks whether to save.
 - Drop a design, an STL, OBJ, 3MF or STEP file on the window to open or import it. This works in a browser too, where **Alt+N** is new, as the browser keeps Ctrl+N for itself.
 - **1** to **6** look from the front, back, top, bottom, left and right, and **0** goes back to the home view. **Home** or **F6** fits everything in view, in the model, the sketch, sculpting and the drawing. **V** is vertical in the sketch, so it isn't the fit key. **E** is extrude in the model and extend in the sketch.
@@ -32,7 +32,7 @@ Press **?** for the list of every key, **S** to find a tool by typing its name a
 ## In a sketch
 
 - **L** line, **R** rectangle, **C** circle, **A** arc, **G** polygon, **Shift+L** slot, **Shift+S** spline, **Shift+C** ellipse, **Shift+P** point and **Shift+T** text. Pressing a tool's letter again switches between its styles.
-- **D** dimension, **T** trim, **E** extend, **B** break, **O** offset, **F** round corner, **Shift+F** cut corner, **M** move, **Shift+M** mirror and **X** construction. **Delete** takes away what's picked. **Home** or **F6** fits the sketch in view.
+- **D** dimension, **T** trim, **E** extend, **B** break, **O** offset, **F** round corner, **Shift+F** cut corner, **M** move, **Shift+M** mirror and **X** construction. **Delete** takes away what's picked. **Ctrl+A** picks every shape, **Ctrl+C** and **Ctrl+V** copy and paste the picked shapes, and **Ctrl+D** duplicates them. A paste or duplicate sits a little to one side so you can see it; constraints between the copied shapes come along, and ones to shapes that weren't copied don't. Shapes copied in one sketch paste into another. **Home** or **F6** fits the sketch in view.
 - Constraints, once the right things are picked: **H** horizontal, **V** vertical, **J** coincident, **Shift+J** concentric, **I** parallel, **U** perpendicular, **K** collinear, **Q** equal, **Y** tangent, **W** on line or on circle, **Shift+W** midpoint, **Z** symmetric and **Shift+K** fix.
 - A tool's letter works from any other tool, also right after drawing a shape, while its sizes are still showing. Once you type into a size, letters go to it again.
 - While drawing, type a size and it's used for the next point. **Tab** moves between sizes, such as the width and height of a rectangle, and **Enter** or a click places the shape that way.
@@ -43,7 +43,7 @@ Press **?** for the list of every key, **S** to find a tool by typing its name a
 - A click picks one thing in place of what was picked, and Shift or Ctrl and a click adds to it or takes away, as on the model. With a finger, each tap adds or takes away.
 - With **Select**, dragging on empty space picks what's in a box, the same as on the model: to the right what's wholly inside, to the left anything it touches. Hold **Shift** or **Ctrl** to add to what's picked. Double-click a curve to pick its whole outline.
 - A right-click opens a menu with the constraints that suit what's picked, **Construction** and **Delete**. Right-clicking something not yet picked picks it first. The middle button, or a right drag, moves the view along.
-- In a text field, **Ctrl+A** picks all its text and leaves what's picked in the view alone.
+- In a text field, **Ctrl+A**, **Ctrl+C** and **Ctrl+V** work on its text and leave what's picked in the view alone.
 
 ## Sculpting
 

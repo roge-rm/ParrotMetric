@@ -32,6 +32,8 @@ import com.rm.parrotmetric.design.Kernel
 import com.rm.parrotmetric.design.Operation
 import com.rm.parrotmetric.design.PlaneRef
 import com.rm.parrotmetric.design.Rebuilder
+import com.rm.parrotmetric.design.canMove
+import com.rm.parrotmetric.design.moveStep
 import com.rm.parrotmetric.design.RegionRef
 import com.rm.parrotmetric.design.RevolveFeature
 import com.rm.parrotmetric.design.SketchFeature
@@ -824,6 +826,75 @@ class DesignEditor(
         design.moveMarker(index + 1)
         changed()
     }
+
+    // Steps in the history list: naming, order, copy and paste.
+
+    /** The step picked in the history list, for copy and duplicate. */
+    var selectedStep by mutableStateOf<Int?>(null)
+
+    /** The step being renamed, or null. */
+    var renamingStep by mutableStateOf<Int?>(null)
+
+    private var stepClipboard: Feature? = null
+
+    /** The name a step shows. Steps have always had one, so old files keep theirs. */
+    fun renameStep(id: Int, name: String) {
+        val f = design.feature(id) ?: return
+        val n = name.trim()
+        if (n.isEmpty() || n == f.name) return
+        val renamed = if (f is SketchFeature) SketchFeature(f.id, n, f.plane, f.sketch) else DesignFile.copyOf(f, f.id, n)
+        if (renamed == null) { message = "This step can't be renamed"; return }
+        checkpoint()
+        design.replace(renamed)
+        changed()
+    }
+
+    /** Moves a step to place [to] in the history if its neighbours allow it: one undo step. */
+    fun moveStep(id: Int, to: Int): Boolean {
+        if (!design.canMove(id, to)) return false
+        if (design.indexOf(id) == to) return true
+        checkpoint()
+        design.moveStep(id, to)
+        changed()
+        return true
+    }
+
+    /** Rolls the marker to sit before place [at] (0 is before everything). */
+    fun moveMarkerTo(at: Int) {
+        val n = at.coerceIn(0, design.features.size)
+        if (n == design.marker) return
+        leavePanel { rollTo(n - 1) }
+    }
+
+    /** The step Ctrl+C takes: what's picked in the view, or else the one picked in the list. */
+    private fun copyableStep(): Int? = pickedStep() ?: selectedStep?.takeIf { design.feature(it) != null }
+
+    val canCopyStep get() = copyableStep() != null
+    val canPasteStep get() = stepClipboard != null
+
+    fun copyStep(step: Int? = null): Boolean {
+        val id = step ?: copyableStep() ?: return false
+        val f = design.feature(id) ?: return false
+        val kept = DesignFile.copyOf(f, f.id, f.name)
+        if (kept == null) { message = "This step can't be copied"; return false }
+        stepClipboard = kept
+        message = "Copied ${f.name}"
+        return true
+    }
+
+    /** Puts a copy of the copied step in with a new id, after the last built step (the end, unless rolled back). It keeps what it refers to. */
+    fun pasteStep(): Boolean {
+        val f = stepClipboard ?: return false
+        val id = design.newId()
+        val copy = DesignFile.copyOf(f, id, "${f.name} copy") ?: return false
+        checkpoint()
+        design.add(copy)
+        selectedStep = id
+        changed()
+        return true
+    }
+
+    fun duplicateStep(step: Int? = null): Boolean = copyStep(step) && pasteStep()
 
     fun nextSketchName() = "Sketch ${design.features.count { it is SketchFeature } + 1}"
 

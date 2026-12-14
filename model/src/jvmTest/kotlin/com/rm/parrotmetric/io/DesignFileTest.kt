@@ -209,4 +209,26 @@ class DesignFileTest {
         assertEquals("40", back.parameters[0].expression)
         assertEquals(setOf(f.id), back.suppressed)
     }
+
+    @Test
+    fun aStepsNameAndACopyOfItComeBack() {
+        val d = Design()
+        val sk = Sketch()
+        val a = sk.addPoint(0.0, 0.0); val b = sk.addPoint(10.0, 0.0)
+        sk.addLine(a, b)
+        d.add(SketchFeature(d.newId(), "Base plate", PlaneRef.Fixed(SketchPlane.Top), sk))
+        d.add(ExtrudeFeature(d.newId(), "Wall", 1, listOf(RegionRef(listOf(1), 0.0, 0.0)), 5.0, 0.0, Operation.NewBody))
+        val back = Design()
+        DesignFile.read(DesignFile.write(d, "x"), back)
+        assertEquals(listOf("Base plate", "Wall"), back.features.map { it.name })
+        // A copy has its own id and name and shares nothing with the original.
+        val copy = DesignFile.copyOf(back.features[0], 9, "Base plate copy") as SketchFeature
+        assertEquals(9, copy.id)
+        assertEquals("Base plate copy", copy.name)
+        assertTrue(copy.sketch !== (back.features[0] as SketchFeature).sketch)
+        assertEquals(1, copy.sketch.curves.size)
+        val ex = DesignFile.copyOf(back.features[1], 10, "Wall 2") as ExtrudeFeature
+        assertEquals(1, ex.sketchId)
+        assertEquals(5.0, ex.forward)
+    }
 }

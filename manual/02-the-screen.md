@@ -44,10 +44,16 @@ Under **Planes** are the construction planes, each with an eye to hide it once y
 
 ## The history
 
-The chips along the bottom are the steps that make the design, oldest on the left. The orange bar is where the history ends right now. When their names don't all fit, the chips show just their icons, over up to three rows on a large screen and in one row that scrolls on a phone; hover or long press to see a step's name.
+On a phone the chips along the bottom are the steps that make the design, oldest on the left. The orange bar is where the history ends right now. When their names don't all fit, the chips show just their icons, over up to three rows on a large screen and in one row that scrolls on a phone; hover or long press to see a step's name.
 
-- Tap a chip to open that step's settings again.
-- A long press on a chip (or a right-click) gives **Edit**, **Roll back to here**, **Turn off** and **Delete**. A sketch's also has **Move to picked face**: pick a plane or a flat face first, and the sketch moves onto it with what's drawn in it. **Save as DXF…** saves what's drawn in the sketch, and its text, as a DXF for a laser cutter or another drawing program; construction lines are left out.
+On a large screen the history is a list in the left column, under the parts, oldest at the top. Each row has the step's icon and name; a step that's turned off has a line through its name, and one that can't be built is red.
+
+- Tap a chip, or click a row, to open that step's settings again.
+- A long press on a chip (or a right-click) gives **Edit**, **Rename…**, **Roll back to here**, **Turn off** and **Delete**. The list's menu also has **Duplicate**, **Copy** and **Paste**. A sketch's also has **Move to picked face**: pick a plane or a flat face first, and the sketch moves onto it with what's drawn in it. **Save as DXF…** saves what's drawn in the sketch, and its text, as a DXF for a laser cutter or another drawing program; construction lines are left out.
+- Double-click a row, or use **Rename…**, to give a step a name of your own. It's kept in the file.
+- Drag a row up or down to move the step. A step can't go above a step it uses, such as the sketch it was made from, or below a step that uses it, and steps that make or change bodies keep their order among themselves. A line shows where it would land. One undo takes a move back.
+- Drag the orange bar in the list to roll back or forward to that place; clicking it when rolled back brings everything forward.
+- **Ctrl+C**, **Ctrl+V** and **Ctrl+D** copy, paste and duplicate the step that's picked in the list, or the one that made what's picked in the view. The copy goes in after the last step built, with its own name and the same sketch and faces as the original.
 
 **Roll back to here** moves the end of the history back to that step, so the steps after it stop for now. Anything you add then goes in at that point. **Roll forward to here** brings them back.
 
