@@ -61,3 +61,37 @@ class PanelHistory(private val burstMillis: Long = 1000, private val now: () -> 
         return true
     }
 }
+
+/**
+ * Runs [change] and notes it under [key] for [of]: undo [restore]s what [snapshot] gave before it and
+ * redo what it gave after, each followed by [after]. Nothing is noted when the snapshot didn't change.
+ */
+fun PanelHistory.recordChange(of: Any, key: String, snapshot: () -> Any?, restore: (Any?) -> Unit, after: () -> Unit, change: () -> Unit) {
+    val was = snapshot()
+    change()
+    val now = snapshot()
+    if (was == now) return
+    record(of, key, { restore(was); after() }, { restore(now); after() })
+}
+
+/** As [recordChange], for a draft's [props] and its typed [exprs], which undo puts back together. */
+fun PanelHistory.recordSettings(
+    of: Any, key: String, props: List<kotlin.reflect.KMutableProperty0<*>>, exprs: MutableMap<String, String>,
+    after: () -> Unit, change: () -> Unit,
+) {
+    @Suppress("UNCHECKED_CAST")
+    val all = props as List<kotlin.reflect.KMutableProperty0<Any?>>
+    recordChange(
+        of, key,
+        snapshot = { all.map { it.get() } to exprs.toMap() },
+        restore = { s ->
+            val (values, typed) = s as Pair<*, *>
+            all.forEachIndexed { i, p -> p.set((values as List<*>)[i]) }
+            exprs.clear()
+            @Suppress("UNCHECKED_CAST")
+            exprs.putAll(typed as Map<String, String>)
+        },
+        after = after,
+        change = change,
+    )
+}

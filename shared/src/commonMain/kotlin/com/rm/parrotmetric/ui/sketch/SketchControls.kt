@@ -129,20 +129,24 @@ fun SketchBottom(editor: SketchEditor, large: Boolean = false, toolbar: Boolean 
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val expanded = large || window.width > window.height
     val editing = editor.editing
+    // A number pad docked at the bottom lifts the cards above it, so their Cancel and OK stay in reach.
+    val padLift = com.rm.parrotmetric.ui.rememberPadLift()
+    val lifted = Modifier.padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) { padLift.held.toDp() })
+    androidx.compose.runtime.CompositionLocalProvider(com.rm.parrotmetric.ui.LocalPadLift provides padLift) {
     // With the toolbar along the top, the bottom only holds what's being typed or sized, and a dimension is typed at the dimension.
     if (toolbar) {
         val placed = editor.placed
-        if (editing != null || (editor.transform == null && editor.textEdit == null && placed == null)) return
-        Column(Modifier.imePadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) {
+        if (editing != null || (editor.transform == null && editor.textEdit == null && placed == null)) return@CompositionLocalProvider
+        Column(Modifier.imePadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp).then(lifted)) {
             when {
                 editor.transform != null -> TransformEntry(editor, editor.transform!!)
                 editor.textEdit != null -> TextEntry(editor, editor.textEdit!!)
                 placed != null -> PlacedSizes(editor, placed)
             }
         }
-        return
+        return@CompositionLocalProvider
     }
-    Column(Modifier.imePadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.imePadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp).then(lifted), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when {
             editing != null -> DimensionEntry(editor, editing)
             editor.transform != null -> TransformEntry(editor, editor.transform!!)
@@ -153,6 +157,7 @@ fun SketchBottom(editor: SketchEditor, large: Boolean = false, toolbar: Boolean 
                 ToolGrid(editor, expanded)
             }
         }
+    }
     }
 }
 
@@ -686,7 +691,7 @@ private fun TextEntry(editor: SketchEditor, edit: TextEdit) {
     }
     Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
-        com.rm.parrotmetric.ui.PadColumn(Modifier.fillMaxWidth().then(if (LocalSizes.current.compact) Modifier else Modifier.heightIn(max = 360.dp)), Arrangement.spacedBy(12.dp)) {
+        com.rm.parrotmetric.ui.PadColumn(Modifier.weight(1f, fill = false).fillMaxWidth().then(if (LocalSizes.current.compact) Modifier else Modifier.heightIn(max = 360.dp)), Arrangement.spacedBy(12.dp)) {
             BasicTextField(
                 text,
                 onValueChange = { text = it },
@@ -741,7 +746,7 @@ private fun TextEntry(editor: SketchEditor, edit: TextEdit) {
 private fun TransformEntry(editor: SketchEditor, t: SketchTransform) {
     Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-        com.rm.parrotmetric.ui.PadColumn(Modifier.fillMaxWidth().then(if (LocalSizes.current.compact) Modifier else Modifier.heightIn(max = 360.dp)), Arrangement.spacedBy(10.dp)) {
+        com.rm.parrotmetric.ui.PadColumn(Modifier.weight(1f, fill = false).fillMaxWidth().then(if (LocalSizes.current.compact) Modifier else Modifier.heightIn(max = 360.dp)), Arrangement.spacedBy(10.dp)) {
             Text(t.kind.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
             when (t.kind) {
                 SketchTransform.Kind.Move -> {

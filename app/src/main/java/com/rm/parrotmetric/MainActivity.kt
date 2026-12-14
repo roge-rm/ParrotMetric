@@ -207,6 +207,7 @@ class MainActivity : ComponentActivity() {
                 hasKeyboard = resources.configuration.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY &&
                     resources.configuration.hardKeyboardHidden == android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO,
                 backHandler = { enabled, onBack -> androidx.activity.compose.BackHandler(enabled, onBack) },
+                hardwareKey = { isHardwareKey(it.nativeKeyEvent) },
             )
             LaunchSplash(painterResource(R.drawable.logo_full), starting)
             }
@@ -325,4 +326,12 @@ private class TreeFolder(private val resolver: android.content.ContentResolver, 
             find(to) != null || renamed.toString().endsWith(Uri.encode(to))
         }.getOrDefault(false)
     }
+}
+
+/** A key from a real keyboard: not typed by an on-screen keyboard or injected (adb input), and from an alphabetic keyboard. */
+private fun isHardwareKey(e: android.view.KeyEvent): Boolean {
+    if (e.deviceId == android.view.KeyCharacterMap.VIRTUAL_KEYBOARD) return false
+    if (e.flags and android.view.KeyEvent.FLAG_SOFT_KEYBOARD != 0) return false
+    val device = e.device ?: return false
+    return !device.isVirtual && device.keyboardType == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC
 }

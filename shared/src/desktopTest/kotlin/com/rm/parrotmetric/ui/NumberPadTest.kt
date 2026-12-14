@@ -52,4 +52,26 @@ class NumberPadTest {
         assertEquals(false, padFits(360, pad, PadMinAboveDp))
         assertEquals(false, padFits(412, pad + 24, PadMinAboveDp))
     }
+
+    @Test
+    fun doneGoesToTheFieldBelow() {
+        // Registered out of order, as fields come and go: Width, Height, Depth down the panel.
+        val places = listOf(0f to 300f, 0f to 100f, 0f to 200f)
+        assertEquals(2, padNextIndex(places, 1))
+        assertEquals(0, padNextIndex(places, 2))
+    }
+
+    @Test
+    fun theLastFieldHasNoNext() {
+        val places = listOf(0f to 100f, 0f to 200f)
+        assertEquals(null, padNextIndex(places, 1))
+        assertEquals(null, padNextIndex(listOf(0f to 0f), 0))
+    }
+
+    @Test
+    fun fieldsSideBySideGoLeftToRight() {
+        val places = listOf(200f to 50f, 0f to 50f, 0f to 120f)
+        assertEquals(0, padNextIndex(places, 1))
+        assertEquals(2, padNextIndex(places, 0))
+    }
 }

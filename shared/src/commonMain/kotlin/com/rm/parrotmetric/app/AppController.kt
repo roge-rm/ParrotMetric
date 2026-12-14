@@ -452,18 +452,45 @@ class AppController(
     /** What to do once the save prompt is answered. */
     private var afterSavePrompt: (() -> Unit)? = null
 
+    /** The latest design waiting to come in once a sculpt still getting ready is dropped. */
+    private var replaceAfterSculpt: (() -> Unit)? = null
+
     /**
      * Runs [replace], which puts another design in place of this one, once an open sketch or
      * sculpt is finished into this one and, if its own file is behind, Save or Don't save is picked.
      */
-    private fun beforeReplacing(replace: () -> Unit) = finishEditing {
-        if (!documentDirty) {
-            replace()
-        } else {
-            afterSavePrompt = replace
-            state = state.copy(savePrompt = state.title.ifBlank { "Untitled" })
+    private fun beforeReplacing(replace: () -> Unit) {
+        // A sculpt still getting ready is for this design: it's dropped once ready, before the other design comes in.
+        // Only the latest open waits for it.
+        sculptLoad?.let { load ->
+            load.dropped = true
+            val waiting = replaceAfterSculpt != null
+            replaceAfterSculpt = replace
+            if (!waiting) scope.launch {
+                load.job?.join()
+                val next = replaceAfterSculpt ?: return@launch
+                replaceAfterSculpt = null
+                beforeReplacing(next)
+            }
+            return
+        }
+        finishEditing {
+            if (!documentDirty) {
+                replace()
+            } else {
+                afterSavePrompt = replace
+                state = state.copy(savePrompt = state.title.ifBlank { "Untitled" })
+            }
         }
     }
+
+    /** A sculpt getting ready, and whether the design it was for is being replaced. */
+    private class SculptLoad {
+        var job: Job? = null
+        var dropped = false
+    }
+
+    private var sculptLoad: SculptLoad? = null
 
     /** Runs [then] once no sketch or sculpt is open: either is finished and kept, as Back does. */
     private fun finishEditing(then: () -> Unit) {
@@ -985,7 +1012,9 @@ class AppController(
             else -> 1_200_000
         }
         design.message = "Getting it ready to sculpt"
-        scope.launch {
+        val load = SculptLoad()
+        sculptLoad = load
+        load.job = scope.launch {
             // A step being changed starts from the body as the steps before it make it now.
             val from = if (editing != null && label != null) design.sculptedFrom(label)?.handle ?: 0L else handle
             val ok = try {
@@ -993,6 +1022,13 @@ class AppController(
             } catch (e: RuntimeException) {
                 design.message = e.message
                 false
+            } finally {
+                if (sculptLoad === load) sculptLoad = null
+            }
+            if (load.dropped) {
+                if (ok) withContext(Dispatchers.Default) { core.sculptFinish(false) }
+                design.dropSculpt()
+                return@launch
             }
             if (!ok) {
                 design.dropSculpt()

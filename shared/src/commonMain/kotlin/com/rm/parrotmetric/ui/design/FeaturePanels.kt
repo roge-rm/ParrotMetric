@@ -107,19 +107,19 @@ fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 
                 is DesignEditor.JointDraft -> JointSettings(editor, d)
                 is DesignEditor.EmbossDraft -> {
                     Header("Emboss", Icons.emboss, Palette.modify, if (d.regions.isEmpty()) null else count(d.regions.size, "area", "areas"))
-                    Segmented(listOf("Raised", "Sunk"), if (d.sink) 1 else 0) { d.sink = it == 1; editor.draftChanged() }
+                    Segmented(listOf("Raised", "Sunk"), if (d.sink) 1 else 0) { editor.choose(d, "sink", d.sink, it == 1) { v -> d.sink = v } }
                     Field(editor, d, "size", "Depth", d.depth, "mm", allowNegative = false) { d.depth = it; editor.draftChanged() }
                     if (d.face == null) Text("${tap()} the face to put it on", fontSize = 14.sp, color = Palette.muted)
                 }
                 is DesignEditor.PatchDraft -> {
                     Header("Patch", Icons.patch, Palette.create, if (d.byEdges) count(d.edges.size, "edge", "edges").takeIf { d.edges.isNotEmpty() } else null)
-                    Segmented(listOf("Sketch areas", "Fill edges"), if (d.byEdges) 1 else 0) { d.byEdges = it == 1; editor.draftChanged() }
+                    Segmented(listOf("Sketch areas", "Fill edges"), if (d.byEdges) 1 else 0) { editor.choose(d, "byEdges", d.byEdges, it == 1) { v -> d.byEdges = v } }
                 }
                 is DesignEditor.StitchDraft -> Header("Stitch", Icons.patch, Palette.modify, bodiesLabel(d.bodies, "${tap()} the surfaces"))
                 is DesignEditor.ThickenDraft -> {
                     Header("Thicken", Icons.patch, Palette.modify, d.bodies.firstOrNull()?.let { editor.design.nameOf(it) })
                     Field(editor, d, "size", "Thickness", d.thickness, "mm", allowNegative = false) { d.thickness = it; editor.draftChanged() }
-                    Toggle("Both sides", d.both) { d.both = it; editor.draftChanged() }
+                    Toggle("Both sides", d.both) { editor.choose(d, "both", d.both, it) { v -> d.both = v } }
                 }
                 is DesignEditor.PlaneDraft -> PlaneSettings(editor, d)
                 is DesignEditor.AxisDraft -> AxisSettings(editor, d)
@@ -214,31 +214,35 @@ private fun ExtrudeSettings(editor: DesignEditor, d: DesignEditor.ExtrudeDraft) 
     if (areas > 1 && d.regions.size < areas) androidx.compose.material3.TextButton(onClick = { editor.pickAllAreas(d) }) {
         Text("Take all $areas areas", color = Palette.mint, fontSize = 14.sp)
     }
-    if (d.sketchId != null) Toggle("As a surface", d.surfaceOn) { d.surfaceOn = it; editor.draftChanged() }
+    if (d.sketchId != null) Toggle("As a surface", d.surfaceOn) { editor.choose(d, "surfaceOn", d.surfaceOn, it) { v -> d.surfaceOn = v } }
     if (!d.surfaceOn) Segmented(listOf("Distance", "Through all", "Up to"), if (d.throughAll) 1 else if (d.upToOn) 2 else 0) {
-        d.throughAll = it == 1
-        d.upToOn = it == 2
-        // Through all goes through bodies, so it cuts unless told otherwise.
-        if (it == 1 && d.operation != Operation.Intersect && editor.allBodies().isNotEmpty()) d.operation = Operation.Cut
-        editor.draftChanged()
+        editor.change(d, "extent", d::throughAll, d::upToOn, d::operation) {
+            d.throughAll = it == 1
+            d.upToOn = it == 2
+            // Through all goes through bodies, so it cuts unless told otherwise.
+            if (it == 1 && d.operation != Operation.Intersect && editor.allBodies().isNotEmpty()) d.operation = Operation.Cut
+        }
     }
     if (d.throughAll && !d.surfaceOn) {
         val choice = if (d.direction != DesignEditor.Direction.OneSide) 2 else if (d.backwards) 1 else 0
         Segmented(listOf("Forward", "Back", "Both ways"), choice) {
-            d.direction = if (it == 2) DesignEditor.Direction.Symmetric else DesignEditor.Direction.OneSide
-            d.backwards = it == 1
-            editor.draftChanged()
+            editor.change(d, "direction", d::direction, d::backwards) {
+                d.direction = if (it == 2) DesignEditor.Direction.Symmetric else DesignEditor.Direction.OneSide
+                d.backwards = it == 1
+            }
         }
     } else if (d.upToOn && !d.surfaceOn) {
         // A face tapped in the view is added here as "The face".
         Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.upTo }) {
-            d.upTo = d.planes[it].second
-            editor.draftChanged()
+            editor.change(d, "upTo", d::upTo) {
+                d.upTo = d.planes[it].second
+            }
         }
     } else {
         Segmented(listOf("One side", "Both ways", "Two sides"), d.direction.ordinal) {
-            d.direction = DesignEditor.Direction.entries[it]
-            editor.draftChanged()
+            editor.change(d, "direction", d::direction) {
+                d.direction = DesignEditor.Direction.entries[it]
+            }
         }
         Field(editor, d, if (d.direction == DesignEditor.Direction.Symmetric) "both" else "forward", if (d.direction == DesignEditor.Direction.TwoSides) "Front" else "Distance", d.distance, "mm", allowNegative = true) {
             d.distance = it
@@ -250,9 +254,10 @@ private fun ExtrudeSettings(editor: DesignEditor, d: DesignEditor.ExtrudeDraft) 
         }
         // The other way is a distance below 0.
         if (d.direction == DesignEditor.Direction.OneSide) Toggle("The other way", d.distance < 0) {
-            d.distance = -d.distance
-            d.exprs["forward"]?.let { e -> d.exprs["forward"] = if (e.startsWith("-(") && e.endsWith(")")) e.substring(2, e.length - 1) else "-($e)" }
-            editor.draftChanged()
+            editor.change(d, "otherWay", d::distance) {
+                d.distance = -d.distance
+                d.exprs["forward"]?.let { e -> d.exprs["forward"] = if (e.startsWith("-(") && e.endsWith(")")) e.substring(2, e.length - 1) else "-($e)" }
+            }
         }
     }
     if (!d.surfaceOn) Field(editor, d, "taper", "Taper", d.taperDegrees, "°", allowNegative = true) {
@@ -265,15 +270,12 @@ private fun ExtrudeSettings(editor: DesignEditor, d: DesignEditor.ExtrudeDraft) 
     }
     // A surface is a new body with no thickness.
     if (d.surfaceOn) return
-    Toggle("Thin wall", d.thinOn) { d.thinOn = it; editor.draftChanged() }
+    Toggle("Thin wall", d.thinOn) { editor.choose(d, "thinOn", d.thinOn, it) { v -> d.thinOn = v } }
     if (d.thinOn) Field(editor, d, "thin", "Wall", d.thin, "mm", allowNegative = false) {
         d.thin = it
         editor.draftChanged()
     }
-    OperationRow(d.operation) {
-        d.operation = it
-        editor.draftChanged()
-    }
+    OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
     if (d.operation != Operation.NewBody) OnlyRow(editor, d)
 }
 
@@ -281,7 +283,7 @@ private fun ExtrudeSettings(editor: DesignEditor, d: DesignEditor.ExtrudeDraft) 
 private fun PrimitiveSettings(editor: DesignEditor, d: DesignEditor.PrimitiveDraft) {
     Header(d.kind.name, primitiveIcon(d.kind), Palette.create, null)
     Text("On", fontSize = 13.sp, color = Palette.muted)
-    Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { d.plane = d.planes[it].second; editor.draftChanged() }
+    Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { editor.choose(d, "plane", d.plane, d.planes[it].second) { v -> d.plane = v } }
     // Which sizes each shape has, and what they're called.
     val labels = when (d.kind) {
         PrimitiveKind.Box -> listOf("Width", "Depth", "Height")
@@ -306,11 +308,8 @@ private fun PrimitiveSettings(editor: DesignEditor, d: DesignEditor.PrimitiveDra
     Field(editor, d, "u", "Centre x", d.u, "mm", allowNegative = true) { d.u = it; editor.draftChanged() }
     Field(editor, d, "v", "Centre y", d.v, "mm", allowNegative = true) { d.v = it; editor.draftChanged() }
     // Each shape sits on its plane, on the side it faces.
-    Toggle("Grow the other way", d.flip) { d.flip = it; editor.draftChanged() }
-    OperationRow(d.operation) {
-        d.operation = it
-        editor.draftChanged()
-    }
+    Toggle("Grow the other way", d.flip) { editor.choose(d, "flip", d.flip, it) { v -> d.flip = v } }
+    OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
     if (d.operation != Operation.NewBody) OnlyRow(editor, d)
 }
 
@@ -328,49 +327,42 @@ private fun PathRow(editor: DesignEditor, except: Int?, byEdges: Boolean, sketch
 private fun SweepSettings(editor: DesignEditor, d: DesignEditor.SweepDraft) {
     Header("Sweep", Icons.sweep, Palette.create, if (d.regions.isEmpty()) null else count(d.regions.size, "area", "areas"))
     PathRow(editor, d.sketchId, d.pathByEdges, d.pathSketch, d.pathEdges.size) { byEdges, sketch ->
-        d.pathByEdges = byEdges
-        d.pathSketch = sketch
-        editor.draftChanged()
+        editor.change(d, "path", d::pathByEdges, d::pathSketch) {
+            d.pathByEdges = byEdges
+            d.pathSketch = sketch
+        }
     }
-    OperationRow(d.operation) {
-        d.operation = it
-        editor.draftChanged()
-    }
+    OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
 }
 
 @Composable
 private fun PipeSettings(editor: DesignEditor, d: DesignEditor.PipeDraft) {
     Header("Pipe", Icons.pipe, Palette.create, null)
     PathRow(editor, null, d.pathByEdges, d.pathSketch, d.pathEdges.size) { byEdges, sketch ->
-        d.pathByEdges = byEdges
-        d.pathSketch = sketch
-        editor.draftChanged()
+        editor.change(d, "path", d::pathByEdges, d::pathSketch) {
+            d.pathByEdges = byEdges
+            d.pathSketch = sketch
+        }
     }
     Field(editor, d, "diameter", "Diameter", d.diameter, "mm", allowNegative = false) { d.diameter = it; editor.draftChanged() }
-    Toggle("Hollow", d.hollow) { d.hollow = it; editor.draftChanged() }
+    Toggle("Hollow", d.hollow) { editor.choose(d, "hollow", d.hollow, it) { v -> d.hollow = v } }
     if (d.hollow) Field(editor, d, "inner", "Inside", d.inner, "mm", allowNegative = false) { d.inner = it; editor.draftChanged() }
-    OperationRow(d.operation) {
-        d.operation = it
-        editor.draftChanged()
-    }
+    OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
 }
 
 @Composable
 private fun CoilSettings(editor: DesignEditor, d: DesignEditor.CoilDraft) {
     Header("Coil", Icons.coil, Palette.create, null)
     Text("On", fontSize = 13.sp, color = Palette.muted)
-    Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { d.plane = d.planes[it].second; editor.draftChanged() }
+    Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { editor.choose(d, "plane", d.plane, d.planes[it].second) { v -> d.plane = v } }
     Field(editor, d, "diameter", "Diameter", d.diameter, "mm", allowNegative = false) { d.diameter = it; editor.draftChanged() }
     Field(editor, d, "pitch", "Pitch", d.pitch, "mm", allowNegative = false) { d.pitch = it; editor.draftChanged() }
     Field(editor, d, "turns", "Turns", d.turns, "", allowNegative = false) { d.turns = it; editor.draftChanged() }
     Field(editor, d, "section", "Wire", d.section, "mm", allowNegative = false) { d.section = it; editor.draftChanged() }
-    Segmented(listOf("Round wire", "Square wire"), if (d.square) 1 else 0) { d.square = it == 1; editor.draftChanged() }
+    Segmented(listOf("Round wire", "Square wire"), if (d.square) 1 else 0) { editor.choose(d, "square", d.square, it == 1) { v -> d.square = v } }
     Field(editor, d, "u", "Centre x", d.u, "mm", allowNegative = true) { d.u = it; editor.draftChanged() }
     Field(editor, d, "v", "Centre y", d.v, "mm", allowNegative = true) { d.v = it; editor.draftChanged() }
-    OperationRow(d.operation) {
-        d.operation = it
-        editor.draftChanged()
-    }
+    OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
 }
 
 @Composable
@@ -380,20 +372,19 @@ private fun GearSettings(editor: DesignEditor, d: DesignEditor.GearDraft) {
     if (others.isNotEmpty()) {
         Text("Beside", fontSize = 13.sp, color = Palette.muted)
         Segmented(listOf("Nothing") + others.map { it.name }, others.indexOfFirst { it.id == d.meshWith } + 1) {
-            d.meshWith = if (it == 0) null else others[it - 1].id
-            editor.draftChanged()
+            editor.choose(d, "meshWith", d.meshWith, if (it == 0) null else others[it - 1].id) { v -> d.meshWith = v }
         }
     }
     val beside = d.meshWith != null
     if (!beside) {
         Text("On", fontSize = 13.sp, color = Palette.muted)
-        Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { d.plane = d.planes[it].second; editor.draftChanged() }
+        Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { editor.choose(d, "plane", d.plane, d.planes[it].second) { v -> d.plane = v } }
         Field(editor, d, "module", "Module", d.module, "mm", allowNegative = false) { d.module = it; editor.draftChanged() }
     }
     Field(editor, d, "teeth", "Teeth", d.teeth, "", allowNegative = false) { d.teeth = kotlin.math.round(it); editor.draftChanged() }
     Field(editor, d, "thickness", "Thickness", d.thickness, "mm", allowNegative = false) { d.thickness = it; editor.draftChanged() }
     if (!beside) {
-        Segmented(listOf("Straight", "Helical", "Herringbone"), d.kind) { d.kind = it; editor.draftChanged() }
+        Segmented(listOf("Straight", "Helical", "Herringbone"), d.kind) { editor.choose(d, "kind", d.kind, it) { v -> d.kind = v } }
         if (d.kind != 0) Field(editor, d, "helix", "Helix angle", d.helixDegrees, "°", allowNegative = true) { d.helixDegrees = it; editor.draftChanged() }
         Field(editor, d, "pressure", "Pressure angle", d.pressureDegrees, "°", allowNegative = false) { d.pressureDegrees = it; editor.draftChanged() }
     }
@@ -412,10 +403,7 @@ private fun GearSettings(editor: DesignEditor, d: DesignEditor.GearDraft) {
         others.firstOrNull { it.id == d.meshWith }?.let { o -> text += ", centres ${short((pitch + g.module * o.teeth) / 2)} mm apart" }
         Text(text, fontSize = 13.sp, color = Palette.muted)
     }
-    OperationRow(d.operation) {
-        d.operation = it
-        editor.draftChanged()
-    }
+    OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
 }
 
 private fun short(v: Double): String = tenths(v).removeSuffix(".0")
@@ -426,7 +414,7 @@ private fun SnapFitSettings(editor: DesignEditor, d: DesignEditor.SnapFitDraft) 
     Header("Snap fit", Icons.snapFit, Palette.modify, null)
     val sketches = editor.snapSketches()
     if (sketches.size > 1) Segmented(sketches.map { it.name }, sketches.indexOfFirst { it.id == d.sketchId }.coerceAtLeast(0)) {
-        editor.pickSnapSketch(d, sketches[it].id)
+        editor.change(d, "sketch", d::sketchId, d::base, d::catchIn) { editor.pickSnapSketch(d, sketches[it].id) }
     }
     Field(editor, d, "length", "Length", d.length, "mm", allowNegative = false) { d.length = it; editor.draftChanged() }
     Field(editor, d, "width", "Width", d.width, "mm", allowNegative = false) { d.width = it; editor.draftChanged() }
@@ -438,7 +426,7 @@ private fun SnapFitSettings(editor: DesignEditor, d: DesignEditor.SnapFitDraft) 
     Text("Catch in", fontSize = 13.sp, color = Palette.muted)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (l in listOf<String?>(null) + others) Surface(
-            onClick = { d.catchIn = l; editor.draftChanged() },
+            onClick = { editor.choose(d, "catchIn", d.catchIn, l) { v -> d.catchIn = v } },
             shape = RoundedCornerShape(LocalSizes.current.chipCorner),
             color = if (d.catchIn == l) Palette.line else Palette.ground,
             contentColor = Palette.text,
@@ -459,7 +447,7 @@ private fun LipSettings(editor: DesignEditor, d: DesignEditor.LipDraft) {
     Text("Groove in", fontSize = 13.sp, color = Palette.muted)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (l in listOf<String?>(null) + others) Surface(
-            onClick = { d.lid = l; editor.draftChanged() },
+            onClick = { editor.choose(d, "lid", d.lid, l) { v -> d.lid = v } },
             shape = RoundedCornerShape(LocalSizes.current.chipCorner),
             color = if (d.lid == l) Palette.line else Palette.ground,
             contentColor = Palette.text,
@@ -476,18 +464,20 @@ private fun tenths(v: Double): String = (kotlin.math.round(v * 10) / 10).toStrin
 private fun ThreadSettings(editor: DesignEditor, d: DesignEditor.ThreadDraft) {
     Header("Thread", Icons.thread, Palette.modify, if (d.face != null) "1 face" else null)
     Segmented(listOf("Metric", "Inch"), if (d.inches) 1 else 0) {
-        d.inches = it == 1
-        if (d.across > 0) { d.pitch = ThreadSizes.fitting(d.across, d.inches).pitch; d.exprs.remove("pitch") }
-        editor.draftChanged()
+        editor.change(d, "inches", d::inches, d::pitch) {
+            d.inches = it == 1
+            if (d.across > 0) { d.pitch = ThreadSizes.fitting(d.across, d.inches).pitch; d.exprs.remove("pitch") }
+        }
     }
     // Picking a size sets its pitch.
     SizeChips((if (d.inches) ThreadSizes.inch else ThreadSizes.metric).map { it.name }, (if (d.inches) ThreadSizes.inch else ThreadSizes.metric).indexOfFirst { it.pitch == d.pitch }) { i ->
-        d.pitch = (if (d.inches) ThreadSizes.inch else ThreadSizes.metric)[i].pitch
-        d.exprs.remove("pitch")
-        editor.draftChanged()
+        editor.change(d, "pitch", d::pitch) {
+            d.pitch = (if (d.inches) ThreadSizes.inch else ThreadSizes.metric)[i].pitch
+            d.exprs.remove("pitch")
+        }
     }
     Field(editor, d, "pitch", "Pitch", d.pitch, "mm", allowNegative = false) { d.pitch = it; editor.draftChanged() }
-    Toggle("Only draw it", d.symbol) { d.symbol = it; editor.draftChanged() }
+    Toggle("Only draw it", d.symbol) { editor.choose(d, "symbol", d.symbol, it) { v -> d.symbol = v } }
     if (!d.symbol) Field(editor, d, "clearance", "Clearance", d.clearance, "mm", allowNegative = false) { d.clearance = it; editor.draftChanged() }
     // ISO: a nut's hole is made 1.0825 pitches smaller than its bolt.
     if (d.across > 0) Text(
@@ -509,31 +499,29 @@ private fun LinkSettings(editor: DesignEditor, d: DesignEditor.LinkDraft) {
 private fun FastenerSettings(editor: DesignEditor, d: DesignEditor.FastenerDraft) {
     Header("Fastener", Icons.fastener, Palette.modify, if (d.hole != null) "In a hole" else null)
     val kinds = com.rm.parrotmetric.design.FastenerKind.entries
-    SizeChips(kinds.map { it.label }, d.kind.ordinal) { d.kind = kinds[it]; editor.draftChanged() }
+    SizeChips(kinds.map { it.label }, d.kind.ordinal) { editor.choose(d, "kind", d.kind, kinds[it]) { v -> d.kind = v } }
     Segmented(listOf("Metric", "Inch"), if (d.inches) 1 else 0) {
-        d.inches = it == 1
-        val sizes = if (d.inches) com.rm.parrotmetric.design.Fasteners.inch else com.rm.parrotmetric.design.Fasteners.metric
-        val now = com.rm.parrotmetric.design.Fasteners.size(d.size)?.d ?: 3.0
-        d.size = sizes.minBy { s -> kotlin.math.abs(s.d - now) }.name
-        editor.draftChanged()
+        editor.change(d, "inches", d::inches, d::size) {
+            d.inches = it == 1
+            val sizes = if (d.inches) com.rm.parrotmetric.design.Fasteners.inch else com.rm.parrotmetric.design.Fasteners.metric
+            val now = com.rm.parrotmetric.design.Fasteners.size(d.size)?.d ?: 3.0
+            d.size = sizes.minBy { s -> kotlin.math.abs(s.d - now) }.name
+        }
     }
     val sizes = if (d.inches) com.rm.parrotmetric.design.Fasteners.inch else com.rm.parrotmetric.design.Fasteners.metric
-    SizeChips(sizes.map { it.name }, sizes.indexOfFirst { it.name == d.size }) { d.size = sizes[it].name; editor.draftChanged() }
+    SizeChips(sizes.map { it.name }, sizes.indexOfFirst { it.name == d.size }) { editor.choose(d, "size", d.size, sizes[it].name) { v -> d.size = v } }
     if (d.kind.screw) Field(editor, d, "length", "Length", d.length, "mm", allowNegative = false) { d.length = it; editor.draftChanged() }
     if (d.hole != null) {
-        Toggle("From the other end", d.otherEnd) { d.otherEnd = it; editor.draftChanged() }
+        Toggle("From the other end", d.otherEnd) { editor.choose(d, "otherEnd", d.otherEnd, it) { v -> d.otherEnd = v } }
     } else {
         Text("On", fontSize = 13.sp, color = Palette.muted)
-        Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { d.plane = d.planes[it].second; editor.draftChanged() }
+        Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { editor.choose(d, "plane", d.plane, d.planes[it].second) { v -> d.plane = v } }
         Field(editor, d, "u", "Centre x", d.u, "mm", allowNegative = true) { d.u = it; editor.draftChanged() }
         Field(editor, d, "v", "Centre y", d.v, "mm", allowNegative = true) { d.v = it; editor.draftChanged() }
     }
-    if (d.kind != com.rm.parrotmetric.design.FastenerKind.Washer) Toggle("Model the thread", d.modelled) { d.modelled = it; editor.draftChanged() }
+    if (d.kind != com.rm.parrotmetric.design.FastenerKind.Washer) Toggle("Model the thread", d.modelled) { editor.choose(d, "modelled", d.modelled, it) { v -> d.modelled = v } }
     Field(editor, d, "clearance", "Clearance", d.clearance, "mm", allowNegative = false) { d.clearance = it; editor.draftChanged() }
-    OperationRow(d.operation) {
-        d.operation = it
-        editor.draftChanged()
-    }
+    OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
 }
 
 /** A row of sizes to pick from, [picked] highlighted. */
@@ -555,18 +543,16 @@ private fun SizeChips(names: List<String>, picked: Int, onPick: (Int) -> Unit) {
 @Composable
 private fun LoftSettings(editor: DesignEditor, d: DesignEditor.LoftDraft) {
     Header("Loft", Icons.loft, Palette.create, if (d.sections.isEmpty()) null else count(d.sections.size, "area", "areas"))
-    Toggle("Straight between them", d.ruled) { d.ruled = it; editor.draftChanged() }
+    Toggle("Straight between them", d.ruled) { editor.choose(d, "ruled", d.ruled, it) { v -> d.ruled = v } }
     Field(editor, d, "twist", "Twist", d.twistDegrees, "°", allowNegative = true) { d.twistDegrees = it; editor.draftChanged() }
-    Toggle("Follow a guide", d.guideOn) { d.guideOn = it; editor.draftChanged() }
+    Toggle("Follow a guide", d.guideOn) { editor.choose(d, "guideOn", d.guideOn, it) { v -> d.guideOn = v } }
     if (d.guideOn) PathRow(editor, null, d.guideByEdges, d.guideSketch, d.guideEdges.size) { byEdges, sketch ->
-        d.guideByEdges = byEdges
-        d.guideSketch = sketch
-        editor.draftChanged()
+        editor.change(d, "guide", d::guideByEdges, d::guideSketch) {
+            d.guideByEdges = byEdges
+            d.guideSketch = sketch
+        }
     }
-    OperationRow(d.operation) {
-        d.operation = it
-        editor.draftChanged()
-    }
+    OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
 }
 
 @Composable
@@ -604,7 +590,7 @@ private fun ImportSettings(editor: DesignEditor, d: DesignEditor.ImportDraft) {
 private fun CanvasSettings(editor: DesignEditor, d: DesignEditor.CanvasDraft) {
     Header("Canvas", Icons.canvas, Palette.construct, null)
     Text("On", fontSize = 13.sp, color = Palette.muted)
-    Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { d.plane = d.planes[it].second; editor.draftChanged() }
+    Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.plane }.coerceAtLeast(0)) { editor.choose(d, "plane", d.plane, d.planes[it].second) { v -> d.plane = v } }
     Field(editor, d, "width", "Width", d.width, "mm", allowNegative = false) { d.width = it; editor.draftChanged() }
     Field(editor, d, "u", "Centre x", d.u, "mm", allowNegative = true) { d.u = it; editor.draftChanged() }
     Field(editor, d, "v", "Centre y", d.v, "mm", allowNegative = true) { d.v = it; editor.draftChanged() }
@@ -629,19 +615,17 @@ private fun RevolveSettings(editor: DesignEditor, d: DesignEditor.RevolveDraft) 
     val axes = listOf<AxisRef>(AxisRef.SketchY, AxisRef.SketchX) + lines.map { AxisRef.SketchLine(it.id) }
     val labels = listOf("Y axis", "X axis") + lines.indices.map { if (lines.size == 1) "Its line" else "Line ${it + 1}" }
     Segmented(labels, axes.indexOf(d.axis).coerceAtLeast(0)) {
-        d.axis = axes[it]
-        editor.draftChanged()
+        editor.change(d, "axis", d::axis) {
+            d.axis = axes[it]
+        }
     }
     Field(editor, d, "angle", "Angle", d.degrees, "°", allowNegative = true) {
         d.degrees = it
         editor.draftChanged()
     }
-    if (d.sketchId != null) Toggle("As a surface", d.surfaceOn) { d.surfaceOn = it; editor.draftChanged() }
+    if (d.sketchId != null) Toggle("As a surface", d.surfaceOn) { editor.choose(d, "surfaceOn", d.surfaceOn, it) { v -> d.surfaceOn = v } }
     if (d.surfaceOn) return
-    OperationRow(d.operation) {
-        d.operation = it
-        editor.draftChanged()
-    }
+    OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
     if (d.operation != Operation.NewBody) OnlyRow(editor, d)
 }
 
@@ -654,15 +638,17 @@ private fun EdgeSettings(editor: DesignEditor, d: DesignEditor.EdgeDraft) {
         if (d.edges.isEmpty()) null else count(d.edges.size, "edge", "edges"),
     )
     if (d.chamfer) Segmented(listOf("Equal", "Two distances", "With angle"), d.kind.ordinal) {
-        d.kind = com.rm.parrotmetric.design.ChamferKind.entries[it]
-        d.second = if (d.kind == com.rm.parrotmetric.design.ChamferKind.DistanceAngle) 45.0 else d.size
-        d.exprs.remove("second")
-        editor.draftChanged()
+        editor.change(d, "kind", d::kind, d::second) {
+            d.kind = com.rm.parrotmetric.design.ChamferKind.entries[it]
+            d.second = if (d.kind == com.rm.parrotmetric.design.ChamferKind.DistanceAngle) 45.0 else d.size
+            d.exprs.remove("second")
+        }
     }
     if (!d.chamfer) Segmented(listOf("Radius", "Start to end", "Across"), d.filletKind.ordinal) {
-        d.filletKind = com.rm.parrotmetric.design.FilletKind.entries[it]
-        if (d.filletKind == com.rm.parrotmetric.design.FilletKind.Variable) { d.second = d.size * 2; d.exprs.remove("second") }
-        editor.draftChanged()
+        editor.change(d, "kind", d::filletKind, d::second) {
+            d.filletKind = com.rm.parrotmetric.design.FilletKind.entries[it]
+            if (d.filletKind == com.rm.parrotmetric.design.FilletKind.Variable) { d.second = d.size * 2; d.exprs.remove("second") }
+        }
     }
     val sizeLabel = when {
         d.chamfer -> "Distance"
@@ -683,7 +669,7 @@ private fun EdgeSettings(editor: DesignEditor, d: DesignEditor.EdgeDraft) {
             d.second = it
             editor.draftChanged()
         }
-        Toggle("Swap sides", d.flip) { d.flip = it; editor.draftChanged() }
+        Toggle("Swap sides", d.flip) { editor.choose(d, "flip", d.flip, it) { v -> d.flip = v } }
     }
 }
 
@@ -724,10 +710,9 @@ internal fun OnlyRow(editor: DesignEditor, d: DesignEditor.FeatureDraft) {
             color = if (on) Palette.line else Palette.ground,
             contentColor = Palette.text,
         ) { Text(text, Modifier.padding(horizontal = 10.dp, vertical = LocalSizes.current.chipPad), fontSize = 13.sp) }
-        pill("Any it reaches", d.only.isEmpty()) { d.only = emptyList(); editor.draftChanged() }
+        pill("Any it reaches", d.only.isEmpty()) { editor.choose(d, "only", d.only, emptyList()) { v -> d.only = v } }
         for (l in labels) pill(editor.bodyTitle(l), l in d.only) {
-            d.only = if (l in d.only) d.only - l else d.only + l
-            editor.draftChanged()
+            editor.choose(d, "only", d.only, if (l in d.only) d.only - l else d.only + l) { v -> d.only = v }
         }
     }
 }
@@ -971,14 +956,15 @@ internal fun FaceSettings(editor: DesignEditor, d: DesignEditor.FaceDraft) {
 private fun JointSettings(editor: DesignEditor, d: DesignEditor.JointDraft) {
     Header("Joint", Icons.joint, Palette.modify, d.moving)
     Segmented(listOf("Rigid", "Turn", "Slide", "Both", "Planar", "Ball", "Slot"), d.kind.ordinal) {
-        d.kind = com.rm.parrotmetric.design.JointKind.entries[it]
-        d.value = 0.0
-        d.value2 = 0.0
-        d.value3 = 0.0
-        d.exprs.remove("value")
-        d.exprs.remove("value2")
-        d.exprs.remove("value3")
-        editor.draftChanged()
+        editor.change(d, "kind", d::kind, d::value, d::value2, d::value3) {
+            d.kind = com.rm.parrotmetric.design.JointKind.entries[it]
+            d.value = 0.0
+            d.value2 = 0.0
+            d.value3 = 0.0
+            d.exprs.remove("value")
+            d.exprs.remove("value2")
+            d.exprs.remove("value3")
+        }
     }
     val ball = d.kind == com.rm.parrotmetric.design.JointKind.Ball
     // How far it's moved first, as that's what's changed most.
@@ -1019,14 +1005,14 @@ private fun JointSettings(editor: DesignEditor, d: DesignEditor.JointDraft) {
             else -> {}
         }
         if (d.turns) {
-            Toggle("Turn limits", d.turnLimits) { d.turnLimits = it; editor.draftChanged() }
+            Toggle("Turn limits", d.turnLimits) { editor.choose(d, "turnLimits", d.turnLimits, it) { v -> d.turnLimits = v } }
             if (d.turnLimits) {
                 NumberRow("Lowest", d.turnMin, "°", allowNegative = true) { d.turnMin = it; editor.draftChanged() }
                 NumberRow("Highest", d.turnMax, "°", allowNegative = true) { d.turnMax = it; editor.draftChanged() }
             }
         }
         if (d.slides) {
-            Toggle("Slide limits", d.slideLimits) { d.slideLimits = it; editor.draftChanged() }
+            Toggle("Slide limits", d.slideLimits) { editor.choose(d, "slideLimits", d.slideLimits, it) { v -> d.slideLimits = v } }
             if (d.slideLimits) {
                 NumberRow("Lowest", d.slideMin, "mm", allowNegative = true) { d.slideMin = it; editor.draftChanged() }
                 NumberRow("Highest", d.slideMax, "mm", allowNegative = true) { d.slideMax = it; editor.draftChanged() }
@@ -1036,19 +1022,19 @@ private fun JointSettings(editor: DesignEditor, d: DesignEditor.JointDraft) {
         if (d.kind == com.rm.parrotmetric.design.JointKind.Turn && leaders.isNotEmpty()) {
             Text("Geared to", fontSize = 13.sp, color = Palette.muted)
             val ids = listOf<Int?>(null) + leaders.map { it.second }
-            Segmented(listOf("None") + leaders.map { it.first }, ids.indexOf(d.linkedTo).coerceAtLeast(0)) { d.linkedTo = ids[it]; editor.draftChanged() }
+            Segmented(listOf("None") + leaders.map { it.first }, ids.indexOf(d.linkedTo).coerceAtLeast(0)) { editor.choose(d, "linkedTo", d.linkedTo, ids[it]) { v -> d.linkedTo = v } }
             if (d.linkedTo != null) {
-                Toggle("Ratio from the teeth", d.ratio == null) { d.ratio = if (it) null else -1.0; editor.draftChanged() }
+                Toggle("Ratio from the teeth", d.ratio == null) { editor.choose(d, "ratio", d.ratio, if (it) null else -1.0) { v -> d.ratio = v } }
                 d.ratio?.let { r -> NumberRow("Ratio", r, "", allowNegative = true) { d.ratio = it; editor.draftChanged() } }
             }
         }
     }
     val comps = editor.components()
     Text("Moving", fontSize = 13.sp, color = Palette.muted)
-    Segmented(comps, comps.indexOf(d.moving).coerceAtLeast(0)) { d.moving = comps[it]; editor.draftChanged() }
+    Segmented(comps, comps.indexOf(d.moving).coerceAtLeast(0)) { editor.choose(d, "moving", d.moving, comps[it]) { v -> d.moving = v } }
     val others = listOf<String?>(null) + comps.filter { it != d.moving }
     Text("Joined to", fontSize = 13.sp, color = Palette.muted)
-    Segmented(others.map { it ?: "In place" }, others.indexOf(d.fixed).coerceAtLeast(0)) { d.fixed = others[it]; editor.draftChanged() }
+    Segmented(others.map { it ?: "In place" }, others.indexOf(d.fixed).coerceAtLeast(0)) { editor.choose(d, "fixed", d.fixed, others[it]) { v -> d.fixed = v } }
     if (d.kind == com.rm.parrotmetric.design.JointKind.Rigid) return
     if (d.edge != null || d.face != null) {
         val where = when (d.kind) {
@@ -1062,30 +1048,32 @@ private fun JointSettings(editor: DesignEditor, d: DesignEditor.JointDraft) {
                 Text(if (ball) "Use the origin" else "Use an axis", color = Palette.mint)
             }
         }
-    } else if (!ball) AxisRow(if (d.kind == com.rm.parrotmetric.design.JointKind.Planar) "Square to" else "Round", d.axis, false) { d.axis = it!!; editor.draftChanged() }
+    } else if (!ball) AxisRow(if (d.kind == com.rm.parrotmetric.design.JointKind.Planar) "Square to" else "Round", d.axis, false) { editor.choose(d, "axis", d.axis, it!!) { v -> d.axis = v } }
 }
 
 @Composable
 private fun RibSettings(editor: DesignEditor, d: DesignEditor.RibDraft) {
     Header(if (d.web) "Web" else "Rib", Icons.rib, Palette.modify, null)
-    Segmented(listOf("Rib", "Web"), if (d.web) 1 else 0) { d.web = it == 1; editor.draftChanged() }
+    Segmented(listOf("Rib", "Web"), if (d.web) 1 else 0) { editor.choose(d, "web", d.web, it == 1) { v -> d.web = v } }
     val sketches = editor.lineSketches()
     if (sketches.size > 1) Segmented(sketches.takeLast(4).map { it.first }, sketches.takeLast(4).indexOfFirst { it.second == d.sketchId }.coerceAtLeast(0)) {
-        d.sketchId = sketches.takeLast(4)[it].second
-        editor.draftChanged()
+        editor.change(d, "sketch", d::sketchId) {
+            d.sketchId = sketches.takeLast(4)[it].second
+        }
     }
     Field(editor, d, "size", "Thickness", d.thickness, "mm", allowNegative = false) { d.thickness = it; editor.draftChanged() }
-    Toggle("Grow the other way", d.flip) { d.flip = it; editor.draftChanged() }
+    Toggle("Grow the other way", d.flip) { editor.choose(d, "flip", d.flip, it) { v -> d.flip = v } }
 }
 
 @Composable
 private fun MeshEditSettings(editor: DesignEditor, d: DesignEditor.MeshEditDraft) {
     Header(d.kind.name, Icons.meshEdit, Palette.modify, d.bodies.firstOrNull()?.let { editor.design.nameOf(it) })
     Segmented(listOf("Reduce", "Remesh", "Smooth", "Hollow"), d.kind.ordinal) {
-        d.kind = com.rm.parrotmetric.design.MeshEdit.entries[it]
-        d.size = d.defaultSize(d.kind)
-        d.exprs.remove("size")
-        editor.draftChanged()
+        editor.change(d, "kind", d::kind, d::size) {
+            d.kind = com.rm.parrotmetric.design.MeshEdit.entries[it]
+            d.size = d.defaultSize(d.kind)
+            d.exprs.remove("size")
+        }
     }
     when (d.kind) {
         com.rm.parrotmetric.design.MeshEdit.Reduce -> Field(editor, d, "size", "Allowed error", d.size, "mm", allowNegative = false) { d.size = it; editor.draftChanged() }
@@ -1114,23 +1102,25 @@ internal fun HoleSettings(editor: DesignEditor, d: DesignEditor.HoleDraft) {
     Header("Hole", Icons.hole, Palette.modify, null)
     val sketches = editor.holeSketches()
     if (sketches.size > 1) Segmented(sketches.take(4).map { it.name }, sketches.indexOfFirst { it.id == d.sketchId }.coerceAtLeast(0)) {
-        d.sketchId = sketches[it].id
-        editor.draftChanged()
+        editor.change(d, "sketch", d::sketchId) {
+            d.sketchId = sketches[it].id
+        }
     }
     Segmented(listOf("Simple", "Counterbore", "Countersink"), d.kind.ordinal) {
-        d.kind = com.rm.parrotmetric.design.HoleKind.entries[it]
-        // A screw head's room follows the size picked.
-        d.usePreset(d.fit, d.size)
-        editor.draftChanged()
+        editor.change(d, "kind", d::kind, d::fit, d::size, d::diameter, d::depth, d::through, d::topDiameter, d::topDepth) {
+            d.kind = com.rm.parrotmetric.design.HoleKind.entries[it]
+            // A screw head's room follows the size picked.
+            d.usePreset(d.fit, d.size)
+        }
     }
     val fits = listOf(null, com.rm.parrotmetric.design.HoleFit.Insert, com.rm.parrotmetric.design.HoleFit.SelfTap, com.rm.parrotmetric.design.HoleFit.Clearance)
-    Segmented(listOf("Any size", "Insert", "Self-tap", "Clearance"), fits.indexOf(d.fit)) { d.usePreset(fits[it], d.size); editor.draftChanged() }
+    Segmented(listOf("Any size", "Insert", "Self-tap", "Clearance"), fits.indexOf(d.fit)) { editor.change(d, "fit", d::kind, d::fit, d::size, d::diameter, d::depth, d::through, d::topDiameter, d::topDepth) { d.usePreset(fits[it], d.size) } }
     if (d.fit != null) {
         val sizes = com.rm.parrotmetric.design.HolePresets.sizes
-        Segmented(sizes, sizes.indexOf(d.size).coerceAtLeast(0)) { d.usePreset(d.fit, sizes[it]); editor.draftChanged() }
+        Segmented(sizes, sizes.indexOf(d.size).coerceAtLeast(0)) { editor.change(d, "size", d::kind, d::fit, d::size, d::diameter, d::depth, d::through, d::topDiameter, d::topDepth) { d.usePreset(d.fit, sizes[it]) } }
     }
     Field(editor, d, "diameter", "Diameter", d.diameter, "mm", allowNegative = false) { d.diameter = it; d.fit = null; editor.draftChanged() }
-    Toggle("All the way through", d.through) { d.through = it; editor.draftChanged() }
+    Toggle("All the way through", d.through) { editor.choose(d, "through", d.through, it) { v -> d.through = v } }
     if (!d.through) Field(editor, d, "depth", "Depth", d.depth, "mm", allowNegative = false) { d.depth = it; editor.draftChanged() }
     if (d.kind != com.rm.parrotmetric.design.HoleKind.Simple) Field(editor, d, "topDiameter", "Top", d.topDiameter, "mm", allowNegative = false) { d.topDiameter = it; editor.draftChanged() }
     if (d.kind == com.rm.parrotmetric.design.HoleKind.Counterbore) Field(editor, d, "topDepth", "Top depth", d.topDepth, "mm", allowNegative = false) { d.topDepth = it; editor.draftChanged() }
@@ -1156,9 +1146,9 @@ private fun AxisRow(label: String, axis: com.rm.parrotmetric.design.Axis3?, allo
 @Composable
 internal fun MirrorSettings(editor: DesignEditor, d: DesignEditor.MirrorDraft) {
     Header("Mirror", Icons.mirror, Palette.modify, if (d.byFeatures) featuresLabel(d.features) else bodiesLabel(d.bodies, "All bodies"))
-    FeatureChoice(editor, d.id, d.byFeatures, d.features) { by, features -> d.byFeatures = by; d.features = features; editor.draftChanged() }
-    PlaneRow(d, d.plane) { d.plane = it; editor.draftChanged() }
-    if (!d.byFeatures) Toggle("Join to the original", d.join) { d.join = it; editor.draftChanged() }
+    FeatureChoice(editor, d.id, d.byFeatures, d.features) { by, features -> editor.change(d, "features", d::byFeatures, d::features) { d.byFeatures = by; d.features = features } }
+    PlaneRow(d, d.plane) { editor.choose(d, "plane", d.plane, it) { v -> d.plane = v } }
+    if (!d.byFeatures) Toggle("Join to the original", d.join) { editor.choose(d, "join", d.join, it) { v -> d.join = v } }
 }
 
 private fun featuresLabel(features: List<Int>) = if (features.isEmpty()) null else count(features.size, "feature", "features")
@@ -1177,71 +1167,75 @@ private fun FeatureChoice(editor: DesignEditor, id: Int, byFeatures: Boolean, fe
 @Composable
 internal fun PatternSettings(editor: DesignEditor, d: DesignEditor.PatternDraft) {
     Header("Pattern", Icons.pattern, Palette.modify, if (d.byFeatures) featuresLabel(d.features) else bodiesLabel(d.bodies, "All bodies"))
-    FeatureChoice(editor, d.id, d.byFeatures, d.features) { by, features -> d.byFeatures = by; d.features = features; editor.draftChanged() }
+    FeatureChoice(editor, d.id, d.byFeatures, d.features) { by, features -> editor.change(d, "features", d::byFeatures, d::features) { d.byFeatures = by; d.features = features } }
     Segmented(listOf("In a row", "Round an axis", "Along a path"), if (d.alongPath) 2 else if (d.circular) 1 else 0) {
-        d.alongPath = it == 2
-        d.circular = it == 1
-        if (d.alongPath && d.pathSketch == null && !d.pathByEdges) d.pathSketch = editor.sketchChoices(null).lastOrNull()?.second
-        editor.draftChanged()
+        editor.change(d, "kind", d::alongPath, d::circular, d::pathSketch) {
+            d.alongPath = it == 2
+            d.circular = it == 1
+            if (d.alongPath && d.pathSketch == null && !d.pathByEdges) d.pathSketch = editor.sketchChoices(null).lastOrNull()?.second
+        }
     }
     if (d.alongPath) {
         PathRow(editor, null, d.pathByEdges, d.pathSketch, d.pathEdges.size) { byEdges, sketch ->
-            d.pathByEdges = byEdges
-            d.pathSketch = sketch
-            editor.draftChanged()
+            editor.change(d, "path", d::pathByEdges, d::pathSketch) {
+                d.pathByEdges = byEdges
+                d.pathSketch = sketch
+            }
         }
         Field(editor, d, "count", "Count", d.count, "", allowNegative = false) { d.count = it; editor.draftChanged() }
-        Segmented(listOf("Spread along it", "Spaced"), if (d.spread) 0 else 1) { d.spread = it == 0; editor.draftChanged() }
+        Segmented(listOf("Spread along it", "Spaced"), if (d.spread) 0 else 1) { editor.choose(d, "spread", d.spread, it == 0) { v -> d.spread = v } }
         if (!d.spread) Field(editor, d, "spacing", "Spacing", d.spacing, "mm", allowNegative = false) { d.spacing = it; editor.draftChanged() }
-        Toggle("Turn with the path", d.turn) { d.turn = it; editor.draftChanged() }
-        Toggle("Start from the other end", d.reverse) { d.reverse = it; editor.draftChanged() }
-        if (!d.byFeatures) Toggle("Join to the original", d.join) { d.join = it; editor.draftChanged() }
+        Toggle("Turn with the path", d.turn) { editor.choose(d, "turn", d.turn, it) { v -> d.turn = v } }
+        Toggle("Start from the other end", d.reverse) { editor.choose(d, "reverse", d.reverse, it) { v -> d.reverse = v } }
+        if (!d.byFeatures) Toggle("Join to the original", d.join) { editor.choose(d, "join", d.join, it) { v -> d.join = v } }
         return
     }
     val axes = editor.axisFeatures()
     if (d.circular && axes.isNotEmpty()) {
         val options = listOf<Int?>(null) + axes.map { it.id }
         Segmented(listOf("Origin axis") + axes.map { it.name }, options.indexOf(d.axisFeature).coerceAtLeast(0)) {
-            d.axisFeature = options[it]
-            editor.draftChanged()
+            editor.change(d, "axisFeature", d::axisFeature) {
+                d.axisFeature = options[it]
+            }
         }
     }
-    if (!d.circular || d.axisFeature == null) AxisRow(if (d.circular) "Round" else "Along", d.axis, false) { d.axis = it!!; editor.draftChanged() }
+    if (!d.circular || d.axisFeature == null) AxisRow(if (d.circular) "Round" else "Along", d.axis, false) { editor.choose(d, "axis", d.axis, it!!) { v -> d.axis = v } }
     Field(editor, d, "count", "Count", d.count, "", allowNegative = false) { d.count = it; editor.draftChanged() }
     if (d.circular) {
         Field(editor, d, "angle", "Angle", d.degrees, "°", allowNegative = true) { d.degrees = it; editor.draftChanged() }
     } else {
         Field(editor, d, "spacing", "Spacing", d.spacing, "mm", allowNegative = true) { d.spacing = it; editor.draftChanged() }
-        AxisRow("And along", d.axis2, true) { d.axis2 = it; editor.draftChanged() }
+        AxisRow("And along", d.axis2, true) { editor.choose(d, "axis2", d.axis2, it) { v -> d.axis2 = v } }
         if (d.axis2 != null) {
             Field(editor, d, "count2", "Count", d.count2, "", allowNegative = false) { d.count2 = it; editor.draftChanged() }
             Field(editor, d, "spacing2", "Spacing", d.spacing2, "mm", allowNegative = true) { d.spacing2 = it; editor.draftChanged() }
-            Toggle("Stagger the rows", d.stagger) { d.stagger = it; editor.draftChanged() }
+            Toggle("Stagger the rows", d.stagger) { editor.choose(d, "stagger", d.stagger, it) { v -> d.stagger = v } }
         }
     }
-    if (!d.byFeatures) Toggle("Join to the original", d.join) { d.join = it; editor.draftChanged() }
+    if (!d.byFeatures) Toggle("Join to the original", d.join) { editor.choose(d, "join", d.join, it) { v -> d.join = v } }
 }
 
 @Composable
 internal fun CombineSettings(editor: DesignEditor, d: DesignEditor.CombineDraft) {
     Header("Combine", Icons.combine, Palette.modify, if (d.bodies.isEmpty()) null else d.bodies.joinToString(" + "))
     Segmented(listOf("Join", "Cut", "Intersect"), d.operation.ordinal - 1) {
-        d.operation = com.rm.parrotmetric.design.Operation.entries[it + 1]
-        editor.draftChanged()
+        editor.change(d, "operation", d::operation) {
+            d.operation = com.rm.parrotmetric.design.Operation.entries[it + 1]
+        }
     }
-    Toggle("Keep the others", d.keepTools) { d.keepTools = it; editor.draftChanged() }
+    Toggle("Keep the others", d.keepTools) { editor.choose(d, "keepTools", d.keepTools, it) { v -> d.keepTools = v } }
 }
 
 @Composable
 internal fun SplitSettings(editor: DesignEditor, d: DesignEditor.SplitDraft) {
     Header(if (d.keep == 0 || d.byBody) "Split" else "Plane cut", Icons.cut, Palette.modify, d.bodies.firstOrNull())
-    Segmented(listOf("By a plane", "By a body"), if (d.byBody) 1 else 0) { d.byBody = it == 1; editor.draftChanged() }
+    Segmented(listOf("By a plane", "By a body"), if (d.byBody) 1 else 0) { editor.choose(d, "byBody", d.byBody, it == 1) { v -> d.byBody = v } }
     if (d.byBody) {
         Text(d.bodies.getOrNull(1)?.let { "By ${editor.design.nameOf(it)}" } ?: "${tap()} the body to split it by", fontSize = 14.sp, color = Palette.muted)
-        Segmented(listOf("Keep both", "Keep outside", "Keep inside"), d.keep) { d.keep = it; editor.draftChanged() }
+        Segmented(listOf("Keep both", "Keep outside", "Keep inside"), d.keep) { editor.choose(d, "keep", d.keep, it) { v -> d.keep = v } }
     } else {
-        PlaneRow(d, d.plane) { d.plane = it; editor.draftChanged() }
-        Segmented(listOf("Keep both", "Keep in front", "Keep behind"), d.keep) { d.keep = it; editor.draftChanged() }
+        PlaneRow(d, d.plane) { editor.choose(d, "plane", d.plane, it) { v -> d.plane = v } }
+        Segmented(listOf("Keep both", "Keep in front", "Keep behind"), d.keep) { editor.choose(d, "keep", d.keep, it) { v -> d.keep = v } }
     }
 }
 
@@ -1249,10 +1243,10 @@ internal fun SplitSettings(editor: DesignEditor, d: DesignEditor.SplitDraft) {
 internal fun AlignSettings(editor: DesignEditor, d: DesignEditor.AlignDraft) {
     Header("Align", Icons.align, Palette.modify, if (d.face == null) null else "1 face")
     Text("Onto", fontSize = 13.sp, color = Palette.muted)
-    Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.target }) { d.target = d.planes[it].second; editor.draftChanged() }
+    Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.target }) { editor.choose(d, "target", d.target, d.planes[it].second) { v -> d.target = v } }
     Field(editor, d, "gap", "Gap", d.gap, "mm", allowNegative = true) { d.gap = it; editor.draftChanged() }
-    Toggle("Line up the middles", d.centred) { d.centred = it; editor.draftChanged() }
-    Toggle("Face the same way", d.sameWay) { d.sameWay = it; editor.draftChanged() }
+    Toggle("Line up the middles", d.centred) { editor.choose(d, "centred", d.centred, it) { v -> d.centred = v } }
+    Toggle("Face the same way", d.sameWay) { editor.choose(d, "sameWay", d.sameWay, it) { v -> d.sameWay = v } }
 }
 
 @Composable
@@ -1262,16 +1256,17 @@ internal fun MoveSettings(editor: DesignEditor, d: DesignEditor.MoveDraft) {
         Field(editor, d, "dx", "X", d.dx, "mm", allowNegative = true) { d.dx = it; editor.draftChanged() }
         Field(editor, d, "dy", "Y", d.dy, "mm", allowNegative = true) { d.dy = it; editor.draftChanged() }
         Field(editor, d, "dz", "Z", d.dz, "mm", allowNegative = true) { d.dz = it; editor.draftChanged() }
-        AxisRow("Turn round", d.axis, false) { d.axis = it!!; editor.draftChanged() }
+        AxisRow("Turn round", d.axis, false) { editor.choose(d, "axis", d.axis, it!!) { v -> d.axis = v } }
         Field(editor, d, "angle", "By", d.degrees, "°", allowNegative = true) { d.degrees = it; editor.draftChanged() }
     }
     // Scale has its own tool; a move that also scales, from an older design, shows both.
     if (d.scaling || d.sx != 1.0 || d.sy != 1.0 || d.sz != 1.0) {
         Toggle("Same scale every way", d.evenly) {
-            d.evenly = it
-            if (!it) { d.sy = d.sx; d.sz = d.sx }
-            d.exprs.remove("scale"); d.exprs.remove("sx")
-            editor.draftChanged()
+            editor.change(d, "evenly", d::evenly, d::sy, d::sz) {
+                d.evenly = it
+                if (!it) { d.sy = d.sx; d.sz = d.sx }
+                d.exprs.remove("scale"); d.exprs.remove("sx")
+            }
         }
         if (d.evenly) {
             Field(editor, d, "scale", "Scale", d.sx, "×", allowNegative = false) { d.sx = it; editor.draftChanged() }
@@ -1281,7 +1276,7 @@ internal fun MoveSettings(editor: DesignEditor, d: DesignEditor.MoveDraft) {
             Field(editor, d, "sz", "Z", d.sz, "×", allowNegative = false) { d.sz = it; editor.draftChanged() }
         }
     }
-    Toggle("Move a copy", d.copy) { d.copy = it; editor.draftChanged() }
+    Toggle("Move a copy", d.copy) { editor.choose(d, "copy", d.copy, it) { v -> d.copy = v } }
 }
 
 @Composable
@@ -1325,7 +1320,7 @@ internal fun PlaneSettings(editor: DesignEditor, d: DesignEditor.PlaneDraft) {
     )
     if (fromAPlane) {
         Text(if (d.kind == com.rm.parrotmetric.design.PlaneFeature.Kind.Tangent) "Facing" else "From", fontSize = 13.sp, color = Palette.muted)
-        Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.base }.coerceAtLeast(0)) { d.base = d.planes[it].second; editor.draftChanged() }
+        Segmented(d.planes.map { it.first }, d.planes.indexOfFirst { it.second == d.base }.coerceAtLeast(0)) { editor.choose(d, "base", d.base, d.planes[it].second) { v -> d.base = v } }
     }
     when (d.kind) {
         com.rm.parrotmetric.design.PlaneFeature.Kind.Tangent ->
@@ -1336,13 +1331,13 @@ internal fun PlaneSettings(editor: DesignEditor, d: DesignEditor.PlaneDraft) {
         com.rm.parrotmetric.design.PlaneFeature.Kind.Offset ->
             Field(editor, d, "offset", "Distance", d.offset, "mm", allowNegative = true) { d.offset = it; editor.draftChanged() }
         com.rm.parrotmetric.design.PlaneFeature.Kind.Angle -> {
-            Segmented(listOf("Round its x", "Round its y"), if (d.turnRoundY) 1 else 0) { d.turnRoundY = it == 1; editor.draftChanged() }
+            Segmented(listOf("Round its x", "Round its y"), if (d.turnRoundY) 1 else 0) { editor.choose(d, "turnRoundY", d.turnRoundY, it == 1) { v -> d.turnRoundY = v } }
             Field(editor, d, "angle", "Angle", d.degrees, "°", allowNegative = true) { d.degrees = it; editor.draftChanged() }
         }
         com.rm.parrotmetric.design.PlaneFeature.Kind.Midway -> {
             Text("And", fontSize = 13.sp, color = Palette.muted)
             val others = d.planes.filter { it.second != d.base }
-            Segmented(others.map { it.first }, others.indexOfFirst { it.second == d.other }) { d.other = others[it].second; editor.draftChanged() }
+            Segmented(others.map { it.first }, others.indexOfFirst { it.second == d.other }) { editor.choose(d, "other", d.other, others[it].second) { v -> d.other = v } }
         }
     }
 }
@@ -1358,7 +1353,7 @@ internal fun AxisSettings(editor: DesignEditor, d: DesignEditor.AxisDraft) {
     Header("Axis", Icons.axis, Palette.construct, picked)
     Segmented(listOf("Along", "Edge", "Round", "Two points"), d.kind.ordinal) { editor.setConstructionKind(d, AxisFeature.Kind.entries[it]) }
     if (d.kind == AxisFeature.Kind.Fixed) {
-        AxisRow("Along", d.along, false) { d.along = it!!; editor.draftChanged() }
+        AxisRow("Along", d.along, false) { editor.choose(d, "along", d.along, it!!) { v -> d.along = v } }
         Field(editor, d, "x", "Through X", d.x, "mm", allowNegative = true) { d.x = it; editor.draftChanged() }
         Field(editor, d, "y", "Y", d.y, "mm", allowNegative = true) { d.y = it; editor.draftChanged() }
         Field(editor, d, "z", "Z", d.z, "mm", allowNegative = true) { d.z = it; editor.draftChanged() }

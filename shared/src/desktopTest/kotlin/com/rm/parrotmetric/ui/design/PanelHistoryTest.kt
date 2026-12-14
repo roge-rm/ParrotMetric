@@ -71,4 +71,38 @@ class PanelHistoryTest {
         assertTrue(h.canUndo(other))
         assertFalse(h.canUndo(null))
     }
+
+    private class Draft { var op = "Join"; var cut = false; val exprs = mutableMapOf<String, String>() }
+
+    private fun choose(h: PanelHistory, d: Draft, key: String, change: () -> Unit) =
+        h.recordSettings(d, key, listOf(d::op, d::cut), d.exprs, {}, change)
+
+    @Test fun aChoiceOfSeveralSettingsUndoesTogether() {
+        val h = history()
+        val d = Draft()
+        d.exprs["size"] = "w/2"
+        choose(h, d, "op") { d.op = "Cut"; d.cut = true; d.exprs.remove("size") }
+        assertTrue(h.undo(d))
+        assertEquals("Join", d.op); assertFalse(d.cut); assertEquals("w/2", d.exprs["size"])
+        assertTrue(h.redo(d))
+        assertEquals("Cut", d.op); assertTrue(d.cut); assertEquals(null, d.exprs["size"])
+    }
+
+    @Test fun choosingWhatsAlreadyChosenRecordsNothing() {
+        val h = history()
+        val d = Draft()
+        choose(h, d, "op") { d.op = "Join" }
+        assertFalse(h.canUndo(d))
+    }
+
+    @Test fun choicesAndTypedValuesAreSeparateSteps() {
+        val h = history()
+        val d = Draft()
+        edit(h, "size", 30, d)
+        choose(h, d, "op") { d.op = "Cut" }
+        h.undo(d)
+        assertEquals("Join", d.op); assertEquals(30, value)
+        h.undo(d)
+        assertEquals(20, value)
+    }
 }

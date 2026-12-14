@@ -1747,7 +1747,6 @@ class DesignEditor(
         d.sketchId = id
         snapBase(d)
         if (d.catchIn == d.base) d.catchIn = null
-        draftChanged()
     }
 
     private fun snapBase(d: SnapFitDraft) {
@@ -2177,6 +2176,12 @@ class DesignEditor(
         if (was == now) return
         panelHistory.record(d, key, { set(was); draftChanged(refit) }, { set(now); draftChanged(refit) })
         set(now)
+        draftChanged(refit)
+    }
+
+    /** Changes several of the open panel's settings at once in [change], so undo inside the panel puts all of [props] and the draft's expressions back. */
+    fun change(d: FeatureDraft, key: String, vararg props: kotlin.reflect.KMutableProperty0<*>, refit: Boolean = false, change: () -> Unit) {
+        panelHistory.recordSettings(d, key, props.toList(), d.exprs, { draftChanged(refit) }, change)
         draftChanged(refit)
     }
 

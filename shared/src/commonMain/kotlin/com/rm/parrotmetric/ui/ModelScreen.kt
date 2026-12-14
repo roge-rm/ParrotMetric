@@ -228,6 +228,10 @@ interface ModelActions {
     fun useServer(url: String, user: String, password: String) {}
 }
 
+/** Whether a key turns on keyboard mode: one from a real keyboard, but not Back or the volume keys, which come from the phone itself. */
+internal fun switchesToKeyboard(key: Key, hardware: Boolean) =
+    hardware && key != Key.Back && key != Key.VolumeUp && key != Key.VolumeDown && key != Key.VolumeMute
+
 /**
  * The model fills the screen. Along the top: the file menu, the name, undo
  * and redo; the orientation cube below on the right. Along the bottom: the
@@ -253,6 +257,8 @@ fun ModelScreen(
     backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
     /** Filled with what the platform's menu bar needs, if it has one. */
     menu: MenuBridge? = null,
+    /** Whether a key event came from a real keyboard, where the platform can tell an on-screen keyboard's apart. */
+    hardwareKey: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { true },
 ) {
     var openGroup by remember { mutableStateOf<ToolGroup?>(null) }
     // A sheet over the bottom: the parts list or export.
@@ -341,8 +347,7 @@ fun ModelScreen(
             }
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             started = null
-            // Back and the volume keys come from the phone itself, not a keyboard.
-            if (e.key != Key.Back && e.key != Key.VolumeUp && e.key != Key.VolumeDown && e.key != Key.VolumeMute) keyboard = true
+            if (switchesToKeyboard(e.key, hardwareKey(e))) keyboard = true
             val name = keyName(e) ?: return@onPreviewKeyEvent false
             if (name == "Esc") return@onPreviewKeyEvent escape()
             if (name == "F1" && !finder && !keyList) {
@@ -1024,6 +1029,7 @@ private fun SelectionMenu(at: Offset, context: ToolContext, close: () -> Unit) {
     val step = remember(at) { design.pickedStep()?.let { id -> design.history().firstOrNull { it.id == id } } }
     Box(Modifier.offset(px.x, px.y)) {
         // Groups, with a divider between each: repeat, tools for the selection, its step, show and hide, view.
+        // Like the history menus, what leaves the open panel (Repeat, a tool, Edit, Sketch on) keeps it first or asks about it.
         val groups = buildList<List<Pair<String, () -> Unit>>> {
             add(listOfNotNull(repeat?.let { "Repeat ${it.label}" to { Tools.run(it, context) } }))
             add(suggested.map { t -> t.label to { Tools.run(t, context) } })
@@ -1034,9 +1040,9 @@ private fun SelectionMenu(at: Offset, context: ToolContext, close: () -> Unit) {
                 "Delete ${step.name}" to { design.leavePanel { design.delete(step.id) } },
             ))
             if (!picked) add(listOf(
-                "Sketch on Top" to { context.actions.startSketch(SketchPlane.Top) },
-                "Sketch on Front" to { context.actions.startSketch(SketchPlane.Front) },
-                "Sketch on Right" to { context.actions.startSketch(SketchPlane.Right) },
+                "Sketch on Top" to { design.leavePanel { context.actions.startSketch(SketchPlane.Top) } },
+                "Sketch on Front" to { design.leavePanel { context.actions.startSketch(SketchPlane.Front) } },
+                "Sketch on Right" to { design.leavePanel { context.actions.startSketch(SketchPlane.Right) } },
             ))
             add(buildList {
                 if (state.selectedFaces > 0) add("Hide" to { design.hideSelectedBodies() })

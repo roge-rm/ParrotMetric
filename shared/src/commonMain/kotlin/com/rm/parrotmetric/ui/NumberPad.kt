@@ -14,6 +14,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.rememberScrollState
@@ -83,6 +84,26 @@ class PadInset {
     /** The scrolling area's top and bottom in the window, pixels. */
     var viewTop by mutableIntStateOf(0)
     var viewBottom by mutableIntStateOf(0)
+
+    /** A number field in the panel: where it is in the window, if laid out, and how to focus it. */
+    class Field(val focus: FocusRequester, val at: () -> Offset?)
+
+    val fields = mutableListOf<Field>()
+
+    /** The field after [f] in the panel, top to bottom and left to right, or null after the last. */
+    fun after(f: Field): Field? {
+        val laid = fields.mapNotNull { g -> g.at()?.let { g to it } }
+        val i = laid.indexOfFirst { it.first === f }
+        if (i < 0) return null
+        return padNextIndex(laid.map { it.second.x to it.second.y }, i)?.let { laid[it].first }
+    }
+}
+
+/** Of fields at [places] (x, y), the one after [from] in reading order, top to bottom then left to right; null after the last. */
+internal fun padNextIndex(places: List<Pair<Float, Float>>, from: Int): Int? {
+    val order = places.indices.sortedWith(compareBy({ places[it].second }, { places[it].first }))
+    val at = order.indexOf(from)
+    return order.getOrNull(at + 1)
 }
 
 /**
@@ -191,7 +212,8 @@ fun padKey(v: TextFieldValue, key: Char): TextFieldValue {
 /**
  * A one-line field for a number, sum or expression. With [LocalNumberPad], focusing it shows a
  * number pad beside it instead of the system keyboard; its abc key brings the keyboard back for
- * names and units. ✓ moves to the next field when [next], else does [onDone]. [modifier] places
+ * names and units. ✓ moves to the next field when [next] or when a later field shares its
+ * [PadColumn], else does [onDone]. [modifier] places
  * it; [fieldModifier] goes on the text field itself, for focus.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
@@ -249,6 +271,12 @@ fun NumberField(
             if (d != 0f) state.animateScrollBy(d)
         }
     }
+    // Known to the panel, so ✓ can go on to the next field in it.
+    val place = remember { PadInset.Field(own) { coords?.takeIf { it.isAttached }?.positionInRoot() } }
+    if (inset != null) DisposableEffect(inset) {
+        inset.fields += place
+        onDispose { inset.fields -= place }
+    }
     Box(modifier.onGloballyPositioned { coords = it; windowHeight = it.findRootCoordinates().size.height }) {
         // The system keyboard waits until abc is pressed.
         InterceptPlatformTextInput({ request, nextHandler ->
@@ -290,7 +318,9 @@ fun NumberField(
                     onKey = { onValueChange(padKey(current.value, it)) },
                     onLetters = { letters = true },
                     onDone = {
+                        val after = if (next) null else inset?.after(place)
                         if (next) focusManager.moveFocus(FocusDirection.Next)
+                        else if (after != null) after.focus.requestFocus()
                         else {
                             onDone()
                             focusManager.clearFocus()
