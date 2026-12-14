@@ -4,7 +4,13 @@ The work from the UX review of 2026-12-13. On desktop and in the browser the app
 
 For how the code is laid out, how to build and the rules for text, read the top of `plans/missing-features.md`. Two rules matter here: never name other CAD programs anywhere, and run `python3 tools/gen_manual.py` after changing `manual/`.
 
-Status: milestones 1 (except thumbnails), 2 and 3 done; not yet run by hand, only compiled.
+Status: milestones 1 (except thumbnails), 2 and 3 done and committed (46fcf4f, 8faebaa, 906caa9). Next is milestone 4. Milestone 3 was run once on desktop: shaders compile, hover shows on faces and edges, Ctrl+A in a field keeps the selection. The rest is only compiled.
+
+How this work runs: one fresh `builder` agent per milestone, briefed with this file. It compiles desktop, wasm and Android (`heavy build ./gradlew :shared:compileKotlinDesktop :desktop:compileKotlin :webApp:compileKotlinWasmJs :app:compileDebugKotlin`, plus `:desktop:buildCore` after core changes) and doesn't commit. The main session reads the diff and commits.
+
+Uncommitted import-panel work (ImportDraft in DesignEditor.kt and FeaturePanels.kt, model/ files, manual/07-meshes.md, its part of Manual.kt) isn't part of this plan and stays out of these commits. Split it out by rebuilding the index copy as HEAD plus the non-import changes (difflib on HEAD vs the working file, then `git update-index --cacheinfo`). Don't use `git apply --unidiff-zero` for it: it misplaced lines in 8faebaa, which doesn't compile on its own; 906caa9 fixes that. Before committing a split, compile the staged tree in a throwaway worktree under ~/.worktrees/ParrotMetric/.
+
+Running the desktop app for a check: :0 doesn't redraw it. Use your own `Xvfb :NNN -screen 0 1600x1000x24 +extension GLX +render`, with xdotool and ImageMagick `import`.
 
 ## 1. Window basics
 
@@ -72,6 +78,8 @@ Done (compiled only, the browser's core not yet rebuilt):
 - The manual says how clicking selects in the sketch.
 
 ## 5. Workflow
+
+- F (Fillet) with a face picked rounds that face's edges, in place of opening with nothing picked.
 
 - Top, Front and Right as their own toolbar buttons. Clicking a plane or flat face in the view and pressing the sketch key starts a sketch on it. The sketch dropdown offers "On selected" when a face is picked.
 - Shell, Hole, Mirror, Pattern, Box and Cylinder come out of their dropdowns on the large layout.
