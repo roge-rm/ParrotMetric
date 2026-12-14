@@ -117,7 +117,7 @@ fun SketchOverlay(
                     }
                     if (c.type != PointerType.Mouse || c.pressed) continue
                     when (e.type) {
-                        PointerEventType.Move -> proj.toPlane(c.position)?.let { editor.hover(it.first, it.second, reach * proj.mmPerPixel()) }
+                        PointerEventType.Move -> proj.toPlane(c.position)?.let { editor.gridStep = gridStepFor(14 * density * proj.mmPerPixel()); editor.hover(it.first, it.second, reach * proj.mmPerPixel()) }
                         PointerEventType.Exit -> editor.hover(null, 0.0, 0.0)
                     }
                 }
@@ -136,6 +136,7 @@ fun SketchOverlay(
                 // The middle (or right) mouse button pans; only the left draws and picks. A right click without moving opens the menu.
                 val rightButton = down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed
                 val panButton = down.type == PointerType.Mouse && (currentEvent.buttons.isTertiaryPressed || rightButton)
+                editor.gridStep = gridStepFor(14 * density * proj.mmPerPixel())
                 val grabbed = !panButton && start != null && editor.press(start.first, start.second, tol())
                 // With a mouse, dragging from empty space while selecting draws a box; a finger pans instead.
                 val boxing = !grabbed && !panButton && down.type == PointerType.Mouse && editor.tool == SketchTool.Select
@@ -221,7 +222,7 @@ fun SketchOverlay(
                 }
             }
             drawCircle(pinned, r, lens, style = Stroke(1.5f * density))
-            val snapped = snap.point != null || snap.curve != null || snap.midpointOf != null || snap.axis != null || snap.alignedWith != null
+            val snapped = snap.kind != SnapKind.None
             drawCircle(if (snapped) Palette.mint else free, 6 * density, lens, style = Stroke(2 * density))
         }
     }
@@ -326,6 +327,19 @@ private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, de
             is Ghost.Path -> drawPolyline(g.points.map { proj.toScreen(it.first, it.second) }, rubber, line, dash)
         }
         drawCircle(free, 4.5f * dp * (if (magnified) 0.4f else 1f), end)
+        // Guides to the points it lines up with, then the marker for what it caught.
+        val guide = Palette.mint.copy(alpha = 0.7f)
+        snap.levelWith?.let { drawLine(guide, screen(it, editor, proj), end, 1.2f * dp, pathEffect = dash) }
+        snap.uprightWith?.let { drawLine(guide, screen(it, editor, proj), end, 1.2f * dp, pathEffect = dash) }
+        val kind = snap.kind
+        if (kind != SnapKind.None) {
+            val k = if (magnified) 0.5f else 1f
+            drawSnapMarker(kind, end, 7f * dp * k, Palette.mint, 1.8f * dp * k)
+            if (!magnified) {
+                val name = measurer.measure(kind.label, TextStyle(color = Palette.mint, fontSize = 11.sp))
+                drawText(name, topLeft = end + Offset(11 * dp, 8 * dp))
+            }
+        }
         // Its size as it's drawn, beside the pointer.
         if (!magnified) liveSize(editor, snap.u, snap.v)?.let { label ->
             val text = measurer.measure(label, TextStyle(color = Palette.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace))
@@ -440,7 +454,7 @@ private fun DrawScope.drawGrid(proj: PlaneProjection, dp: Float) {
     val minV = corners.minOf { it.second }; val maxV = corners.maxOf { it.second }
     val want = 14 * dp * proj.mmPerPixel()
     val decade = 10.0.pow(floor(ln(want) / ln(10.0)))
-    val step = listOf(1.0, 2.0, 5.0, 10.0).map { it * decade }.first { it >= want }
+    val step = gridStepFor(want)
     val majorEvery = if (step / decade == 2.0) 5 else if (step / decade == 5.0) 2 else 10
     if ((maxU - minU) / step > 400 || (maxV - minV) / step > 400) return
     var i = ceil(minU / step).toLong()
@@ -665,5 +679,53 @@ private fun DrawScope.drawGlyph(c: Constraint, at: Offset, dp: Float, colour: Co
         }
         is Constraint.Symmetric -> { l(0f, -6f, 0f, 6f); dot(-5f, 0f); dot(5f, 0f) }
         else -> dot(0f, 0f)
+    }
+}
+
+/** A small shape at [c] for what a point snapped to, [r] across from the middle. */
+private fun DrawScope.drawSnapMarker(kind: SnapKind, c: Offset, r: Float, colour: Color, w: Float) {
+    val s = Stroke(w)
+    when (kind) {
+        // Square: an end.
+        SnapKind.End -> drawRect(colour, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), style = s)
+        // Triangle: a middle.
+        SnapKind.Middle -> drawPath(Path().apply {
+            moveTo(c.x, c.y - r); lineTo(c.x + r, c.y + r * 0.8f); lineTo(c.x - r, c.y + r * 0.8f); close()
+        }, colour, style = s)
+        // Circle with a dot: a centre.
+        SnapKind.Centre -> { drawCircle(colour, r, c, style = s); drawCircle(colour, w, c) }
+        // Cross: on a curve.
+        SnapKind.OnCurve -> {
+            drawLine(colour, Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r), w)
+            drawLine(colour, Offset(c.x - r, c.y + r), Offset(c.x + r, c.y - r), w)
+        }
+        // Circle over a line: tangent.
+        SnapKind.Tangent -> {
+            drawCircle(colour, r * 0.7f, Offset(c.x, c.y - r * 0.3f), style = s)
+            drawLine(colour, Offset(c.x - r * 1.2f, c.y + r * 0.4f), Offset(c.x + r * 1.2f, c.y + r * 0.4f), w)
+        }
+        // Right angle: square.
+        SnapKind.Perpendicular -> {
+            drawLine(colour, Offset(c.x - r, c.y - r), Offset(c.x - r, c.y + r), w)
+            drawLine(colour, Offset(c.x - r, c.y + r), Offset(c.x + r, c.y + r), w)
+            drawLine(colour, Offset(c.x - r, c.y), Offset(c.x, c.y), w)
+            drawLine(colour, Offset(c.x, c.y), Offset(c.x, c.y + r), w)
+        }
+        // Two bars lying down: level.
+        SnapKind.Level -> {
+            drawLine(colour, Offset(c.x - r, c.y - r * 0.45f), Offset(c.x + r, c.y - r * 0.45f), w)
+            drawLine(colour, Offset(c.x - r, c.y + r * 0.45f), Offset(c.x + r, c.y + r * 0.45f), w)
+        }
+        // Two bars standing: upright.
+        SnapKind.Upright -> {
+            drawLine(colour, Offset(c.x - r * 0.45f, c.y - r), Offset(c.x - r * 0.45f, c.y + r), w)
+            drawLine(colour, Offset(c.x + r * 0.45f, c.y - r), Offset(c.x + r * 0.45f, c.y + r), w)
+        }
+        // Plus: a grid crossing.
+        SnapKind.Grid -> {
+            drawLine(colour, Offset(c.x - r, c.y), Offset(c.x + r, c.y), w)
+            drawLine(colour, Offset(c.x, c.y - r), Offset(c.x, c.y + r), w)
+        }
+        SnapKind.None -> {}
     }
 }
