@@ -1,5 +1,6 @@
 package com.rm.parrotmetric.ui.drawing
 
+import com.rm.parrotmetric.ui.tap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -189,7 +190,7 @@ class DrawingState(val editor: DesignEditor) {
      * or arc's edge gives its diameter or radius. [reach] is how close counts, sheet mm.
      */
     fun dimensionTap(x: Double, y: Double, reach: Double) {
-        val v = viewAt(x, y, reach) ?: run { message = "Tap a corner, an end or a circle in a view"; return }
+        val v = viewAt(x, y, reach) ?: run { message = "${tap()} a corner, an end or a circle in a view"; return }
         val g = geometryOf(v) ?: return
         val s = drawing.scaleOf(v)
         val (mx, my) = Sheet.unplace(drawing, v, g, x, y)
@@ -237,7 +238,7 @@ class DrawingState(val editor: DesignEditor) {
             picked = DrawingPick.Dimension(id)
             return
         }
-        message = "Tap a corner, an end or a circle in a view"
+        message = "${tap()} a corner, an end or a circle in a view"
     }
 
     private fun box(g: ViewGeometry) = listOf(g.minX, g.minY, g.maxX, g.maxY)

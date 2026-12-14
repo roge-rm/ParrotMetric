@@ -1,5 +1,6 @@
 package com.rm.parrotmetric.ui.drawing
 
+import com.rm.parrotmetric.ui.tap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.rm.parrotmetric.ui.MenuRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -142,9 +143,9 @@ fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions) {
             Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val hint = state.message ?: when {
                     state.working -> "Working out the views…"
-                    state.tool == DrawingTool.Dimension && state.firstPoint != null -> "Tap the second point"
-                    state.tool == DrawingTool.Dimension -> "Tap two corners or ends, or a circle"
-                    state.tool == DrawingTool.Note -> "Tap where the note goes"
+                    state.tool == DrawingTool.Dimension && state.firstPoint != null -> "${tap()} the second point"
+                    state.tool == DrawingTool.Dimension -> "${tap()} two corners or ends, or a circle"
+                    state.tool == DrawingTool.Note -> "${tap()} where the note goes"
                     else -> null
                 }
                 hint?.let {
@@ -179,7 +180,7 @@ private fun TopBar(editor: DesignEditor, state: DrawingState, drawing: Drawing, 
             DropdownMenu(exporting, { exporting = false }, containerColor = Palette.raised) {
                 val name = drawing.title.ifBlank { title }
                 for ((label, ext) in listOf("PDF" to "pdf", "DXF" to "dxf", "SVG" to "svg")) {
-                    DropdownMenuItem({ Text(label, color = Palette.text) }, onClick = {
+                    MenuRow({ Text(label, color = Palette.text) }, onClick = {
                         exporting = false
                         val d = drawing
                         val m = marks
@@ -497,7 +498,7 @@ private fun ToolBar(state: DrawingState, drawing: Drawing, onSheet: () -> Unit) 
                 ToolButton("Views", Icons.drawing, false) { adding = true }
                 DropdownMenu(adding, { adding = false }, containerColor = Palette.raised) {
                     for (side in ViewSide.entries) if (drawing.views.none { it.side == side }) {
-                        DropdownMenuItem({ Text("Add ${side.label.lowercase()}", color = Palette.text) }, onClick = {
+                        MenuRow({ Text("Add ${side.label.lowercase()}", color = Palette.text) }, onClick = {
                             adding = false
                             scope.launch { state.addView(side) }
                         })

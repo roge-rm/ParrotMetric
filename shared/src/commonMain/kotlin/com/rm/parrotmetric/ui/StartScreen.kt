@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,11 +76,11 @@ private fun BigButton(text: String, icon: ImageVector? = null, primary: Boolean 
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(if (LocalSizes.current.compact) 10.dp else 18.dp),
         color = if (primary) Palette.mint else Palette.surface,
         contentColor = if (primary) Palette.ink else Palette.text,
     ) {
-        Row(Modifier.height(54.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(if (LocalSizes.current.compact) 40.dp else 54.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(icon, null, Modifier.size(20.dp), tint = if (primary) Palette.ink else Palette.mint)
                 Box(Modifier.size(14.dp))
@@ -92,44 +93,71 @@ private fun BigButton(text: String, icon: ImageVector? = null, primary: Boolean 
 /** The first screen: carry on with the last design, start a new one, open one, settings, or quit. */
 @Composable
 fun StartScreen(icon: Painter?, state: ModelState, actions: ModelActions) {
-    Page {
-        Row(Modifier.padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                Image(icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)))
-                Box(Modifier.size(14.dp))
-            }
-            Text("ParrotMetric", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Palette.text)
-        }
-        val last = state.lastDesign
-        if (last != null) {
-            BigButton("Continue ${last.first}", Icons.open, primary = true, onClick = actions::continueLast)
-            Text(
-                if (last.second == 1) "1 step" else "${last.second} steps",
-                Modifier.padding(start = 6.dp, bottom = 6.dp), fontSize = 13.sp, color = Palette.muted,
-            )
-        }
-        BigButton("New design", Icons.newFile, primary = last == null) { actions.newDesign(); actions.showScreen(AppScreen.Model) }
-        BigButton("Open…", Icons.open, onClick = actions::openFile)
-        BigButton("Settings", Icons.parameters) { actions.showScreen(AppScreen.Settings) }
-        BigButton("Help", Icons.help) { actions.showScreen(AppScreen.Help) }
-        if (state.canQuit) BigButton("Quit", Icons.close, onClick = actions::quit)
-        val folder = state.folderName
-        if (folder != null) {
-            Text("In $folder", Modifier.padding(start = 6.dp, top = 14.dp, bottom = 2.dp), fontSize = 14.sp, color = Palette.muted)
-            if (state.projects.isEmpty()) Text("No designs yet", Modifier.padding(start = 6.dp), fontSize = 14.sp, color = Palette.faint)
-            for (p in state.projects.take(30)) {
-                Surface(
-                    onClick = { actions.openProject(p.name) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = Palette.surface,
-                    contentColor = Palette.text,
-                ) {
-                    Row(Modifier.height(46.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.name.removeSuffix(".pmet"), Modifier.weight(1f), fontSize = 15.sp, maxLines = 1)
-                        Text(ago(p.modified), fontSize = 13.sp, color = Palette.muted)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Wide: the buttons on the left and the designs beside them.
+        val wide = maxWidth >= 720.dp && state.folderName != null
+        if (wide) {
+            Box(Modifier.fillMaxSize().background(Palette.ground).safeDrawingPadding()) {
+                Row(Modifier.align(Alignment.Center).widthIn(max = 1000.dp).fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    Column(Modifier.widthIn(max = 380.dp).weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StartButtons(icon, state, actions)
+                    }
+                    Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StartDesigns(state, actions)
                     }
                 }
+            }
+        } else {
+            Page {
+                StartButtons(icon, state, actions)
+                StartDesigns(state, actions)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StartButtons(icon: Painter?, state: ModelState, actions: ModelActions) {
+    Row(Modifier.padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Image(icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)))
+            Box(Modifier.size(14.dp))
+        }
+        Text("ParrotMetric", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Palette.text)
+    }
+    val last = state.lastDesign
+    if (last != null) {
+        BigButton("Continue ${last.first}", Icons.open, primary = true, onClick = actions::continueLast)
+        Text(
+            if (last.second == 1) "1 step" else "${last.second} steps",
+            Modifier.padding(start = 6.dp, bottom = 6.dp), fontSize = 13.sp, color = Palette.muted,
+        )
+    }
+    BigButton("New design", Icons.newFile, primary = last == null) { actions.newDesign(); actions.showScreen(AppScreen.Model) }
+    BigButton("Open…", Icons.open, onClick = actions::openFile)
+    BigButton("Settings", Icons.parameters) { actions.showScreen(AppScreen.Settings) }
+    BigButton("Help", Icons.help) { actions.showScreen(AppScreen.Help) }
+    if (state.canQuit) BigButton("Quit", Icons.close, onClick = actions::quit)
+}
+
+/** The designs in the projects folder, newest first as the platform lists them. */
+@Composable
+private fun StartDesigns(state: ModelState, actions: ModelActions) {
+    val folder = state.folderName ?: return
+    val sizes = LocalSizes.current
+    Text("In $folder", Modifier.padding(start = 6.dp, top = 14.dp, bottom = 2.dp), fontSize = 14.sp, color = Palette.muted)
+    if (state.projects.isEmpty()) Text("No designs yet", Modifier.padding(start = 6.dp), fontSize = 14.sp, color = Palette.faint)
+    for (p in state.projects.take(30)) {
+        Surface(
+            onClick = { actions.openProject(p.name) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(if (sizes.compact) 8.dp else 14.dp),
+            color = Palette.surface,
+            contentColor = Palette.text,
+        ) {
+            Row(Modifier.height(if (sizes.compact) 34.dp else 46.dp).padding(horizontal = if (sizes.compact) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(p.name.removeSuffix(".pmet"), Modifier.weight(1f), fontSize = 15.sp, maxLines = 1)
+                Text(ago(p.modified), fontSize = 13.sp, color = Palette.muted)
             }
         }
     }

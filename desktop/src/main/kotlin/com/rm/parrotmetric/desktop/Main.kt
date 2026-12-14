@@ -383,6 +383,7 @@ fun main(args: Array<String>) {
                     design = app.design,
                     actions = app.actions,
                     startIcon = full,
+                    pointer = true,
                 )
                 LaunchSplash(full)
             }

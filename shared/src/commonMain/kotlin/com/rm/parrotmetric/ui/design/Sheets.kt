@@ -1,5 +1,6 @@
 package com.rm.parrotmetric.ui.design
 
+import com.rm.parrotmetric.ui.tap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +19,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.rm.parrotmetric.ui.MenuRow
+import com.rm.parrotmetric.ui.LocalSizes
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -53,12 +55,13 @@ private val formats = listOf("STL", "3MF", "OBJ", "STEP", "IGES")
 
 @Composable
 private fun SheetFrame(title: String, close: () -> Unit, content: @Composable () -> Unit) {
-    Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
+    val sizes = LocalSizes.current
+    Surface(color = Palette.surface, shape = RoundedCornerShape(sizes.panelCorner)) {
         // Scrolls when it's taller than the room it has, so its last buttons stay reachable.
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(sizes.padding), verticalArrangement = Arrangement.spacedBy(sizes.gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
-                IconButton(onClick = close) { Icon(Icons.close, "Close", Modifier.size(16.dp), tint = Palette.muted) }
+                IconButton(onClick = close, sizes.iconButton()) { Icon(Icons.close, "Close", Modifier.size(16.dp), tint = Palette.muted) }
             }
             content()
         }
@@ -93,7 +96,7 @@ fun ExportSheet(
         }
         Surface(
             onClick = { export(ExportRequest(formats[format], quality, picked.toList())) },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
+            modifier = Modifier.fillMaxWidth().height(LocalSizes.current.button),
             shape = RoundedCornerShape(18.dp),
             color = Palette.mint,
             contentColor = Palette.ink,
@@ -120,8 +123,8 @@ private fun sizeText(v: Double): String {
 
 @Composable
 private fun BodyRow(label: String, on: Boolean, indent: Boolean = false, toggle: () -> Unit) {
-    Surface(onClick = toggle, color = Color.Transparent, contentColor = Palette.text, shape = RoundedCornerShape(12.dp)) {
-        Row(Modifier.fillMaxWidth().height(42.dp).padding(start = if (indent) 26.dp else 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(onClick = toggle, color = Color.Transparent, contentColor = Palette.text, shape = RoundedCornerShape(LocalSizes.current.chipCorner)) {
+        Row(Modifier.fillMaxWidth().height(if (LocalSizes.current.compact) 28.dp else 42.dp).padding(start = if (indent) 26.dp else 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)).background(if (on) Palette.mint else Palette.ground),
                 contentAlignment = Alignment.Center,
@@ -133,7 +136,8 @@ private fun BodyRow(label: String, on: Boolean, indent: Boolean = false, toggle:
 
 /** The parts list: bodies grouped by component, to show or hide, rename and group. */
 @Composable
-fun PartsSheet(editor: DesignEditor, close: () -> Unit) {
+fun PartsSheet(editor: DesignEditor, docked: Boolean = false, close: () -> Unit) {
+    val sizes = LocalSizes.current
     editor.version
     val bodies = editor.allBodies()
     var renaming by remember { mutableStateOf<String?>(null) }
@@ -141,7 +145,8 @@ fun PartsSheet(editor: DesignEditor, close: () -> Unit) {
     var newEmpty by remember { mutableStateOf(false) }
     SheetFrame("Parts", close) {
         if (bodies.isEmpty() && editor.planes().isEmpty()) Text("No bodies yet", fontSize = 14.sp, color = Palette.muted)
-        Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+        // Docked, the sheet itself scrolls, so the list has no cap of its own.
+        Column(if (docked) Modifier else Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
             // The component new bodies go into shows even before it has any.
             val groups = bodies.groupBy { editor.design.info(it.label).component }.toMutableMap()
             editor.activeComponent?.let { if (it !in groups) groups[it] = emptyList() }
@@ -150,8 +155,8 @@ fun PartsSheet(editor: DesignEditor, close: () -> Unit) {
                     val allHidden = list.isNotEmpty() && list.all { editor.design.info(it.label).hidden }
                     val taking = editor.activeComponent == component
                     var menu by remember(component) { mutableStateOf(false) }
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { editor.setComponentHidden(component, !allHidden) }) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = if (sizes.compact) sizes.listRow else 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { editor.setComponentHidden(component, !allHidden) }, sizes.iconButton()) {
                             Icon(if (allHidden) Icons.hidden else Icons.shown, if (allHidden) "Show" else "Hide", tint = if (allHidden) Palette.faint else Palette.mint)
                         }
                         Column(Modifier.weight(1f)) {
@@ -159,16 +164,16 @@ fun PartsSheet(editor: DesignEditor, close: () -> Unit) {
                             if (taking) Text("New bodies go here", fontSize = 11.sp, color = Palette.mint)
                         }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.more, "Options", tint = Palette.muted) }
+                            IconButton(onClick = { menu = true }, sizes.iconButton()) { Icon(Icons.more, "Options", tint = Palette.muted) }
                             DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
-                                DropdownMenuItem(
+                                MenuRow(
                                     { Text(if (taking) "Stop putting new bodies here" else "Put new bodies here") },
                                     onClick = { menu = false; editor.activeComponent = if (taking) null else component },
                                 )
-                                if (list.isNotEmpty()) DropdownMenuItem({ Text("Isolate") }, onClick = { menu = false; editor.isolate(list.map { it.label }) })
+                                if (list.isNotEmpty()) MenuRow({ Text("Isolate") }, onClick = { menu = false; editor.isolate(list.map { it.label }) })
                                 if (list.isNotEmpty()) {
                                     val through = list.all { editor.design.info(it.label).seeThrough }
-                                    DropdownMenuItem({ Text(if (through) "Solid" else "See-through") }, onClick = { menu = false; editor.setSeeThrough(list.map { it.label }, !through) })
+                                    MenuRow({ Text(if (through) "Solid" else "See-through") }, onClick = { menu = false; editor.setSeeThrough(list.map { it.label }, !through) })
                                 }
                             }
                         }
@@ -177,8 +182,8 @@ fun PartsSheet(editor: DesignEditor, close: () -> Unit) {
                 for (b in list) {
                     val info = editor.design.info(b.label)
                     var menu by remember(b.label) { mutableStateOf(false) }
-                    Row(Modifier.fillMaxWidth().height(46.dp).padding(start = if (component != null) 14.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { editor.setHidden(b.label, !info.hidden) }) {
+                    Row(Modifier.fillMaxWidth().height(sizes.listRow).padding(start = if (component != null) 14.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { editor.setHidden(b.label, !info.hidden) }, sizes.iconButton()) {
                             Icon(if (info.hidden) Icons.hidden else Icons.shown, if (info.hidden) "Show" else "Hide", tint = if (info.hidden) Palette.faint else Palette.mint)
                         }
                         // With a body tool open, a tap on the name picks the body for it.
@@ -197,17 +202,17 @@ fun PartsSheet(editor: DesignEditor, close: () -> Unit) {
                         }
                         ColourPick(info.colour, info.finish, { editor.setColour(b.label, it) }) { editor.setFinish(listOf(b.label), it) }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.more, "Options", tint = Palette.muted) }
+                            IconButton(onClick = { menu = true }, sizes.iconButton()) { Icon(Icons.more, "Options", tint = Palette.muted) }
                             DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
-                                DropdownMenuItem({ Text("Rename…") }, onClick = { menu = false; renaming = b.label })
-                                DropdownMenuItem({ Text("Isolate") }, onClick = { menu = false; editor.isolate(listOf(b.label)) })
+                                MenuRow({ Text("Rename…") }, onClick = { menu = false; renaming = b.label })
+                                MenuRow({ Text("Isolate") }, onClick = { menu = false; editor.isolate(listOf(b.label)) })
                                 val through = editor.design.info(b.label).seeThrough
-                                DropdownMenuItem({ Text(if (through) "Solid" else "See-through") }, onClick = { menu = false; editor.setSeeThrough(listOf(b.label), !through) })
+                                MenuRow({ Text(if (through) "Solid" else "See-through") }, onClick = { menu = false; editor.setSeeThrough(listOf(b.label), !through) })
                                 for (c in editor.components().filter { it != info.component }) {
-                                    DropdownMenuItem({ Text("Into $c") }, onClick = { menu = false; editor.setComponent(b.label, c) })
+                                    MenuRow({ Text("Into $c") }, onClick = { menu = false; editor.setComponent(b.label, c) })
                                 }
-                                DropdownMenuItem({ Text("Into a new component…") }, onClick = { menu = false; newComponentFor = b.label })
-                                if (info.component != null) DropdownMenuItem({ Text("Out of ${info.component}") }, onClick = { menu = false; editor.setComponent(b.label, null) })
+                                MenuRow({ Text("Into a new component…") }, onClick = { menu = false; newComponentFor = b.label })
+                                if (info.component != null) MenuRow({ Text("Out of ${info.component}") }, onClick = { menu = false; editor.setComponent(b.label, null) })
                             }
                         }
                     }
@@ -219,8 +224,8 @@ fun PartsSheet(editor: DesignEditor, close: () -> Unit) {
             if (planes.isNotEmpty()) Text("Planes", Modifier.padding(start = 6.dp, top = 8.dp, bottom = 2.dp), fontSize = 13.sp, color = Palette.muted, fontWeight = FontWeight.SemiBold)
             for ((id, name) in planes) {
                 val hidden = id in editor.design.hiddenPlanes
-                Row(Modifier.fillMaxWidth().height(46.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { editor.setPlaneHidden(id, !hidden) }) {
+                Row(Modifier.fillMaxWidth().height(sizes.listRow).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { editor.setPlaneHidden(id, !hidden) }, sizes.iconButton()) {
                         Icon(if (hidden) Icons.hidden else Icons.shown, if (hidden) "Show" else "Hide", tint = if (hidden) Palette.faint else Palette.mint)
                     }
                     Text(name, Modifier.weight(1f).alpha(if (hidden) 0.5f else 1f), fontSize = 15.sp, color = Palette.text)
@@ -257,7 +262,7 @@ internal fun NameDialog(title: String, start: String, dismiss: () -> Unit, done:
         text = {
             BasicTextField(
                 text, { text = it },
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.ground).padding(12.dp).focusRequester(focus),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(LocalSizes.current.chipCorner)).background(Palette.ground).padding(if (LocalSizes.current.compact) 8.dp else 12.dp).focusRequester(focus),
                 textStyle = TextStyle(color = Palette.text, fontSize = 17.sp),
                 cursorBrush = SolidColor(Palette.mint),
                 singleLine = true,
@@ -285,10 +290,10 @@ fun ParametersSheet(editor: DesignEditor, actions: com.rm.parrotmetric.ui.ModelA
         Row(Modifier.fillMaxWidth().sideways(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             for (c in configs) Surface(
                 onClick = { editor.useConfiguration(c) },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(LocalSizes.current.corner),
                 color = if (c == current) Palette.mint.copy(alpha = 0.2f) else Palette.raised,
                 contentColor = if (c == current) Palette.mint else Palette.text,
-            ) { Text(c, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text(c, Modifier.padding(horizontal = 12.dp, vertical = LocalSizes.current.chipPad + 1.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             if (current != null && editor.design.configurationChanged) TextButton(onClick = { editor.saveConfiguration(current) }) { Text("Update $current", color = Palette.mint, fontSize = 13.sp) }
             TextButton(onClick = { naming = true }) { Text(if (configs.isEmpty()) "Save as a configuration" else "Save as new", color = Palette.mint, fontSize = 13.sp) }
             if (current != null) IconButton(onClick = { editor.removeConfiguration(current) }) {
@@ -310,7 +315,7 @@ fun ParametersSheet(editor: DesignEditor, actions: com.rm.parrotmetric.ui.ModelA
                 }
             }
         }
-        Surface(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(16.dp), color = Palette.raised, contentColor = Palette.text) {
+        Surface(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().height(LocalSizes.current.tall - 4.dp), shape = RoundedCornerShape(LocalSizes.current.corner + 2.dp), color = Palette.raised, contentColor = Palette.text) {
             Box(contentAlignment = Alignment.Center) { Text("Add a parameter", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -348,7 +353,7 @@ fun ParametersSheet(editor: DesignEditor, actions: com.rm.parrotmetric.ui.ModelA
 fun MeasureSheet(editor: DesignEditor, close: () -> Unit) {
     SheetFrame("Measure", close) {
         val lines = editor.measureLines
-        if (lines.isEmpty()) Text("Tap edges or faces", fontSize = 14.sp, color = Palette.muted)
+        if (lines.isEmpty()) Text("${tap()} edges or faces", fontSize = 14.sp, color = Palette.muted)
         for (l in lines) Text(l, fontSize = 15.sp, color = Palette.text, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
         editor.measuredBody()?.let { (label, p) ->
             val (material, density) = Materials[editor.material]
@@ -359,7 +364,7 @@ fun MeasureSheet(editor: DesignEditor, close: () -> Unit) {
                     TextButton(onClick = { open = true }) { Text(material, color = Palette.mint) }
                     DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Palette.raised) {
                         Materials.forEachIndexed { i, (name, d) ->
-                            DropdownMenuItem({ Text("$name   ${d} g/cm³") }, onClick = { open = false; editor.material = i })
+                            MenuRow({ Text("$name   ${d} g/cm³") }, onClick = { open = false; editor.material = i })
                         }
                     }
                 }
@@ -515,8 +520,8 @@ fun SectionSheet(editor: DesignEditor, close: () -> Unit) {
 fun InsertSheet(projects: List<String>, pick: (String?) -> Unit, update: () -> Unit, close: () -> Unit) {
     SheetFrame("Insert a design", close) {
         for (p in projects) {
-            Surface(onClick = { pick(p); close() }, shape = RoundedCornerShape(14.dp), color = Palette.ground, contentColor = Palette.text, modifier = Modifier.fillMaxWidth()) {
-                Text(p.removeSuffix(".pmet"), Modifier.padding(horizontal = 14.dp, vertical = 11.dp), fontSize = 15.sp)
+            Surface(onClick = { pick(p); close() }, shape = RoundedCornerShape(LocalSizes.current.corner), color = Palette.ground, contentColor = Palette.text, modifier = Modifier.fillMaxWidth()) {
+                Text(p.removeSuffix(".pmet"), Modifier.padding(horizontal = 14.dp, vertical = if (LocalSizes.current.compact) 6.dp else 11.dp), fontSize = 15.sp)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -573,8 +578,8 @@ fun VersionsSheet(editor: DesignEditor, title: String, today: () -> String, clos
             Box {
                 TextButton(onClick = { menu = true }) { Text("Go back…", color = Palette.mint) }
                 DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
-                    DropdownMenuItem({ Text("Go back to this version") }, onClick = { menu = false; editor.goBackTo(v); close() })
-                    DropdownMenuItem({ Text("Delete it") }, onClick = { menu = false; editor.deleteVersion(v) })
+                    MenuRow({ Text("Go back to this version") }, onClick = { menu = false; editor.goBackTo(v); close() })
+                    MenuRow({ Text("Delete it") }, onClick = { menu = false; editor.deleteVersion(v) })
                 }
             }
         }

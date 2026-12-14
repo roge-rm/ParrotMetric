@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -228,6 +227,8 @@ fun ModelScreen(
     startIcon: androidx.compose.ui.graphics.painter.Painter? = null,
     /** A keyboard is attached (always so on desktop and in the browser): tools show their keys. */
     hasKeyboard: Boolean = true,
+    /** A mouse (desktop and the browser): smaller controls, "click" in hints, the large layout by width alone. */
+    pointer: Boolean = false,
     /** The platform's back gesture, where there is one: enabled, then what it does. */
     backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
     /** Filled with what the platform's menu bar needs, if it has one. */
@@ -416,13 +417,15 @@ fun ModelScreen(
             }
         }
     }
+    Words.pointer = pointer
+    androidx.compose.runtime.CompositionLocalProvider(LocalSizes provides if (pointer) Sizes.compact else Sizes.touch) {
     MaterialTheme(colorScheme = Palette.scheme) {
         // The view stays put while the controls over it change, so it keeps its GL context.
         BoxWithConstraints((if (seeThrough) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Palette.ground)).then(keys)) {
             val screenHeight = maxHeight
             val expanded = when (state.layout) {
                 // Wide but short, like a small tablet on its side, gets the phone layout: the toolbar would take half the height.
-                LayoutMode.Automatic -> maxWidth >= 840.dp && maxHeight >= 640.dp
+                LayoutMode.Automatic -> maxWidth >= 840.dp && (pointer || maxHeight >= 640.dp)
                 LayoutMode.Phone -> false
                 LayoutMode.Large -> true
             }
@@ -537,6 +540,7 @@ fun ModelScreen(
             }
         }
     }
+    }
 }
 
 /** Keep mouse navigation discoverable even without a middle mouse button. */
@@ -592,16 +596,16 @@ private fun TopBar(logo: @Composable () -> Unit, state: ModelState, design: Desi
         Box {
             IconButton(onClick = { menu = true }) { logo() }
             DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
-                DropdownMenuItem({ Text("New") }, onClick = { menu = false; actions.newDesign() }, leadingIcon = { Icon(Icons.newFile, null, tint = Palette.mint) })
-                DropdownMenuItem({ Text("Open…") }, onClick = { menu = false; actions.openFile() }, leadingIcon = { Icon(Icons.open, null, tint = Palette.mint) })
-                DropdownMenuItem({ Text("Save") }, onClick = { menu = false; actions.save() }, leadingIcon = { Icon(Icons.save, null, tint = Palette.mint) })
-                DropdownMenuItem({ Text("Save as…") }, onClick = { menu = false; actions.saveAs() }, leadingIcon = { Icon(Icons.save, null, tint = Palette.mint) })
-                DropdownMenuItem({ Text("Export…") }, onClick = { menu = false; onExport() }, leadingIcon = { Icon(Icons.export, null, tint = Palette.mint) })
-                DropdownMenuItem({ Text("Versions…") }, onClick = { menu = false; onVersions() }, leadingIcon = { Icon(Icons.versions, null, tint = Palette.mint) })
+                MenuRow({ Text("New") }, onClick = { menu = false; actions.newDesign() }, leadingIcon = { Icon(Icons.newFile, null, tint = Palette.mint) })
+                MenuRow({ Text("Open…") }, onClick = { menu = false; actions.openFile() }, leadingIcon = { Icon(Icons.open, null, tint = Palette.mint) })
+                MenuRow({ Text("Save") }, onClick = { menu = false; actions.save() }, leadingIcon = { Icon(Icons.save, null, tint = Palette.mint) })
+                MenuRow({ Text("Save as…") }, onClick = { menu = false; actions.saveAs() }, leadingIcon = { Icon(Icons.save, null, tint = Palette.mint) })
+                MenuRow({ Text("Export…") }, onClick = { menu = false; onExport() }, leadingIcon = { Icon(Icons.export, null, tint = Palette.mint) })
+                MenuRow({ Text("Versions…") }, onClick = { menu = false; onVersions() }, leadingIcon = { Icon(Icons.versions, null, tint = Palette.mint) })
                 androidx.compose.material3.HorizontalDivider(color = Palette.line)
-                DropdownMenuItem({ Text("Settings…") }, onClick = { menu = false; actions.showScreen(AppScreen.Settings) }, leadingIcon = { Icon(Icons.parameters, null, tint = Palette.mint) })
-                DropdownMenuItem({ Text("Help") }, onClick = { menu = false; actions.showScreen(AppScreen.Help) }, leadingIcon = { Icon(Icons.help, null, tint = Palette.mint) })
-                DropdownMenuItem({ Text("Main menu") }, onClick = { menu = false; actions.showScreen(AppScreen.Start) }, leadingIcon = { Icon(Icons.close, null, tint = Palette.mint) })
+                MenuRow({ Text("Settings…") }, onClick = { menu = false; actions.showScreen(AppScreen.Settings) }, leadingIcon = { Icon(Icons.parameters, null, tint = Palette.mint) })
+                MenuRow({ Text("Help") }, onClick = { menu = false; actions.showScreen(AppScreen.Help) }, leadingIcon = { Icon(Icons.help, null, tint = Palette.mint) })
+                MenuRow({ Text("Main menu") }, onClick = { menu = false; actions.showScreen(AppScreen.Start) }, leadingIcon = { Icon(Icons.close, null, tint = Palette.mint) })
             }
         }
         Column(Modifier.weight(1f).padding(start = 2.dp)) {
@@ -782,17 +786,17 @@ private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: Hist
         if (showName) chip() else com.rm.parrotmetric.ui.sketch.Named(entry.name) { chip() }
         DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
             if (!showName) Text(entry.name, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fontSize = 13.sp, color = Palette.muted, fontWeight = FontWeight.SemiBold)
-            DropdownMenuItem({ Text("Edit") }, onClick = { menu = false; actions.openHistory(entry.id) })
-            if (entry.kind == HistoryEntry.Kind.Sketch) DropdownMenuItem(
+            MenuRow({ Text("Edit") }, onClick = { menu = false; actions.openHistory(entry.id) })
+            if (entry.kind == HistoryEntry.Kind.Sketch) MenuRow(
                 { Text("Move to picked face") }, onClick = { menu = false; design.moveSketch(entry.id) }, enabled = design.hasPickedPlane(),
             )
-            if (entry.kind == HistoryEntry.Kind.Sketch) DropdownMenuItem(
+            if (entry.kind == HistoryEntry.Kind.Sketch) MenuRow(
                 { Text("Save as DXF…") },
                 onClick = { menu = false; design.sketchDxf(entry.id)?.let { text -> actions.saveFile("${entry.name}.dxf") { text.encodeToByteArray() } } },
             )
-            DropdownMenuItem({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.rollTo(index) })
-            DropdownMenuItem({ Text(if (entry.off) "Turn on" else "Turn off") }, onClick = { menu = false; design.setOff(entry.id, !entry.off) })
-            DropdownMenuItem({ Text("Delete") }, onClick = { menu = false; design.delete(entry.id) })
+            MenuRow({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.rollTo(index) })
+            MenuRow({ Text(if (entry.off) "Turn on" else "Turn off") }, onClick = { menu = false; design.setOff(entry.id, !entry.off) })
+            MenuRow({ Text("Delete") }, onClick = { menu = false; design.delete(entry.id) })
         }
     }
 }
@@ -905,16 +909,24 @@ private fun SelectionMenu(at: Offset, context: ToolContext, close: () -> Unit) {
     val suggested = Tools.all.filter { it.suggest(state) && it.enabled(context) && it != repeat }
     val px = with(LocalDensity.current) { DpOffset(at.x.toDp(), at.y.toDp()) }
     Box(Modifier.offset(px.x, px.y)) {
-        val items = buildList<Pair<String, () -> Unit>> {
-            repeat?.let { add("Repeat ${it.label}" to { Tools.run(it, context) }) }
-            for (t in suggested) add(t.label to { Tools.run(t, context) })
-            if (state.selectedFaces > 0) add("Hide" to { design.hideSelectedBodies() })
-            if (state.selectedFaces > 0) add("Isolate" to { design.isolateSelectedBodies() })
-            add("Fit the view" to { context.actions.fit() })
-            if (state.selectedFaces + state.selectedEdges + state.selectedAreas + state.selectedPlanes + state.selectedCorners > 0) add("Clear selection" to { context.actions.clearSelection() })
-        }
+        // Groups, with a divider between each: repeat, tools for the selection, show and hide, view.
+        val groups = buildList<List<Pair<String, () -> Unit>>> {
+            add(listOfNotNull(repeat?.let { "Repeat ${it.label}" to { Tools.run(it, context) } }))
+            add(suggested.map { t -> t.label to { Tools.run(t, context) } })
+            add(buildList {
+                if (state.selectedFaces > 0) add("Hide" to { design.hideSelectedBodies() })
+                if (state.selectedFaces > 0) add("Isolate" to { design.isolateSelectedBodies() })
+            })
+            add(buildList {
+                add("Fit the view" to { context.actions.fit() })
+                if (state.selectedFaces + state.selectedEdges + state.selectedAreas + state.selectedPlanes + state.selectedCorners > 0) add("Clear selection" to { context.actions.clearSelection() })
+            })
+        }.filter { it.isNotEmpty() }
         DropdownMenu(true, onDismissRequest = close, containerColor = Palette.raised) {
-            for ((label, action) in items) DropdownMenuItem({ Text(label) }, onClick = { close(); action() })
+            groups.forEachIndexed { i, items ->
+                if (i > 0) androidx.compose.material3.HorizontalDivider(color = Palette.line)
+                for ((label, action) in items) MenuRow({ Text(label) }, onClick = { close(); action() })
+            }
         }
     }
 }
@@ -935,7 +947,7 @@ private fun ExpandedModel(
         TopBar(logo, state, design, actions, onParts = { partsOpen = !partsOpen }, onExport = { setSheet("export") }, onVersions = { setSheet("versions") })
         Toolbar(context)
         Row(Modifier.weight(1f).fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (partsOpen) Box(Modifier.width(300.dp)) { com.rm.parrotmetric.ui.design.PartsSheet(design) { partsOpen = false } }
+            if (partsOpen) Box(Modifier.width(300.dp)) { com.rm.parrotmetric.ui.design.PartsSheet(design, docked = true) { partsOpen = false } }
             Box(Modifier.weight(1f).fillMaxHeight().openArea(actions)) {
                 NavigationHint(state, Modifier.align(Alignment.BottomCenter).padding(8.dp))
                 Column(
@@ -960,7 +972,7 @@ private fun ExpandedModel(
             val docked = design.panel != null || sheet in setOf("measure", "section", "printcheck", "surfacecheck", "interference", "parameters", "export", "insert", "partslist", "versions")
             if (docked) Box(Modifier.width(380.dp)) {
                 when {
-                    design.panel != null -> FeaturePanel(design)
+                    design.panel != null -> FeaturePanel(design, docked = true)
                     sheet == "measure" -> com.rm.parrotmetric.ui.design.MeasureSheet(design) { design.stopMeasuring(); setSheet(null) }
                     sheet == "section" -> com.rm.parrotmetric.ui.design.SectionSheet(design) { design.stopSection(); setSheet(null) }
                     sheet == "printcheck" -> com.rm.parrotmetric.ui.design.PrintCheckSheet(design) { design.stopPrintCheck(); setSheet(null) }
@@ -1025,7 +1037,7 @@ private fun ToolbarMenu(label: String, tools: List<ToolDef>, context: ToolContex
         DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Palette.raised) {
             for (t in tools) {
                 val enabled = t.enabled(context)
-                DropdownMenuItem(
+                MenuRow(
                     { Text(t.label) },
                     onClick = { open = false; Tools.run(t, context) },
                     enabled = enabled,
@@ -1073,12 +1085,12 @@ private fun ViewsButton(design: DesignEditor, actions: ModelActions) {
         Box {
             IconButton(onClick = { menu = true }, Modifier.focusProperties { canFocus = false }) { Icon(Icons.camera, "Named views", tint = Palette.text) }
             DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
-                for (v in design.design.views) DropdownMenuItem(
+                for (v in design.design.views) MenuRow(
                     { Text(v.name) },
                     onClick = { menu = false; actions.goToView(v.camera) },
                     trailingIcon = { IconButton(onClick = { design.deleteView(v) }) { Icon(Icons.delete, "Delete ${v.name}", tint = Palette.muted) } },
                 )
-                DropdownMenuItem({ Text("Keep this view…") }, onClick = { menu = false; naming = true })
+                MenuRow({ Text("Keep this view…") }, onClick = { menu = false; naming = true })
             }
         }
     }

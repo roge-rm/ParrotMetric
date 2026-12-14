@@ -4,7 +4,7 @@ The work from the UX review of 2026-12-13. On desktop and in the browser the app
 
 For how the code is laid out, how to build and the rules for text, read the top of `plans/missing-features.md`. Two rules matter here: never name other CAD programs anywhere, and run `python3 tools/gen_manual.py` after changing `manual/`.
 
-Status: milestone 1 done except thumbnails (skipped, see its note); not yet run by hand.
+Status: milestones 1 (except thumbnails) and 2 done; not yet run by hand, only compiled.
 
 ## 1. Window basics
 
@@ -37,6 +37,8 @@ Thumbnails: skipped. They need an image written into the .pmet on save and read 
 - Hints say "Click" when there's a mouse ("Tap the edges to round", "Tap an area of a sketch", the Emboss hint and the rest).
 - Errors stay in the panel until fixed, not a toast that fades after 3 seconds.
 - The start screen on desktop uses the width: recent designs beside the buttons, not one 420dp column.
+
+Done (compiled only): `ModelScreen(pointer = true)` from desktop and web `Main.kt`; sizes in `ui/Sizes.kt` (`LocalSizes`, touch set as before and a compact set; `MenuRow` replaces `DropdownMenuItem`); the large layout goes by width alone with a mouse; `tap()` gives Click or Tap in hints; right-click menu groups with dividers; ✓ and ✕ in the panel header (compact only) with the Cancel and Done row hidden; docked panel and parts list lose their height caps; Done errors show in the panel (`panelMessage`) until the panel changes; the start screen is two columns from 720dp wide when a projects folder is in use. Other toasts stay. The manual's touch sections still say Tap.
 
 ## 3. Mouse
 

@@ -1,5 +1,6 @@
 package com.rm.parrotmetric.ui.design
 
+import com.rm.parrotmetric.ui.tap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -135,6 +136,13 @@ class DesignEditor(
     var triangles by mutableIntStateOf(0)
         private set
     var message by mutableStateOf<String?>(null)
+
+    /** Why Done didn't go through: shown in the open panel until the next change to it. */
+    var panelMessage by mutableStateOf<String?>(null)
+    private var panelMessageFor: Any? = null
+
+    /** [panelMessage], if it was for the panel that's open now. */
+    fun panelNote(): String? = panelMessage.takeIf { panelMessageFor === panel }
     /** The tool last started, by its id in Tools, for Repeat. */
     var lastTool by mutableStateOf<String?>(null)
     var panel by mutableStateOf<FeatureDraft?>(null)
@@ -956,6 +964,8 @@ class DesignEditor(
                 // New bodies go into the component that's taking them.
                 val labels = result.first.bodies.map { it.label }.toSet()
                 val into = activeComponent
+                // A message about the panel's last attempt goes once it has built again.
+                panelMessage = null
                 if (into != null) knownLabels?.let { known ->
                     for (l in labels - known) if (design.info(l).component == null) {
                         design.bodies[l] = design.info(l).copy(component = into)
@@ -1967,7 +1977,10 @@ class DesignEditor(
     fun areaCount(d: AreaDraft): Int = (design.feature(d.sketchId ?: return 0) as? SketchFeature)?.let { finder.find(it.sketch.profileCurves()).size } ?: 0
 
     /** A value in the panel changed: show it. */
-    fun draftChanged() = rebuild()
+    fun draftChanged() {
+        panelMessage = null
+        rebuild()
+    }
 
     fun cancelPanel() {
         panel = null
@@ -1977,11 +1990,13 @@ class DesignEditor(
     /** Why the panel's feature didn't build, if it didn't. */
     fun panelProblem(): String? = panel?.feature()?.id?.let { built?.errors?.get(it) }
 
+        panelMessage = null
     /** Puts the panel's feature into the history. False, with a message, if it isn't ready. */
     fun confirmPanel(): Boolean {
         val d = panel ?: return false
         val f = d.feature() ?: run {
-            message = d.missing()
+            panelMessage = d.missing()
+            panelMessageFor = d
             return false
         }
         checkpoint()
@@ -1990,6 +2005,7 @@ class DesignEditor(
         if (d.exprs.isEmpty()) design.expressions.remove(f.id) else design.expressions[f.id] = d.exprs.toMap()
         panel = null
         changed()
+        panelMessage = null
         return true
     }
 
@@ -2015,7 +2031,7 @@ class DesignEditor(
         var operation by mutableStateOf(Operation.NewBody)
         /** New, with its operation not yet chosen for it. */
         var fresh = editing == null
-        override fun missing() = "Tap an area of a sketch"
+        override fun missing() = "${tap()} an area of a sketch"
 
         init { only = editing?.only ?: emptyList() }
     }
@@ -2095,7 +2111,7 @@ class DesignEditor(
             return ExtrudeFeature(id, name, s, regions, fwd, back, operation, taper, null, false, offset, wall, only)
         }
 
-        override fun missing() = if (regions.isEmpty() && face == null) "Tap an area of a sketch or a flat face" else "Tap the face to go up to"
+        override fun missing() = if (regions.isEmpty() && face == null) "${tap()} an area of a sketch or a flat face" else "${tap()} the face to go up to"
     }
 
     /** Areas swept along a path: another sketch, or picked edges. */
@@ -2118,7 +2134,7 @@ class DesignEditor(
             else pathSketch?.let { com.rm.parrotmetric.design.PathRef.Sketch(it) }
             return com.rm.parrotmetric.design.SweepFeature(id, name, s, regions, path ?: return null, operation)
         }
-        override fun missing() = if (regions.isEmpty()) "Tap an area of a sketch" else "Pick the path to follow"
+        override fun missing() = if (regions.isEmpty()) "${tap()} an area of a sketch" else "Pick the path to follow"
     }
 
     /** A round tube along a path. */
@@ -2234,7 +2250,7 @@ class DesignEditor(
         var across by mutableStateOf(0.0)
         var hole by mutableStateOf(false)
         override fun feature(): Feature? = face?.let { com.rm.parrotmetric.design.ThreadFeature(id, name, it, pitch, clearance, symbol) }
-        override fun missing() = "Tap the round face of a shaft or hole"
+        override fun missing() = "${tap()} the round face of a shaft or hole"
     }
 
     inner class SnapFitDraft(editing: com.rm.parrotmetric.design.SnapFitFeature?) : FeatureDraft() {
@@ -2268,7 +2284,7 @@ class DesignEditor(
         /** The body the rim is on, so the groove isn't offered in it. */
         var base by mutableStateOf<String?>(null)
         override fun feature(): Feature? = face?.let { com.rm.parrotmetric.design.LipFeature(id, name, it, width, height, gap, lid) }
-        override fun missing() = "Tap the top of a wall, round the opening"
+        override fun missing() = "${tap()} the top of a wall, round the opening"
     }
 
     /** A loft through areas of sketches, in the order they're tapped. */
@@ -2291,7 +2307,7 @@ class DesignEditor(
             else guideSketch?.let { com.rm.parrotmetric.design.PathRef.Sketch(it) } ?: return null
             return com.rm.parrotmetric.design.LoftFeature(id, name, sections, ruled, operation, twistDegrees * PI / 180, guide)
         }
-        override fun missing() = if (sections.size < 2) "Tap an area in each of two or more sketches" else "Pick the guide"
+        override fun missing() = if (sections.size < 2) "${tap()} an area in each of two or more sketches" else "Pick the guide"
     }
 
     inner class RevolveDraft(editing: RevolveFeature?) : AreaDraft(editing) {
@@ -2376,10 +2392,10 @@ class DesignEditor(
         }
 
         override fun missing() = when {
-            faces.isEmpty() -> "Tap the faces"
+            faces.isEmpty() -> "${tap()} the faces"
             tilt && neutral == null -> "Pick the face they pivot on"
             tool == FaceTool.Replace && neutral == null -> "Pick the surface they go up to"
-            else -> "Tap the faces"
+            else -> "${tap()} the faces"
         }
     }
 
@@ -2435,7 +2451,7 @@ class DesignEditor(
         val id = editing?.id ?: newId()
         var bodies by mutableStateOf<List<String>>(emptyList())
         var planes: List<Pair<String, PlaneRef>> = emptyList()
-        override fun missing() = "Tap a face of each body to use"
+        override fun missing() = "${tap()} a face of each body to use"
     }
 
     inner class MirrorDraft(editing: MirrorFeature?) : BodyDraft(editing) {
@@ -2499,7 +2515,7 @@ class DesignEditor(
         init { if (editing != null) bodies = listOf(editing.target) + editing.tools }
         override fun feature(): Feature? =
             if (bodies.size < 2) null else CombineFeature(id, name, bodies[0], bodies.drop(1), operation, keepTools)
-        override fun missing() = "Tap a face of the body to keep, then of each body to combine with it"
+        override fun missing() = "${tap()} a face of the body to keep, then of each body to combine with it"
     }
 
     inner class SplitDraft(editing: SplitFeature?) : BodyDraft(editing) {
@@ -2515,7 +2531,7 @@ class DesignEditor(
             val tool = bodies.getOrNull(1) ?: return null
             return SplitFeature(id, name, body, plane, keep, tool)
         }
-        override fun missing() = if (byBody) "Tap the body to split, then the one to split it by" else "Tap a face of the body to split"
+        override fun missing() = if (byBody) "${tap()} the body to split, then the one to split it by" else "${tap()} a face of the body to split"
     }
 
     /** Lines up a face of a body with another face or a plane. */
@@ -2534,14 +2550,14 @@ class DesignEditor(
             val t = target ?: return null
             return com.rm.parrotmetric.design.AlignFeature(id, name, bodies, f, t, sameWay, centred, gap)
         }
-        override fun missing() = if (face == null) "Tap the flat face to move" else "Tap the face to line it up with, or pick a plane"
+        override fun missing() = if (face == null) "${tap()} the flat face to move" else "${tap()} the face to line it up with, or pick a plane"
     }
 
     inner class ConvertDraft(editing: com.rm.parrotmetric.design.ConvertFeature?) : BodyDraft(editing) {
         private val name = editing?.name ?: nextName("To solid", design.features.count { it is com.rm.parrotmetric.design.ConvertFeature })
         init { if (editing != null) bodies = listOf(editing.body) }
         override fun feature(): Feature? = bodies.firstOrNull()?.let { com.rm.parrotmetric.design.ConvertFeature(id, name, it) }
-        override fun missing() = "Tap the mesh to make solid"
+        override fun missing() = "${tap()} the mesh to make solid"
     }
 
     /** A joint between components; see JointFeature. Angles here are in degrees. */
@@ -2614,7 +2630,7 @@ class DesignEditor(
             if (regions.isEmpty()) return null
             return com.rm.parrotmetric.design.EmbossFeature(id, name, s, regions, f, depth, sink)
         }
-        override fun missing() = if (regions.isEmpty()) "Tap an area of a sketch" else "Tap the face to put it on"
+        override fun missing() = if (regions.isEmpty()) "${tap()} an area of a sketch" else "${tap()} the face to put it on"
     }
 
     /** A surface from sketch areas, or filling a loop of edges. */
@@ -2634,14 +2650,14 @@ class DesignEditor(
             val s = sketchId
             if (s == null || regions.isEmpty()) null else com.rm.parrotmetric.design.PatchFeature(id, name, s, regions, emptyList())
         }
-        override fun missing() = if (byEdges) "Tap the edges round the gap" else "Tap an area of a sketch"
+        override fun missing() = if (byEdges) "${tap()} the edges round the gap" else "${tap()} an area of a sketch"
     }
 
     inner class StitchDraft(editing: com.rm.parrotmetric.design.StitchFeature?) : BodyDraft(editing) {
         private val name = editing?.name ?: nextName("Stitch", design.features.count { it is com.rm.parrotmetric.design.StitchFeature })
         init { if (editing != null) bodies = editing.bodies }
         override fun feature(): Feature? = if (bodies.size < 2) null else com.rm.parrotmetric.design.StitchFeature(id, name, bodies)
-        override fun missing() = "Tap the surfaces to stitch"
+        override fun missing() = "${tap()} the surfaces to stitch"
     }
 
     inner class ThickenDraft(editing: com.rm.parrotmetric.design.ThickenFeature?) : BodyDraft(editing) {
@@ -2650,7 +2666,7 @@ class DesignEditor(
         var both by mutableStateOf(editing?.both ?: false)
         init { if (editing != null) bodies = listOf(editing.body) }
         override fun feature(): Feature? = bodies.firstOrNull()?.let { com.rm.parrotmetric.design.ThickenFeature(id, name, it, thickness, both) }
-        override fun missing() = "Tap the surface"
+        override fun missing() = "${tap()} the surface"
     }
 
     /** A rib or web from a sketch's open lines. */
@@ -2683,7 +2699,7 @@ class DesignEditor(
         override fun feature(): Feature? = bodies.firstOrNull()?.let {
             com.rm.parrotmetric.design.MeshEditFeature(id, name, it, kind, size, steps.toInt())
         }
-        override fun missing() = "Tap the body"
+        override fun missing() = "${tap()} the body"
     }
 
     inner class EraseDraft(editing: com.rm.parrotmetric.design.MeshEraseFeature?) : BodyDraft(editing) {
@@ -2696,14 +2712,14 @@ class DesignEditor(
         override fun feature(): Feature? = bodies.firstOrNull()?.takeIf { spots.size >= 4 }?.let {
             com.rm.parrotmetric.design.MeshEraseFeature(id, name, it, spots)
         }
-        override fun missing() = "Tap the mesh where to erase"
+        override fun missing() = "${tap()} the mesh where to erase"
     }
 
     inner class SeparateDraft(editing: com.rm.parrotmetric.design.SeparateFeature?) : BodyDraft(editing) {
         private val name = editing?.name ?: nextName("Separate", design.features.count { it is com.rm.parrotmetric.design.SeparateFeature })
         init { if (editing != null) bodies = listOf(editing.body) }
         override fun feature(): Feature? = bodies.firstOrNull()?.let { com.rm.parrotmetric.design.SeparateFeature(id, name, it) }
-        override fun missing() = "Tap the body"
+        override fun missing() = "${tap()} the body"
     }
 
     /** Move, or with [scaling] just Scale. */
@@ -2752,10 +2768,10 @@ class DesignEditor(
             return PlaneFeature(id, name, kind, base, offset, degrees * PI / 180, turnRoundY, other, points, edges, face, alongPercent / 100)
         }
         override fun missing() = when (kind) {
-            PlaneFeature.Kind.ThreePoints -> "Tap three corners or round edges"
-            PlaneFeature.Kind.TwoEdges -> "Tap two straight edges"
-            PlaneFeature.Kind.Tangent -> "Tap a cylinder's face"
-            PlaneFeature.Kind.AlongEdge -> "Tap an edge"
+            PlaneFeature.Kind.ThreePoints -> "${tap()} three corners or round edges"
+            PlaneFeature.Kind.TwoEdges -> "${tap()} two straight edges"
+            PlaneFeature.Kind.Tangent -> "${tap()} a cylinder's face"
+            PlaneFeature.Kind.AlongEdge -> "${tap()} an edge"
             else -> "Pick the second plane"
         }
     }
@@ -2818,7 +2834,7 @@ class DesignEditor(
             PointFeature.Kind.At -> ref?.let { PointFeature(id, name, x, y, z, kind, it) }
             PointFeature.Kind.ThreePlanes -> if (planes.size < 3) null else PointFeature(id, name, x, y, z, kind, null, planes)
         }
-        override fun missing() = if (kind == PointFeature.Kind.At) "Tap a corner or round edge" else "Tap three flat faces or planes"
+        override fun missing() = if (kind == PointFeature.Kind.At) "${tap()} a corner or round edge" else "${tap()} three flat faces or planes"
     }
 
     inner class AxisDraft(editing: AxisFeature?) : FeatureDraft() {
@@ -2839,9 +2855,9 @@ class DesignEditor(
             AxisFeature.Kind.TwoPoints -> if (points.size < 2) null else AxisFeature(id, name, x, y, z, along, kind, points = points)
         }
         override fun missing() = when (kind) {
-            AxisFeature.Kind.Edge -> "Tap a straight edge"
-            AxisFeature.Kind.Round -> "Tap a cylinder's face or a round edge"
-            else -> "Tap two corners or round edges"
+            AxisFeature.Kind.Edge -> "${tap()} a straight edge"
+            AxisFeature.Kind.Round -> "${tap()} a cylinder's face or a round edge"
+            else -> "${tap()} two corners or round edges"
         }
     }
 
@@ -2880,6 +2896,6 @@ class DesignEditor(
             }
         }
 
-        override fun missing() = "Tap the edges to ${if (chamfer) "bevel" else "round"}"
+        override fun missing() = "${tap()} the edges to ${if (chamfer) "bevel" else "round"}"
     }
 }

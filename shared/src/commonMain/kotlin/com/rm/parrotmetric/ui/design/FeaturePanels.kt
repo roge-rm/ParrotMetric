@@ -1,6 +1,9 @@
 package com.rm.parrotmetric.ui.design
 
+import com.rm.parrotmetric.ui.tap
 import com.rm.parrotmetric.ui.Typing.typing
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +18,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.scale
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -50,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rm.parrotmetric.design.Axis3
 import com.rm.parrotmetric.design.AxisRef
 import com.rm.parrotmetric.design.Operation
 import com.rm.parrotmetric.design.AxisFeature
@@ -60,20 +67,25 @@ import com.rm.parrotmetric.sketch.Line
 import com.rm.parrotmetric.sketch.Expression
 import com.rm.parrotmetric.ui.Icons
 import com.rm.parrotmetric.ui.Palette
+import com.rm.parrotmetric.ui.LocalSizes
 import kotlinx.coroutines.delay
 import kotlin.math.floor
 import kotlin.math.round
 
 /** The open feature's panel: its settings, and Cancel and Done. Settings past [maxHeight] scroll. */
 @Composable
-fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 400.dp) {
+fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 400.dp, docked: Boolean = false) {
     val d = editor.panel ?: return
-    Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Long panels scroll, so the model stays in view above them.
+    val sizes = LocalSizes.current
+    val header = remember(d) { androidx.compose.runtime.mutableStateOf<HeaderData?>(null) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalHeaderSink provides header) {
+    Surface(color = Palette.surface, shape = RoundedCornerShape(sizes.panelCorner)) {
+        Column(Modifier.fillMaxWidth().padding(sizes.padding), verticalArrangement = Arrangement.spacedBy(sizes.gap)) {
+            if (sizes.compact) header.value?.let { HeaderRow(it, editor) }
+            // Long panels scroll, so the model stays in view above them. Docked, they fill their column.
             Column(
-                Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                (if (docked) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = maxHeight)).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(sizes.gap),
             ) {
             when (d) {
                 is DesignEditor.ExtrudeDraft -> ExtrudeSettings(editor, d)
@@ -97,13 +109,13 @@ fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 
                     Header("Emboss", Icons.emboss, Palette.modify, if (d.regions.isEmpty()) null else count(d.regions.size, "area", "areas"))
                     Segmented(listOf("Raised", "Sunk"), if (d.sink) 1 else 0) { d.sink = it == 1; editor.draftChanged() }
                     Field(editor, d, "size", "Depth", d.depth, "mm", allowNegative = false) { d.depth = it; editor.draftChanged() }
-                    if (d.face == null) Text("Tap the face to put it on", fontSize = 14.sp, color = Palette.muted)
+                    if (d.face == null) Text("${tap()} the face to put it on", fontSize = 14.sp, color = Palette.muted)
                 }
                 is DesignEditor.PatchDraft -> {
                     Header("Patch", Icons.patch, Palette.create, if (d.byEdges) count(d.edges.size, "edge", "edges").takeIf { d.edges.isNotEmpty() } else null)
                     Segmented(listOf("Sketch areas", "Fill edges"), if (d.byEdges) 1 else 0) { d.byEdges = it == 1; editor.draftChanged() }
                 }
-                is DesignEditor.StitchDraft -> Header("Stitch", Icons.patch, Palette.modify, bodiesLabel(d.bodies, "Tap the surfaces"))
+                is DesignEditor.StitchDraft -> Header("Stitch", Icons.patch, Palette.modify, bodiesLabel(d.bodies, "${tap()} the surfaces"))
                 is DesignEditor.ThickenDraft -> {
                     Header("Thicken", Icons.patch, Palette.modify, d.bodies.firstOrNull()?.let { editor.design.nameOf(it) })
                     Field(editor, d, "size", "Thickness", d.thickness, "mm", allowNegative = false) { d.thickness = it; editor.draftChanged() }
@@ -128,27 +140,67 @@ fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 
             }
             if (d is DesignEditor.BodyDraft && editor.picksBodies() === d) BodyPicks(editor, d)
             }
-            editor.panelProblem()?.let { Text(it, fontSize = 14.sp, color = Palette.orange) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val problem = editor.panelProblem()
+            problem?.let { Text(it, fontSize = 14.sp, color = Palette.orange) }
+            editor.panelNote()?.takeIf { it != problem }?.let { Text(it, fontSize = 14.sp, color = Palette.orange) }
+            if (!sizes.compact) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button("Cancel", Palette.raised, Palette.text, Modifier.weight(1f)) { editor.cancelPanel() }
                 Button("Done", Palette.mint, Palette.ink, Modifier.weight(1f)) { editor.confirmPanel() }
             }
         }
     }
 }
+    }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun HeaderButton(icon: ImageVector, tint: Color, tip: String, onClick: () -> Unit) {
+    androidx.compose.material3.TooltipBox(
+        positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(
+            androidx.compose.material3.TooltipAnchorPosition.Below,
+        ),
+        tooltip = { PlainTooltip { Text(tip) } },
+        state = androidx.compose.material3.rememberTooltipState(),
+    ) {
+        androidx.compose.material3.IconButton(onClick, Modifier.size(28.dp).focusProperties { canFocus = false }) {
+            Icon(icon, tip, Modifier.size(18.dp), tint = tint)
+        }
+    }
+}
+
+private data class HeaderData(val title: String, val icon: ImageVector, val tint: Color, val picked: String?)
+
+/** Where a panel's [Header] hands its content on the compact size, so the panel can keep it above the scrolling part. */
+private val LocalHeaderSink = androidx.compose.runtime.compositionLocalOf<androidx.compose.runtime.MutableState<HeaderData?>?> { null }
+
 internal fun Header(title: String, icon: ImageVector, tint: Color, picked: String?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(22.dp), tint = tint)
+    val sink = LocalHeaderSink.current
+    if (sink != null && LocalSizes.current.compact) {
+        val data = HeaderData(title, icon, tint, picked)
+        androidx.compose.runtime.SideEffect { if (sink.value != data) sink.value = data }
+        return
+    }
+    HeaderRow(HeaderData(title, icon, tint, picked), null)
+}
+
+@Composable
+private fun HeaderRow(h: HeaderData, editor: DesignEditor?) {
+        Icon(h.icon, null, Modifier.size(22.dp), tint = h.tint)
         Spacer(Modifier.width(10.dp))
-        Text(title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
-        if (picked != null) {
+        Text(h.title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
+        if (h.picked != null) {
             Surface(color = Color(0xFF3A2C24), contentColor = Color(0xFFFFB48C), shape = RoundedCornerShape(17.dp)) {
-                Text(picked, Modifier.padding(horizontal = 12.dp, vertical = 7.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(h.picked, Modifier.padding(horizontal = 12.dp, vertical = 7.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
+        if (editor != null) {
+            Spacer(Modifier.width(6.dp))
+            HeaderButton(Icons.check, Palette.mint, "Done (Enter)") { editor.confirmPanel() }
+            HeaderButton(Icons.close, Palette.muted, "Cancel (Esc)") { editor.cancelPanel() }
+        }
 }
 
 internal fun count(n: Int, one: String, many: String) = if (n == 1) "1 $one" else "$n $many"
@@ -386,10 +438,10 @@ private fun SnapFitSettings(editor: DesignEditor, d: DesignEditor.SnapFitDraft) 
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (l in listOf<String?>(null) + others) Surface(
             onClick = { d.catchIn = l; editor.draftChanged() },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(LocalSizes.current.chipCorner),
             color = if (d.catchIn == l) Palette.line else Palette.ground,
             contentColor = Palette.text,
-        ) { Text(l?.let { editor.bodyTitle(it) } ?: "Nothing", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 13.sp) }
+        ) { Text(l?.let { editor.bodyTitle(it) } ?: "Nothing", Modifier.padding(horizontal = 10.dp, vertical = LocalSizes.current.chipPad), fontSize = 13.sp) }
     }
     if (d.catchIn != null) Field(editor, d, "gap", "Gap", d.gap, "mm", allowNegative = false) { d.gap = it; editor.draftChanged() }
 }
@@ -407,10 +459,10 @@ private fun LipSettings(editor: DesignEditor, d: DesignEditor.LipDraft) {
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (l in listOf<String?>(null) + others) Surface(
             onClick = { d.lid = l; editor.draftChanged() },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(LocalSizes.current.chipCorner),
             color = if (d.lid == l) Palette.line else Palette.ground,
             contentColor = Palette.text,
-        ) { Text(l?.let { editor.bodyTitle(it) } ?: "Nothing", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 13.sp) }
+        ) { Text(l?.let { editor.bodyTitle(it) } ?: "Nothing", Modifier.padding(horizontal = 10.dp, vertical = LocalSizes.current.chipPad), fontSize = 13.sp) }
     }
     if (d.lid != null) Field(editor, d, "gap", "Gap", d.gap, "mm", allowNegative = false) { d.gap = it; editor.draftChanged() }
 }
@@ -491,10 +543,10 @@ private fun SizeChips(names: List<String>, picked: Int, onPick: (Int) -> Unit) {
         names.forEachIndexed { i, name ->
             Surface(
                 onClick = { onPick(i) },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(LocalSizes.current.chipCorner),
                 color = if (i == picked) Palette.line else Palette.ground,
                 contentColor = Palette.text,
-            ) { Text(name, Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 13.sp) }
+            ) { Text(name, Modifier.padding(horizontal = 10.dp, vertical = LocalSizes.current.chipPad), fontSize = 13.sp) }
         }
     }
 }
@@ -618,10 +670,10 @@ private fun BodyPicks(editor: DesignEditor, d: DesignEditor.BodyDraft) {
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (l in labels) Surface(
             onClick = { editor.toggleBody(l) },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(LocalSizes.current.chipCorner),
             color = if (l in d.bodies) Palette.line else Palette.ground,
             contentColor = Palette.text,
-        ) { Text(editor.bodyTitle(l), Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 13.sp) }
+        ) { Text(editor.bodyTitle(l), Modifier.padding(horizontal = 10.dp, vertical = LocalSizes.current.chipPad), fontSize = 13.sp) }
     }
 }
 
@@ -636,10 +688,10 @@ internal fun OnlyRow(editor: DesignEditor, d: DesignEditor.FeatureDraft) {
         @Composable
         fun pill(text: String, on: Boolean, onClick: () -> Unit) = Surface(
             onClick = onClick,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(LocalSizes.current.chipCorner),
             color = if (on) Palette.line else Palette.ground,
             contentColor = Palette.text,
-        ) { Text(text, Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 13.sp) }
+        ) { Text(text, Modifier.padding(horizontal = 10.dp, vertical = LocalSizes.current.chipPad), fontSize = 13.sp) }
         pill("Any it reaches", d.only.isEmpty()) { d.only = emptyList(); editor.draftChanged() }
         for (l in labels) pill(editor.bodyTitle(l), l in d.only) {
             d.only = if (l in d.only) d.only - l else d.only + l
@@ -716,8 +768,8 @@ fun NumberRow(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.width(80.dp), fontSize = 14.sp, color = Palette.muted)
         Row(
-            Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp))
-                .background(if (bad) Color(0xFF3A2C24) else Palette.ground).padding(horizontal = 14.dp),
+            Modifier.weight(1f).height(sizes.field).clip(RoundedCornerShape(sizes.corner))
+                .background(if (bad) Color(0xFF3A2C24) else Palette.ground).padding(horizontal = if (sizes.compact) 10.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             com.rm.parrotmetric.ui.NumberField(
@@ -731,7 +783,7 @@ fun NumberRow(
                         focused = it.isFocused
                         link.focused = it.isFocused
                     },
-                textStyle = TextStyle(color = Palette.text, fontSize = 19.sp, fontFamily = FontFamily.Monospace),
+                textStyle = TextStyle(color = Palette.text, fontSize = sizes.fieldText, fontFamily = FontFamily.Monospace),
                 onDone = { apply(); if (!bad) onDone?.invoke() },
             )
             Text(unit, fontSize = 14.sp, color = Palette.muted)
@@ -740,6 +792,7 @@ fun NumberRow(
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        val sizes = LocalSizes.current
 @Composable
 fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     // More than fit across: they wrap onto more lines.
@@ -748,24 +801,24 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
             options.forEachIndexed { i, label ->
                 Surface(
                     onClick = { onSelect(i) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(LocalSizes.current.chipCorner),
                     color = if (i == selected) Palette.line else Palette.ground,
                     contentColor = if (i == selected) Palette.text else Palette.muted,
-                ) { Text(label, Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontSize = 13.sp, maxLines = 1) }
+                ) { Text(label, Modifier.padding(horizontal = 10.dp, vertical = LocalSizes.current.chipPad), fontSize = 13.sp, maxLines = 1) }
             }
         }
         return
     }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.ground).padding(3.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(LocalSizes.current.corner)).background(Palette.ground).padding(3.dp)) {
         options.forEachIndexed { i, label ->
             Surface(
                 onClick = { onSelect(i) },
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(11.dp),
+                shape = RoundedCornerShape(LocalSizes.current.chipCorner - 1.dp),
                 color = if (i == selected) Palette.line else Color.Transparent,
                 contentColor = if (i == selected) Palette.text else Palette.muted,
             ) {
-                Box(Modifier.height(34.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(LocalSizes.current.segment), contentAlignment = Alignment.Center) {
                     Text(label, fontSize = 13.sp, fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
                 }
             }
@@ -775,14 +828,15 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 private fun Button(label: String, colour: Color, text: Color, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = modifier.height(50.dp), shape = RoundedCornerShape(18.dp), color = colour, contentColor = text) {
+    Surface(onClick = onClick, modifier = modifier.height(LocalSizes.current.button), shape = RoundedCornerShape(18.dp), color = colour, contentColor = text) {
         Box(contentAlignment = Alignment.Center) { Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
 @Composable
 internal fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+    val sizes = LocalSizes.current
+    Row(Modifier.fillMaxWidth().height(sizes.row), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), fontSize = 14.sp, color = Palette.text)
         androidx.compose.material3.Switch(
             checked = on,
@@ -811,6 +865,7 @@ internal fun FaceSettings(editor: DesignEditor, d: DesignEditor.FaceDraft) {
     Header(d.tool.title, icon, Palette.modify, if (d.faces.isEmpty()) null else count(d.faces.size, "face", "faces"))
     when (d.tool) {
         DesignEditor.FaceTool.Draft -> {
+            modifier = if (sizes.compact) Modifier.scale(0.75f) else Modifier,
             Segmented(listOf("Faces to tilt", "Pivot face"), if (d.pickingPivot) 1 else 0) { d.pickingPivot = it == 1 }
             Field(editor, d, "size", "Angle", d.size, "°", allowNegative = true) { d.size = it; editor.draftChanged() }
         }
@@ -1096,7 +1151,7 @@ internal fun SplitSettings(editor: DesignEditor, d: DesignEditor.SplitDraft) {
     Header(if (d.keep == 0 || d.byBody) "Split" else "Plane cut", Icons.cut, Palette.modify, d.bodies.firstOrNull())
     Segmented(listOf("By a plane", "By a body"), if (d.byBody) 1 else 0) { d.byBody = it == 1; editor.draftChanged() }
     if (d.byBody) {
-        Text(d.bodies.getOrNull(1)?.let { "By ${editor.design.nameOf(it)}" } ?: "Tap the body to split it by", fontSize = 14.sp, color = Palette.muted)
+        Text(d.bodies.getOrNull(1)?.let { "By ${editor.design.nameOf(it)}" } ?: "${tap()} the body to split it by", fontSize = 14.sp, color = Palette.muted)
         Segmented(listOf("Keep both", "Keep outside", "Keep inside"), d.keep) { d.keep = it; editor.draftChanged() }
     } else {
         PlaneRow(d, d.plane) { d.plane = it; editor.draftChanged() }

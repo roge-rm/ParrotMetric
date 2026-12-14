@@ -289,7 +289,7 @@ private fun BarGroup(label: String, icon: ImageVector, actions: List<SketchActio
         }
         androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Palette.raised) {
             for (a in actions) {
-                androidx.compose.material3.DropdownMenuItem(
+                com.rm.parrotmetric.ui.MenuRow(
                     { Text(a.label, fontWeight = if (a.active) FontWeight.SemiBold else FontWeight.Normal) },
                     onClick = { open = false; a.run?.invoke() },
                     enabled = a.run != null,

@@ -310,6 +310,7 @@ private fun WebApp() {
         design = app.design,
         actions = app.actions,
         seeThrough = true,
+        pointer = true,
         startIcon = full?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it) },
     )
     LaunchSplash(full?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it) })
