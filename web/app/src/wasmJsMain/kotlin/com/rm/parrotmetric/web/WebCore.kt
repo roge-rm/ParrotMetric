@@ -1018,4 +1018,12 @@ object WebCore : NativeCore {
         val args = Args()
         return call(117, args).ints()!!
     }
+
+    override fun handlePlace(body: Long, name: String, edge: Boolean): DoubleArray? {
+        val args = Args()
+        args.long(body)
+        args.string(name)
+        args.boolean(edge)
+        return call(118, args).doubles()
+    }
 }

@@ -199,6 +199,8 @@ interface NativeCore {
     fun faceEdges(faces: Array<String>): Array<String>
     /** Adds the edges running on smoothly from each selected edge; selection counts as tap gives them. */
     fun chainSelection(): IntArray
+    /** Where a drag handle goes on a named face or edge: a point, then the face's outward normal or the way across the face beside the edge. */
+    fun handlePlace(body: Long, name: String, edge: Boolean): DoubleArray?
 }
 
 /** File formats, by the numbers the core uses. */

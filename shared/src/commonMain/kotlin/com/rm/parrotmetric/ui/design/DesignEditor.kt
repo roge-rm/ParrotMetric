@@ -2084,6 +2084,17 @@ class DesignEditor(
         }
     }
 
+    /** Where a drag handle goes on a named face or edge of a shown body (see Kernel.handlePlace), or null. */
+    fun handlePlace(name: String, edge: Boolean): DoubleArray? = shownBodies.firstNotNullOfOrNull {
+        try { kernel.handlePlace(it.handle, name, edge) } catch (e: RuntimeException) { null }
+    }
+
+    /** The box round a body: x, y, z low, then high; null if it can't be had. */
+    fun boxOf(label: String): DoubleArray? {
+        val b = allBodies().firstOrNull { it.label == label } ?: return null
+        return try { kernel.bounds(b.handle).takeIf { it.size >= 6 } } catch (e: RuntimeException) { null }
+    }
+
     /** The open panel picks whole bodies, which can be picked by name too. */
     fun picksBodies(): BodyDraft? = (panel as? BodyDraft)?.takeIf { (it as? PatternDraft)?.byFeatures != true && (it as? MirrorDraft)?.byFeatures != true }
 

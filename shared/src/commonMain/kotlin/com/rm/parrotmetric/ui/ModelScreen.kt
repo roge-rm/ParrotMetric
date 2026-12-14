@@ -473,6 +473,13 @@ fun ModelScreen(
                 com.rm.parrotmetric.ui.drawing.DrawingScreen(design, state.title, actions)
                 return@BoxWithConstraints
             }
+            // The open panel's drag handle, over the view and under the panels.
+            if (sketch == null && sculpt == null && design.panel != null) state.camera?.let {
+                com.rm.parrotmetric.ui.design.DragHandleLayer(design, it, touch = !pointer) {
+                    focus.requestFocus()
+                    strayNumber = false
+                }
+            }
             androidx.compose.runtime.CompositionLocalProvider(LocalFieldChain provides chain, LocalKeyboard provides keyboard, LocalNumberPad provides !keyboard) {
             state.menu?.let { at -> SelectionMenu(at, context, actions::closeMenu) }
             if (sculpt != null) {

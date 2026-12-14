@@ -125,6 +125,8 @@ interface Kernel {
     fun shapeOf(body: Long, name: String, edge: Boolean): DoubleArray? = null
     /** The point a fraction t along a named edge, then the edge's direction there; null if the body hasn't got it. */
     fun alongEdge(body: Long, name: String, t: Double): DoubleArray? = null
+    /** Where a drag handle goes on a named face or edge: a point, then the face's outward normal or the way across the face beside the edge, into it. */
+    fun handlePlace(body: Long, name: String, edge: Boolean): DoubleArray? = null
     /** Sketch areas swept along a path. */
     fun sweep(id: Int, plane: SketchPlane, curves: List<ProfileCurve>, regions: List<RegionRef>, path: KernelPath): Long
     /** A round tube along a path; hollow when inner (a diameter) is more than 0. */

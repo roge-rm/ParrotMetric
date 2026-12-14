@@ -122,6 +122,7 @@ JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_selectBody(JNIEnv*, jo
 JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_menuPick(JNIEnv*, jobject, jfloat, jfloat);
 JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_faceEdges(JNIEnv*, jobject, jobjectArray);
 JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_chainSelection(JNIEnv*, jobject);
+JNIEXPORT jdoubleArray JNICALL Java_com_rm_parrotmetric_Core_handlePlace(JNIEnv*, jobject, jlong, jstring, jboolean);
 }
 
 namespace pmweb {
@@ -1111,6 +1112,14 @@ void dispatch(int call, Reader& in, Writer& out, JNIEnv* env) {
         }
         case 117: {  // chainSelection
             auto r = Java_com_rm_parrotmetric_Core_chainSelection(env, nullptr);
+            if (!failed()) out.put(r);
+            break;
+        }
+        case 118: {  // handlePlace
+            auto a0 = in.i64();
+            auto a1 = in.string();
+            auto a2 = in.boolean();
+            auto r = Java_com_rm_parrotmetric_Core_handlePlace(env, nullptr, a0, a1, a2);
             if (!failed()) out.put(r);
             break;
         }

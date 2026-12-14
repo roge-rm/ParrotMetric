@@ -154,4 +154,5 @@ object Core : NativeCore {
     override external fun menuPick(x: Float, y: Float): IntArray
     override external fun faceEdges(faces: Array<String>): Array<String>
     override external fun chainSelection(): IntArray
+    override external fun handlePlace(body: Long, name: String, edge: Boolean): DoubleArray?
 }

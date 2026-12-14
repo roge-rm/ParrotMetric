@@ -61,7 +61,7 @@ class PlaneProjection(private val camera: CameraState, val plane: SketchPlane) {
         return kotlin.math.hypot(b.first - a.first, b.second - a.second) / 100
     }
 
-    private companion object {
+    internal companion object {
         /** Inverse of a column-major 4x4 matrix, or null if it has none. */
         fun invert(a: DoubleArray): DoubleArray? {
             val n = 4

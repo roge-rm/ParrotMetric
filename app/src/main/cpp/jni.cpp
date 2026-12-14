@@ -6,6 +6,12 @@
 
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepClass_FaceClassifier.hxx>
+#include <BRepGProp_Face.hxx>
+#include <GeomAPI_ProjectPointOnSurf.hxx>
+#include <Geom2d_Curve.hxx>
+#include <TopExp.hxx>
+#include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
 #include <BRepTools.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepGProp.hxx>
@@ -668,6 +674,112 @@ JNIEXPORT jdoubleArray JNICALL Java_com_rm_parrotmetric_Core_alongEdge(JNIEnv* e
         }
         return nullptr;
     } catch (const std::exception&) {
+        return nullptr;
+    }
+}
+
+/** A face's point at (u, v) and its outward normal there, or nothing if the normal can't be had. */
+static std::optional<std::array<double, 6>> facePointAt(const TopoDS_Face& f, double u, double v) {
+    BRepGProp_Face gf(f);
+    gp_Pnt p;
+    gp_Vec n;
+    gf.Normal(u, v, p, n);
+    if (n.Magnitude() < 1e-12) return std::nullopt;
+    n.Normalize();
+    return std::array<double, 6>{p.X(), p.Y(), p.Z(), n.X(), n.Y(), n.Z()};
+}
+
+/** A point on a face near its centre of mass, and its outward normal there. */
+static std::optional<std::array<double, 6>> faceHandle(const TopoDS_Face& f) {
+    double u0, u1, v0, v1;
+    BRepTools::UVBounds(f, u0, u1, v0, v1);
+    GProp_GProps props;
+    BRepGProp::SurfaceProperties(f, props);
+    gp_Pnt c = props.CentreOfMass();
+    auto inside = [&](double u, double v) {
+        BRepClass_FaceClassifier k(f, gp_Pnt2d(u, v), 1e-7);
+        return k.State() == TopAbs_IN || k.State() == TopAbs_ON;
+    };
+    GeomAPI_ProjectPointOnSurf proj(c, BRep_Tool::Surface(f));
+    if (proj.NbPoints() > 0) {
+        double u, v;
+        proj.LowerDistanceParameters(u, v);
+        if (inside(u, v)) return facePointAt(f, u, v);
+    }
+    // The centre is off the face (a ring, say): the nearest of a grid of points that are on it.
+    BRepAdaptor_Surface s(f);
+    std::optional<std::pair<double, double>> best;
+    double bestGap = 0;
+    for (int i = 0; i <= 8; i++) for (int j = 0; j <= 8; j++) {
+        double u = u0 + (u1 - u0) * (i + 0.5) / 9.5, v = v0 + (v1 - v0) * (j + 0.5) / 9.5;
+        if (!inside(u, v)) continue;
+        double gap = s.Value(u, v).Distance(c);
+        if (!best || gap < bestGap) { best = std::make_pair(u, v); bestGap = gap; }
+    }
+    if (!best) return facePointAt(f, (u0 + u1) / 2, (v0 + v1) / 2);
+    return facePointAt(f, best->first, best->second);
+}
+
+/** An edge's middle and the way across the first face beside it, into that face. */
+static std::optional<std::array<double, 6>> edgeHandle(const pm::NamedShape& s, const std::string& name) {
+    TopTools_IndexedDataMapOfShapeListOfShape faces;
+    TopExp::MapShapesAndAncestors(s.shape, TopAbs_EDGE, TopAbs_FACE, faces);
+    for (const auto& e : s.findEdges(name)) {
+        int i = faces.FindIndex(e);
+        if (i == 0) continue;
+        for (const TopoDS_Shape& face : faces(i)) {
+            TopoDS_Face f = TopoDS::Face(face);
+            double a, b;
+            Handle(Geom2d_Curve) pc = BRep_Tool::CurveOnSurface(e, f, a, b);
+            if (pc.IsNull()) continue;
+            gp_Pnt2d uv;
+            gp_Vec2d d;
+            pc->D1((a + b) / 2, uv, d);
+            if (d.Magnitude() < 1e-12) continue;
+            BRepAdaptor_Surface sf(f);
+            gp_Pnt p;
+            gp_Vec su, sv;
+            sf.D1(uv.X(), uv.Y(), p, su, sv);
+            gp_Vec2d side(-d.Y(), d.X());
+            gp_Vec across = su * side.X() + sv * side.Y();
+            double len = across.Magnitude();
+            if (len < 1e-12) continue;
+            // A step of 0.01 mm each way, to see which side the face is on.
+            double h = 0.01 / len;
+            BRepClass_FaceClassifier ahead(f, gp_Pnt2d(uv.X() + side.X() * h, uv.Y() + side.Y() * h), 1e-7);
+            if (ahead.State() != TopAbs_IN) {
+                BRepClass_FaceClassifier behind(f, gp_Pnt2d(uv.X() - side.X() * h, uv.Y() - side.Y() * h), 1e-7);
+                if (behind.State() != TopAbs_IN) continue;
+                across.Reverse();
+            }
+            across.Normalize();
+            return std::array<double, 6>{p.X(), p.Y(), p.Z(), across.X(), across.Y(), across.Z()};
+        }
+    }
+    return std::nullopt;
+}
+
+/**
+ * Where a drag handle goes on a named face or edge: a point, then a direction.
+ * A face gives a point near its middle and its outward normal; an edge its
+ * middle and the way across the first face beside it. Null if it hasn't got it.
+ */
+JNIEXPORT jdoubleArray JNICALL Java_com_rm_parrotmetric_Core_handlePlace(JNIEnv* env, jobject, jlong body, jstring name, jboolean edge) {
+    const char* c = env->GetStringUTFChars(name, nullptr);
+    std::string n(c);
+    env->ReleaseStringUTFChars(name, c);
+    try {
+        std::unique_lock<std::mutex> g(lock);
+        pm::NamedShape s = solidOf(body);
+        g.unlock();
+        std::optional<std::array<double, 6>> place;
+        if (edge) place = edgeHandle(s, n);
+        else for (const auto& f : s.findFaces(n)) if ((place = faceHandle(f))) break;
+        if (!place) return nullptr;
+        jdoubleArray out = env->NewDoubleArray(6);
+        env->SetDoubleArrayRegion(out, 0, 6, place->data());
+        return out;
+    } catch (...) {
         return nullptr;
     }
 }

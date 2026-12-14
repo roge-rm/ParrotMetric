@@ -209,6 +209,7 @@ class CoreKernel(private val core: NativeCore) : Kernel {
     override fun corner(body: Long, name: String) = core.corner(body, name)?.let { Vec3(it[0], it[1], it[2]) }
     override fun shapeOf(body: Long, name: String, edge: Boolean) = core.shapeOf(body, name, edge)
     override fun alongEdge(body: Long, name: String, t: Double) = core.alongEdge(body, name, t)
+    override fun handlePlace(body: Long, name: String, edge: Boolean) = core.handlePlace(body, name, edge)
     override fun signature(body: Long, name: String, edge: Boolean) = core.signature(body, name, edge)
     override fun relocate(body: Long, signature: DoubleArray) = core.relocate(body, signature)
     override fun retain(body: Long) = core.retain(body)
