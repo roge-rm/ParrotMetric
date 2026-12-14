@@ -843,6 +843,9 @@ class AppController(
             }
             newSketch = null
             state = state.copy(sketch = null)
+            // Back to the view from before the sketch, if there's a model to look at.
+            viewBeforeSketch?.let { v -> if (design.built?.bodies?.isNotEmpty() == true) gl { core.setView(v) } }
+            viewBeforeSketch = null
         }
 
         override fun setLayout(mode: LayoutMode) {
@@ -965,8 +968,13 @@ class AppController(
         if (ref is PlaneRef.OnFace) ({ design.outlineOf(ref, plane)?.let { com.rm.parrotmetric.sketch.ProjectedOutline(it, false, emptyList()) } })
         else ({ design.sectionThrough(plane)?.let { com.rm.parrotmetric.sketch.ProjectedOutline(it, true, design.shownLabels()) } })
 
+    /** The camera as it was when the sketch opened (see NativeCore.currentView). */
+    private var viewBeforeSketch: FloatArray? = null
+
     private fun openSketch(editor: SketchEditor) {
         core.clearSelection()
+        // Kept from the first sketch if another opens straight from it.
+        if (state.sketch == null) viewBeforeSketch = core.currentView()
         val (yaw, pitch) = viewOf(editor.plane)
         gl { core.viewFrom(yaw, pitch) }
         state = state.copy(sketch = editor, selectedFaces = 0, selectedEdges = 0, selectedAreas = 0)

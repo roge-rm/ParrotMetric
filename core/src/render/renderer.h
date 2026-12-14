@@ -231,6 +231,8 @@ private:
 
     // Camera. Z is up, as on a print bed; the camera orbits target_.
     float centre_[3] = {0, 0, 0};
+    float boxLo_[3] = {0, 0, 0}, boxHi_[3] = {0, 0, 0};  // The box round what was shown last.
+    bool hasBox_ = false;
     // An empty design is framed for a part about 80 mm across, a usual size for a print.
     float radius_ = 40;
     float target_[3] = {0, 0, 0};

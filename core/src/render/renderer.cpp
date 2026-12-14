@@ -1,4 +1,5 @@
 #include "render/renderer.h"
+#include "render/view_fit.h"
 
 #include "render/gl.h"
 #include "sculpt/sculpt.h"
@@ -397,6 +398,7 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit) {
         std::vector<float> corners{box[0], box[1], box[2], box[3], box[4], box[5]};
         take(corners);
     }
+    bool frameGrown = false;
     if (any) {
         float d2 = 0;
         for (int k = 0; k < 3; ++k) {
@@ -404,11 +406,24 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit) {
             d2 += (hi[k] - lo[k]) * (hi[k] - lo[k]);
         }
         radius_ = std::max(std::sqrt(d2) * 0.5f, 0.1f);
+        // A model that grows past the view is framed; one still in view, or one that didn't grow, stays put.
+        if (hasBox_ && !refit && pm::boxGrew(lo, hi, boxLo_, boxHi_)) {
+            float vp[16], normal[9];
+            camera(vp, normal);
+            float w = float(width_), h = float(height_);
+            float margin = 0.03f;
+            frameGrown = !pm::boxInView(vp, lo, hi, -1 + 2 * covered_[0] / w + margin, -1 + 2 * covered_[3] / h + margin,
+                                        1 - 2 * covered_[2] / w - margin, 1 - 2 * covered_[1] / h - margin);
+        }
+        std::copy(lo, lo + 3, boxLo_);
+        std::copy(hi, hi + 3, boxHi_);
+        hasBox_ = true;
     } else {
         centre_[0] = centre_[1] = centre_[2] = 0;
         radius_ = 40;
+        hasBox_ = false;
     }
-    if (refit) fit();
+    if (refit || frameGrown) fit();
 }
 
 void Renderer::setSelection(const std::vector<Pick>& selection) {

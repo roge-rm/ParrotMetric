@@ -120,7 +120,7 @@ target_link_libraries(pmcore PUBLIC manifold ${PM_ZLIB}
 
 if(PM_TESTS)
     add_subdirectory(${third_party}/catch2 ${CMAKE_BINARY_DIR}/catch2 EXCLUDE_FROM_ALL)
-    add_executable(pmcore_tests tests/stl_test.cpp tests/mesh_body_test.cpp tests/solid_test.cpp tests/exchange_test.cpp tests/display_test.cpp tests/regions_test.cpp tests/operations_test.cpp tests/mesh_formats_test.cpp tests/repair_test.cpp tests/views_test.cpp tests/sculpt_test.cpp)
+    add_executable(pmcore_tests tests/stl_test.cpp tests/mesh_body_test.cpp tests/solid_test.cpp tests/exchange_test.cpp tests/display_test.cpp tests/regions_test.cpp tests/operations_test.cpp tests/mesh_formats_test.cpp tests/repair_test.cpp tests/views_test.cpp tests/sculpt_test.cpp tests/view_fit_test.cpp)
     target_link_libraries(pmcore_tests PRIVATE pmcore Catch2::Catch2WithMain)
     target_compile_definitions(pmcore_tests PRIVATE PM_SOURCE_DIR="${CMAKE_CURRENT_LIST_DIR}")
     include(CTest)
