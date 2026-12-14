@@ -342,6 +342,7 @@ fun ModelScreen(
             if (finder || keyList || state.screen != AppScreen.Model) return@onPreviewKeyEvent false
             when {
                 name == "Ctrl+Enter" && sketch != null -> { actions.finishSketch(); true }
+                name == "Ctrl+Enter" && design.panel != null -> { focus.requestFocus(); design.confirmPanel(); true }
                 name == "Enter" && sketch != null -> when {
                     sketch.editing != null || sketch.textEdit != null -> false
                     // In a size field, Enter sets the sizes.
@@ -351,12 +352,17 @@ fun ModelScreen(
                     strayNumber -> { strayNumber = false; true }
                     // Something else has the keys, such as a menu.
                     !screenFocused -> false
-                    else -> { actions.finishSketch(); true }
+                    // Nothing is being drawn: Ctrl+Enter finishes the sketch, Enter doesn't.
+                    else -> true
                 }
                 name == "Enter" && design.panel != null -> {
-                    // Focus leaving a field applies what was typed in it.
-                    focus.requestFocus()
-                    design.confirmPanel()
+                    // Typed into a field: Enter applies it and the panel stays. Otherwise Enter is Done.
+                    val typed = chain.focusedField()?.takeIf { it.pending() }
+                    if (typed != null) typed.apply()
+                    else {
+                        focus.requestFocus()
+                        design.confirmPanel()
+                    }
                     true
                 }
                 name == "Tab" || name == "Shift+Tab" -> {
@@ -570,6 +576,16 @@ fun ModelScreen(
             }
             if (finder) ToolFinder(shortcuts) { finder = false }
             if (keyList) KeyList(shortcuts) { keyList = false }
+            design.leaving?.let { go ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { design.leaving = null },
+                    title = { Text("Drop the open step?") },
+                    text = { Text("It isn't ready to keep yet.") },
+                    confirmButton = { TextButton(onClick = { design.leaving = null; design.cancelPanel(); go() }) { Text("Drop it", color = Palette.orange) } },
+                    dismissButton = { TextButton(onClick = { design.leaving = null }) { Text("Keep editing", color = Palette.mint) } },
+                    containerColor = Palette.raised,
+                )
+            }
             }
         }
     }
@@ -829,9 +845,9 @@ private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: Hist
                 { Text("Save as DXF…") },
                 onClick = { menu = false; design.sketchDxf(entry.id)?.let { text -> actions.saveFile("${entry.name}.dxf") { text.encodeToByteArray() } } },
             )
-            MenuRow({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.rollTo(index) })
-            MenuRow({ Text(if (entry.off) "Turn on" else "Turn off") }, onClick = { menu = false; design.setOff(entry.id, !entry.off) })
-            MenuRow({ Text("Delete") }, onClick = { menu = false; design.delete(entry.id) })
+            MenuRow({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.leavePanel { design.rollTo(index) } })
+            MenuRow({ Text(if (entry.off) "Turn on" else "Turn off") }, onClick = { menu = false; design.leavePanel { design.setOff(entry.id, !entry.off) } })
+            MenuRow({ Text("Delete") }, onClick = { menu = false; design.leavePanel { design.delete(entry.id) } })
         }
     }
 }
@@ -841,7 +857,7 @@ private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: Hist
 private fun Marker(design: DesignEditor, total: Int) {
     Box(
         Modifier.width(18.dp).height(40.dp).clip(RoundedCornerShape(6.dp))
-            .combinedClickableCompat { if (design.design.marker < total) design.rollTo(total - 1) },
+            .combinedClickableCompat { if (design.design.marker < total) design.leavePanel { design.rollTo(total - 1) } },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.width(6.dp).height(38.dp).clip(RoundedCornerShape(3.dp)).background(Palette.orange))

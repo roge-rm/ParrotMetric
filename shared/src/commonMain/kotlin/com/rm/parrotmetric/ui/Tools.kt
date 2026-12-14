@@ -162,6 +162,7 @@ object Tools {
     fun run(tool: ToolDef, context: ToolContext) {
         if (!tool.enabled(context)) return
         context.design.lastTool = tool.id
-        tool.run(context)
+        // An open panel is kept first, or asked about.
+        context.design.leavePanel { tool.run(context) }
     }
 }

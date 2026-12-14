@@ -213,7 +213,8 @@ fun drawingShortcuts(state: com.rm.parrotmetric.ui.drawing.DrawingState, editor:
 /** Keys that aren't shortcuts of their own, for the key list. */
 private val general = listOf(
     "Esc or Backspace" to "Cancel, close or go back",
-    "Enter" to "Done; in a sketch, end the line, then finish",
+    "Enter" to "In a panel, apply the field, then Done; in a sketch, end the line",
+    "Ctrl+Enter" to "Done in a panel, finish the sketch",
     "Tab" to "Next field, or next size while drawing",
     "Digits" to "Type into the panel's first field, or a size while drawing",
     "Alt" to "Works as Ctrl",

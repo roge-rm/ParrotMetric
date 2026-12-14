@@ -855,7 +855,9 @@ class AppController(
             state = state.copy(menu = null)
         }
 
-        override fun openHistory(id: Int) {
+        override fun openHistory(id: Int) = design.leavePanel { openStep(id) }
+
+        private fun openStep(id: Int) {
             val f = design.design.feature(id)
             if (f is SketchFeature) {
                 val plane = design.planeOf(f) ?: return

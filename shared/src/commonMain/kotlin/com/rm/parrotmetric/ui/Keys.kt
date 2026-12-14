@@ -76,6 +76,9 @@ fun startsNumber(c: Char) = c.isDigit() || c == '.' || c == '-'
 class FieldChain {
     class Field(val focus: FocusRequester, val start: (Char) -> Unit) {
         var focused = false
+        /** Whether something was typed in it that Enter hasn't applied, and what Enter does with that. */
+        var pending: () -> Boolean = { false }
+        var apply: () -> Unit = {}
         var y = 0f
         var x = 0f
     }
@@ -89,6 +92,7 @@ class FieldChain {
 
     val any get() = fields.isNotEmpty()
     val focused get() = fields.any { it.focused }
+    fun focusedField() = fields.firstOrNull { it.focused }
 
     /** Starts the first field with [c] typed into it. False if there's none. */
     fun startFirst(c: Char): Boolean {

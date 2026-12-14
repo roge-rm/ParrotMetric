@@ -706,10 +706,22 @@ internal fun Field(
     editor: DesignEditor, d: DesignEditor.FeatureDraft, key: String, label: String, value: Double, unit: String,
     allowNegative: Boolean, onChange: (Double) -> Unit,
 ) {
-    NumberRow(label, value, unit, allowNegative, d.exprs[key], editor.names()) { v, text ->
-        if (text != null && com.rm.parrotmetric.sketch.Expression.usesNames(text)) d.exprs[key] = text else d.exprs.remove(key)
+    fun set(v: Double, expression: String?) {
+        if (expression != null) d.exprs[key] = expression else d.exprs.remove(key)
         onChange(v)
     }
+    NumberRow(label, value, unit, allowNegative, d.exprs[key], editor.names(), panel = editor) { v, text ->
+        val was = d.exprs[key]
+        val now = text?.takeIf { Expression.usesNames(it) }
+        editor.panelHistory.record(d, key, { set(value, was) }, { set(v, now) })
+        set(v, now)
+    }
+}
+
+/** The last text a preview sent into a draft, so the field keeps it while the draft's value comes back. */
+private class Kept {
+    var sent: Double? = null
+    var text: TextFieldValue = TextFieldValue()
 }
 
 /** A labelled number field that takes sums and units, applied on Done from the keyboard or when it loses focus. */
@@ -723,13 +735,24 @@ fun NumberRow(
     label: String, value: Double, unit: String, allowNegative: Boolean, expression: String?, names: Map<String, Double>,
     /** What Enter does once the number is in, where the field isn't in a panel. */
     onDone: (() -> Unit)? = null,
+    /** The editor of the panel the field is in: its typing is previewed, and Done and Enter apply it. */
+    panel: DesignEditor? = null,
     onChange: (Double, String?) -> Unit,
 ) {
     fun text(v: Double): String {
         val r = round(v * 1000) / 1000
         return if (r == floor(r)) r.toLong().toString() else r.toString()
     }
-    var field by remember(value, expression) { mutableStateOf(TextFieldValue(expression ?: text(value))) }
+    // What a preview put into the draft: its value comes back as the new [value] and the text stays as typed.
+    val kept = remember { Kept() }
+    var field by remember(value, expression) {
+        val k = kept.takeIf { panel != null && it.sent == value }?.text
+        kept.sent = null
+        mutableStateOf(k ?: TextFieldValue(expression ?: text(value)))
+    }
+    kept.text = field
+    // Typed into since it got focus or since Enter applied it.
+    var edited by remember { mutableStateOf(false) }
     var bad by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     // Started by a typed digit: keep what was typed in place of selecting it all.
@@ -744,6 +767,7 @@ fun NumberRow(
     val link = remember {
         com.rm.parrotmetric.ui.FieldChain.Field(focus) { c ->
             started = true
+            edited = true
             setField.value(TextFieldValue(c.toString(), TextRange(1)))
             starts++
         }
@@ -763,7 +787,30 @@ fun NumberRow(
     fun apply() {
         val v = Expression.evaluate(field.text, names)
         bad = v == null || (!allowNegative && v <= 0)
-        if (!bad && (v != value || field.text != (expression ?: text(value)))) onChange(v!!, field.text)
+        if (!bad && (v != value || field.text != (expression ?: text(value)))) {
+            kept.sent = v
+            onChange(v!!, field.text)
+        }
+    }
+    // The editor can apply what's typed (Done, leaving the panel) without the field losing focus.
+    val applyNow = androidx.compose.runtime.rememberUpdatedState { if (edited) { edited = false; apply() } }
+    val hook = remember { DesignEditor.FieldHook { applyNow.value() } }
+    if (panel != null) DisposableEffect(panel) {
+        panel.addField(hook)
+        onDispose { panel.removeField(hook) }
+    }
+    link.pending = { edited }
+    link.apply = { edited = false; apply() }
+    // Typed values show after a short pause, when they make sense; nothing happens while the text doesn't parse.
+    val previewNow = androidx.compose.runtime.rememberUpdatedState {
+        val v = Expression.evaluate(field.text, names)
+        if (v != null && (allowNegative || v > 0)) apply()
+    }
+    if (panel != null) LaunchedEffect(field.text, focused) {
+        if (focused && edited) {
+            delay(300)
+            previewNow.value()
+        }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         val sizes = LocalSizes.current
@@ -775,12 +822,17 @@ fun NumberRow(
         ) {
             com.rm.parrotmetric.ui.NumberField(
                 field,
-                onValueChange = { field = it },
+                onValueChange = { if (it.text != field.text) edited = true; field = it },
                 modifier = Modifier.weight(1f),
                 fieldModifier = Modifier.typing().focusRequester(focus)
                     .onGloballyPositioned { val at = it.positionInRoot(); link.x = at.x; link.y = at.y }
                     .onFocusChanged {
-                        if (focused && !it.isFocused) apply()
+                        if (focused && !it.isFocused) {
+                            if (edited) apply()
+                            edited = false
+                            kept.sent = null
+                        }
+                        if (it.isFocused && !focused && !started) edited = false
                         focused = it.isFocused
                         link.focused = it.isFocused
                     },

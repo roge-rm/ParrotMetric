@@ -167,8 +167,9 @@ class DesignEditor(
 
     private val undoStack = ArrayDeque<Design.Snapshot>()
     private val redoStack = ArrayDeque<Design.Snapshot>()
-    val canUndo get() = version >= 0 && undoStack.isNotEmpty() && panel == null
-    val canRedo get() = version >= 0 && redoStack.isNotEmpty() && panel == null
+    // With a panel open, undo and redo work on the panel's own value edits, never the design.
+    val canUndo get() = panel?.let { panelHistory.canUndo(it) } ?: (version >= 0 && undoStack.isNotEmpty())
+    val canRedo get() = panel?.let { panelHistory.canRedo(it) } ?: (version >= 0 && redoStack.isNotEmpty())
 
     fun history(): List<HistoryEntry> {
         val errors = built?.errors ?: emptyMap()
@@ -486,6 +487,7 @@ class DesignEditor(
     }
 
     fun undo() {
+        panel?.let { panelHistory.undo(it); return }
         val s = undoStack.removeLastOrNull() ?: return
         redoStack.addLast(design.snapshot())
         design.restore(s)
@@ -493,6 +495,7 @@ class DesignEditor(
     }
 
     fun redo() {
+        panel?.let { panelHistory.redo(it); return }
         val s = redoStack.removeLastOrNull() ?: return
         undoStack.addLast(design.snapshot())
         design.restore(s)
@@ -2019,6 +2022,33 @@ class DesignEditor(
         rebuild()
     }
 
+    /** The open panel's value edits, for undo and redo inside it. */
+    val panelHistory = PanelHistory()
+
+    /** What a panel's number field can do for the editor: put in what's typed but not yet applied. */
+    class FieldHook(val applyTyped: () -> Unit)
+
+    private val fieldHooks = mutableListOf<FieldHook>()
+    fun addField(h: FieldHook) { fieldHooks += h }
+    fun removeField(h: FieldHook) { fieldHooks -= h }
+
+    /** Puts what's been typed into the panel's fields into the draft; they otherwise apply when they lose focus. */
+    fun applyTypedFields() = fieldHooks.toList().forEach { it.applyTyped() }
+
+    /** Set while asking whether to keep an open panel that isn't ready: what to do once it's dropped. */
+    var leaving by mutableStateOf<(() -> Unit)?>(null)
+
+    /**
+     * Runs [then] once no panel is open. An open panel that's ready is kept as a step; one that isn't
+     * asks first (Keep editing or Drop it).
+     */
+    fun leavePanel(then: () -> Unit) {
+        val d = panel
+        if (d == null) { then(); return }
+        applyTypedFields()
+        if (d.feature() != null && confirmPanel()) then() else if (d.feature() == null) leaving = then
+    }
+
     fun cancelPanel() {
         panel = null
         panelMessage = null
@@ -2031,6 +2061,7 @@ class DesignEditor(
     /** Puts the panel's feature into the history. False, with a message, if it isn't ready. */
     fun confirmPanel(): Boolean {
         val d = panel ?: return false
+        applyTypedFields()
         val f = d.feature() ?: run {
             panelMessage = d.missing()
             panelMessageFor = d

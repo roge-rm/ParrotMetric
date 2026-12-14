@@ -27,7 +27,7 @@ Press **?** for the list of every key, **S** to find a tool by typing its name a
 - **1** to **6** look from the front, back, top, bottom, left and right, and **0** goes back to the home view. **Home** or **F6** fits everything in view, in the model, the sketch, sculpting and the drawing. **V** is vertical in the sketch, so it isn't the fit key. **E** is extrude in the model and extend in the sketch.
 - **F11** switches full screen on or off in the desktop app and browser. In the desktop app, leaving full screen restores the previous window layout.
 - **Esc** or **Backspace** backs out of a tool or a sketch tool.
-- In a tool's panel, typing a number, a minus sign, or the name of a parameter, goes into its first size. **Tab** moves to the next one, and **Enter** is **Done**.
+- In a tool's panel, typing a number, a minus sign, or the name of a parameter, goes into its first size. **Tab** moves to the next one. **Enter** puts in the size you typed and keeps the panel open; **Enter** again, or **Ctrl+Enter**, is **Done**. A size you type shows in the preview after a short pause. **Ctrl+Z** and **Ctrl+Y** undo and redo the sizes you've changed in the open panel, not the design. Picking another tool or step while a panel is open keeps what it has, or asks whether to drop it if it isn't ready.
 
 ## In a sketch
 
@@ -37,7 +37,7 @@ Press **?** for the list of every key, **S** to find a tool by typing its name a
 - A tool's letter works from any other tool, also right after drawing a shape, while its sizes are still showing. Once you type into a size, letters go to it again.
 - While drawing, type a size and it's used for the next point. **Tab** moves between sizes, such as the width and height of a rectangle, and **Enter** or a click places the shape that way.
 - While a size, text or pattern sheet is open, typing goes into it, not to the tools.
-- **Ctrl+Enter** finishes the sketch.
+- **Ctrl+Enter** finishes the sketch. **Enter** doesn't, unless it's placing a shape or setting a size.
 - With a mouse on a large screen the tools are in a bar along the top, with their keys beside them, and the parts list and history stay in view. The history is for looking at while you sketch. A dimension is typed in a small field beside it: **Enter** sets it and **Esc** cancels.
 - The point, curve or text under the pointer lights up, whichever tool is in hand.
 - A click picks one thing in place of what was picked, and Shift or Ctrl and a click adds to it or takes away, as on the model. With a finger, each tap adds or takes away.
