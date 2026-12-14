@@ -91,11 +91,33 @@ private fun onFullscreenKey(): Unit = js("""{
     }, { capture: true });
 }""")
 
-/** Asks for a file; calls back with an object holding its name and bytes. */
-private fun pickFile(then: (JsAny) -> Unit): Unit = js(
+/** Keeps the browser from taking Ctrl+S, Ctrl+O and Ctrl+Shift+S (save page, open file) for itself. Ctrl+N can't be stopped; Alt+N does the same. */
+private fun keepFileKeys(): Unit = js("""{
+    window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S' || e.key === 'o' || e.key === 'O')) e.preventDefault();
+    }, { capture: true });
+}""")
+
+/** Sets the tab's title. */
+private fun setPageTitle(title: String): Unit = js("{ document.title = title; }")
+
+/** Calls [then] with an object holding the name and bytes of each file dropped on the page. */
+private fun onFileDrop(then: (JsAny) -> Unit): Unit = js("""{
+    window.addEventListener('dragover', (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault(); });
+    window.addEventListener('drop', (e) => {
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        e.preventDefault();
+        f.arrayBuffer().then((b) => then({ name: f.name, data: new Uint8Array(b) }));
+    });
+}""")
+
+/** Asks for a file ending in one of [accept] (such as ".pmet,.stl", empty for any); calls back with an object holding its name and bytes. */
+private fun pickFile(accept: String, then: (JsAny) -> Unit): Unit = js(
     """(() => {
         const input = document.createElement('input');
         input.type = 'file';
+        if (accept) input.accept = accept;
         input.onchange = () => {
             const f = input.files[0];
             if (f) f.arrayBuffer().then((b) => then({ name: f.name, data: new Uint8Array(b) }));
@@ -159,7 +181,9 @@ private class Download(override val name: String) : FileSink {
 
 /** Files in a browser: picked with the file chooser, saved as downloads; the autosave in local storage. */
 private object WebFiles : PlatformFiles {
-    override fun open(then: (String, ByteArray?) -> Unit) = pickFile { f ->
+    override fun open(then: (String, ByteArray?) -> Unit) = open(emptyList(), then)
+
+    override fun open(types: List<String>, then: (String, ByteArray?) -> Unit) = pickFile(types.joinToString(",") { ".$it" }) { f ->
         then(pickedName(f), ByteArray(pickedSize(f)) { pickedByte(f, it).toByte() })
     }
 
@@ -237,6 +261,10 @@ private fun WebApp() {
         AppController(WebCore, WebFiles, scope, gl = { work -> view.gl(work) })
     }
     LaunchedEffect(view) { view.drawLoop() }
+    LaunchedEffect(app) { androidx.compose.runtime.snapshotFlow { app.windowTitle }.collect { setPageTitle(it) } }
+    LaunchedEffect(app) {
+        onFileDrop { f -> app.opened(pickedName(f), ByteArray(pickedSize(f)) { pickedByte(f, it).toByte() }, null) }
+    }
     LaunchedEffect(Unit) { onPageHidden { app.autosaveText()?.let { storageSet("parrotmetric.autosave", it) } } }
     var logo by remember { mutableStateOf<ImageBitmap?>(null) }
     var full by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -291,6 +319,7 @@ private fun WebApp() {
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     onFullscreenKey()
+    keepFileKeys()
     onWheel { kind, dx, dy ->
         com.rm.parrotmetric.ui.ScrollSource.pan = if (kind == 1) androidx.compose.ui.geometry.Offset(dx.toFloat(), dy.toFloat()) else null
         com.rm.parrotmetric.ui.ScrollSource.zoom = if (kind == 2) kotlin.math.exp(-dy * 0.01).toFloat() else null

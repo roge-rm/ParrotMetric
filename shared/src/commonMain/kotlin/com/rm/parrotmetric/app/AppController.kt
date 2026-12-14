@@ -26,6 +26,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** File name endings Import offers: the mesh and solid formats. */
+val importTypes: List<String> = FileFormat.entries.flatMap { it.extensions }
+
 /** A file the user picked to write to. */
 interface FileSink {
     val name: String
@@ -37,6 +40,10 @@ interface FileSink {
 interface PlatformFiles {
     /** Asks for a file to open and calls back with its name and contents (null if unreadable), on the main thread. */
     fun open(then: (name: String, bytes: ByteArray?) -> Unit)
+    /** As [open], but the picker offers only files ending in one of [types] (such as "pmet"), where it can. */
+    fun open(types: List<String>, then: (name: String, bytes: ByteArray?) -> Unit) = open(then)
+    /** The file the last [open] picked, for writing changes back to it; null if the platform can't. */
+    val lastOpened: FileSink? get() = null
     /** Asks where to save, suggesting a name, and calls back on the main thread if one was picked. */
     fun create(suggested: String, then: (FileSink) -> Unit)
     fun readAutosave(): String?
@@ -86,6 +93,13 @@ class AppController(
     private var newSketch: Pair<PlaneRef, String>? = null
     /** Where Save writes: the design file last opened or saved, if any. */
     private var document: FileSink? = null
+        set(value) {
+            field = value
+            documentDirty = false
+        }
+    /** The design has a file of its own and changes not yet written to it. */
+    var documentDirty by mutableStateOf(false)
+        private set
     private var autosaveJob: Job? = null
     /** A design was started or opened this session, so autosave may write over the last one. */
     private var designOpen = false
@@ -348,6 +362,7 @@ class AppController(
     private fun scheduleAutosave() {
         if (!designOpen) return
         unsaved = true
+        if (document != null) documentDirty = true
         autosaveJob?.cancel()
         autosaveJob = scope.launch {
             delay(800)
@@ -355,8 +370,21 @@ class AppController(
         }
     }
 
+    /** The window's title: the design's name, a star if its own file is behind, then the app's name. */
+    val windowTitle: String
+        get() = if (state.screen == AppScreen.Start) "ParrotMetric"
+        else (state.title.ifBlank { "Untitled" } + (if (documentDirty) "*" else "")) + " - ParrotMetric"
+
+    /** Writes the design's own file, if it has one. False if it has none or couldn't be written. */
+    suspend fun saveDocument(): Boolean {
+        val sink = document ?: return false
+        val ok = sink.write(design.fileText(state.title).encodeToByteArray())
+        if (ok) documentDirty = false
+        return ok
+    }
+
     /** Opens a design or imports a file, given its name and contents (null if it couldn't be read). */
-    fun opened(name: String, bytes: ByteArray?) {
+    fun opened(name: String, bytes: ByteArray?, sink: FileSink? = files.lastOpened) {
         if (bytes == null) {
             design.message = "Couldn't read the file"
             return
@@ -367,7 +395,8 @@ class AppController(
                 val saved = design.openFile(bytes.decodeToString())
                 val title = if (saved.isBlank() || saved == "Untitled") name.dropLast(5).ifBlank { saved } else saved
                 state = state.copy(title = title)
-                document = null
+                // Save writes back to the file it came from, unless a projects folder keeps the designs.
+                document = sink?.takeIf { folder == null && it.name == name }
                 folderFile = null
                 opening()
             } catch (e: IllegalArgumentException) {
@@ -721,7 +750,8 @@ class AppController(
         }
 
         override fun saveAs() = files.create(state.title + ".pmet", ::writeDesign)
-        override fun openFile() = files.open(::opened)
+        override fun openFile() = files.open(listOf("pmet")) { name, bytes -> opened(name, bytes) }
+        override fun importFile() = files.open(importTypes) { name, bytes -> opened(name, bytes, null) }
         override fun readFile(then: (String, ByteArray?) -> Unit) = files.open(then)
         override fun handOff(to: String, request: ExportRequest) = this@AppController.handOff(to, request)
 

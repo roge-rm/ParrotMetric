@@ -6,9 +6,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.window.MenuBar
+import com.rm.parrotmetric.ui.AppScreen
+import com.rm.parrotmetric.ui.Help
+import com.rm.parrotmetric.ui.LayoutMode
+import com.rm.parrotmetric.ui.Manual
+import com.rm.parrotmetric.ui.MenuBridge
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.ui.draganddrop.awtTransferable
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -87,8 +96,9 @@ private class LocalFile(private val file: File) : FileSink {
 private class DesktopFiles(private val data: File) : PlatformFiles {
     private var folder: String? = null
 
-    private fun dialog(title: String, mode: Int, suggested: String? = null): File? {
+    private fun dialog(title: String, mode: Int, suggested: String? = null, types: List<String> = emptyList()): File? {
         val d = FileDialog(null as Frame?, title, mode)
+        if (types.isNotEmpty()) d.setFilenameFilter { _, n -> types.any { n.endsWith(".$it", ignoreCase = true) } }
         folder?.let { d.directory = it }
         suggested?.let { d.file = it }
         d.isVisible = true
@@ -97,8 +107,14 @@ private class DesktopFiles(private val data: File) : PlatformFiles {
         return File(d.directory, name)
     }
 
-    override fun open(then: (String, ByteArray?) -> Unit) {
-        val file = dialog("Open", FileDialog.LOAD) ?: return
+    override var lastOpened: FileSink? = null
+        private set
+
+    override fun open(then: (String, ByteArray?) -> Unit) = open(emptyList(), then)
+
+    override fun open(types: List<String>, then: (String, ByteArray?) -> Unit) {
+        val file = dialog("Open", FileDialog.LOAD, types = types) ?: return
+        lastOpened = LocalFile(file)
         then(file.name, runCatching { file.readBytes() }.getOrNull())
     }
 
@@ -199,6 +215,23 @@ private class LocalFolder(private val dir: File) : ProjectFolder {
     }
 }
 
+/** Files dropped on the window: each is opened or imported, with the file itself to save back to. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun dropFiles(then: (String, ByteArray?, FileSink) -> Unit): Modifier = Modifier.dragAndDropTarget(
+    shouldStartDragAndDrop = { true },
+    target = object : androidx.compose.ui.draganddrop.DragAndDropTarget {
+        override fun onDrop(event: androidx.compose.ui.draganddrop.DragAndDropEvent): Boolean {
+            val transfer = event.awtTransferable
+            if (!transfer.isDataFlavorSupported(java.awt.datatransfer.DataFlavor.javaFileListFlavor)) return false
+            @Suppress("UNCHECKED_CAST")
+            val list = runCatching { transfer.getTransferData(java.awt.datatransfer.DataFlavor.javaFileListFlavor) as List<File> }.getOrNull() ?: return false
+            val file = list.firstOrNull { it.isFile } ?: return false
+            then(file.name, runCatching { file.readBytes() }.getOrNull(), LocalFile(file))
+            return true
+        }
+    },
+)
+
 fun main(args: Array<String>) {
     val data = dataFolder()
     val scratch = File(System.getProperty("java.io.tmpdir"), "parrotmetric-" + System.getProperty("user.name")).apply { mkdirs() }
@@ -215,13 +248,33 @@ fun main(args: Array<String>) {
         val painter = remember { image("parrotmetric-small.png") }
         val full = remember { image("parrotmetric.png") }
         var running: AppController? = null
-        // Closing the window saves the design for next time first.
-        val close = {
-            running?.let { a -> runBlocking { a.saveNow() } }
+        var title by remember { mutableStateOf("ParrotMetric") }
+        var frame: java.awt.Window? = null
+        // Closing the window saves the design for next time first. A design with a file of its
+        // own and changes not written to it asks first.
+        val close = close@{
+            val a = running
+            if (a != null) {
+                runBlocking { a.saveNow() }
+                if (a.documentDirty) {
+                    val choice = javax.swing.JOptionPane.showOptionDialog(
+                        frame, "Save the changes to ${a.state.title}?", "ParrotMetric",
+                        javax.swing.JOptionPane.YES_NO_CANCEL_OPTION, javax.swing.JOptionPane.QUESTION_MESSAGE, null,
+                        arrayOf("Save", "Don't save", "Cancel"), "Save",
+                    )
+                    if (choice == 0) {
+                        if (!runBlocking { a.saveDocument() }) {
+                            javax.swing.JOptionPane.showMessageDialog(frame, "Couldn't save the file", "ParrotMetric", javax.swing.JOptionPane.ERROR_MESSAGE)
+                            return@close
+                        }
+                    } else if (choice != 1) return@close
+                }
+            }
             exitApplication()
         }
+        val menu = remember { MenuBridge() }
         Window(
-            onCloseRequest = close, title = "ParrotMetric", icon = painter, state = window,
+            onCloseRequest = close, title = title, icon = painter, state = window,
             onPreviewKeyEvent = { event ->
                 if (event.key != Key.F11) false
                 else if (event.type == KeyEventType.KeyUp) {
@@ -248,9 +301,69 @@ fun main(args: Array<String>) {
             val view = remember { DesktopView(onCamera = { app.cameraChanged(it) }, onSelection = { app.selectionChanged(it) }) }
             app = remember { AppController(Core, files, scope, { work -> view.gl(work) }, close) }
             running = app
+            frame = this@Window.window
+            LaunchedEffect(app) { snapshotFlow { app.windowTitle }.collect { title = it } }
             // A file named on the command line, as when opened from a file manager.
             LaunchedEffect(Unit) {
-                args.firstOrNull()?.let { File(it) }?.takeIf { it.isFile }?.let { app.opened(it.name, runCatching { it.readBytes() }.getOrNull()) }
+                args.firstOrNull()?.let { File(it) }?.takeIf { it.isFile }?.let { app.opened(it.name, runCatching { it.readBytes() }.getOrNull(), LocalFile(it)) }
+            }
+            MenuBar {
+                val actions = app.actions
+                val inModel = app.state.screen == AppScreen.Model
+                Menu("File") {
+                    Item("New\u2003\u2003Ctrl+N", onClick = actions::newDesign)
+                    Item("Open…\u2003\u2003Ctrl+O", onClick = actions::openFile)
+                    Menu("Open recent", enabled = app.state.projects.isNotEmpty()) {
+                        for (p in app.state.projects.take(12)) Item(p.name.removeSuffix(".pmet")) { actions.openProject(p.name) }
+                    }
+                    Separator()
+                    Item("Save\u2003\u2003Ctrl+S", enabled = inModel, onClick = actions::save)
+                    Item("Save as…\u2003\u2003Ctrl+Shift+S", enabled = inModel, onClick = actions::saveAs)
+                    Separator()
+                    Item("Import…", onClick = actions::importFile)
+                    Item("Export…\u2003\u2003Ctrl+E", enabled = inModel) { menu.openSheet("export") }
+                    Item("Versions…", enabled = inModel) { menu.openSheet("versions") }
+                    Separator()
+                    Item("Quit", onClick = actions::quit)
+                }
+                Menu("Edit") {
+                    Item("Undo\u2003\u2003Ctrl+Z", enabled = inModel) { menu.run("Undo") }
+                    Item("Redo\u2003\u2003Ctrl+Shift+Z", enabled = inModel) { menu.run("Redo") }
+                    Separator()
+                    Item("Delete\u2003\u2003Delete", enabled = inModel) { menu.run("Delete") }
+                }
+                Menu("View") {
+                    Item("Fit the view\u2003\u2003V", enabled = inModel) { menu.run("Fit the view") }
+                    Menu("Standard views", enabled = inModel) {
+                        for ((label, key) in listOf("Front" to "1", "Back" to "2", "Top" to "3", "Bottom" to "4", "Left" to "5", "Right" to "6", "Home" to "0"))
+                            Item("$label\u2003\u2003$key") { menu.run("$label view") }
+                    }
+                    CheckboxItem("Full screen\u2003\u2003F11", checked = window.placement == WindowPlacement.Fullscreen, onCheckedChange = {
+                        if (it) {
+                            beforeFullscreen = window.placement
+                            window.placement = WindowPlacement.Fullscreen
+                        } else window.placement = beforeFullscreen
+                    })
+                    Separator()
+                    CheckboxItem("Phone layout", checked = app.state.layout == LayoutMode.Phone) {
+                        actions.setLayout(if (it) LayoutMode.Phone else LayoutMode.Automatic)
+                    }
+                    CheckboxItem("Large screen layout", checked = app.state.layout == LayoutMode.Large) {
+                        actions.setLayout(if (it) LayoutMode.Large else LayoutMode.Automatic)
+                    }
+                    Separator()
+                    Item("Keys\u2003\u2003?", enabled = inModel) { menu.openKeys() }
+                }
+                Menu("Help") {
+                    Item("Manual\u2003\u2003F1") {
+                        Help.reading = null
+                        actions.showScreen(AppScreen.Help)
+                    }
+                    Item("Mouse and keyboard") {
+                        Help.reading = Manual.sections.firstOrNull { it.title == "Mouse and keyboard" }
+                        actions.showScreen(AppScreen.Help)
+                    }
+                }
             }
             // Coming back to the window picks up changes another device synced into the projects folder.
             androidx.compose.runtime.DisposableEffect(window) {
@@ -261,8 +374,9 @@ fun main(args: Array<String>) {
                 this@Window.window.addWindowFocusListener(listener)
                 onDispose { this@Window.window.removeWindowFocusListener(listener) }
             }
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().then(dropFiles { name, bytes, sink -> app.opened(name, bytes, sink) })) {
                 ModelScreen(
+                    menu = menu,
                     viewport = { DesktopViewport(view, app::openMenu) { app.design.panel != null } },
                     logo = { painter?.let { Image(it, contentDescription = null, modifier = Modifier.size(34.dp)) } },
                     state = app.state,

@@ -1,0 +1,97 @@
+# Desktop and mobile UX
+
+The work from the UX review of 2026-12-13. On desktop and in the browser the app feels like a phone app adapted over. The typing and keys underneath are good. What's wrong is the window, sizes, mouse handling and a few workflow snags. Do the milestones in order, one or more commits each. Screenshots from the review are `/srv/downloads/temp/debug/parrotmetric/ux-desktop-01.png` to `13.png`.
+
+For how the code is laid out, how to build and the rules for text, read the top of `plans/missing-features.md`. Two rules matter here: never name other CAD programs anywhere, and run `python3 tools/gen_manual.py` after changing `manual/`.
+
+Status: milestone 1 done except thumbnails (skipped, see its note); not yet run by hand.
+
+## 1. Window basics
+
+- A desktop menu bar (`MenuBar` in `desktop/.../Main.kt`):
+  - File: New, Open, Open recent, Save, Save as, Import, Export, Versions, Quit.
+  - Edit: Undo, Redo, Delete.
+  - View: Fit, the standard views, Fullscreen, Phone or Large layout, Keys.
+  - Help: Manual, Mouse and keyboard.
+
+  Wire each one to the actions the logo menu and keys already use, with the same accelerators.
+- Window title "Bracket - ParrotMetric", with "*" after the name when the design has changes not yet written to its own file. An untitled design shows "Untitled".
+- Closing: the autosave stays. When the design has its own file and changes not written to it, ask Save, Don't save, Cancel. Untitled designs close without asking, as the autosave keeps them.
+- Files dropped onto the window: .pmet opens it, and STL, OBJ, 3MF and STEP import into the open design (or a new one from the start screen). Do the same in the browser.
+- File dialogs filter by type (.pmet for Open, the import types for Import).
+- Ctrl+N, Ctrl+O, Ctrl+S and Ctrl+Shift+S work on desktop and in the browser where the browser allows it.
+- Browser tab title follows the design name the same way.
+- Recent designs on the start screen with small thumbnails, if there's a reasonable way to get one (saved into the file on save, say). Otherwise leave the list and note it here.
+
+Done (not run by hand, only compiled): menu bar (`desktop/.../Main.kt`, reaches the shortcuts and sheets through `MenuBridge`), window and tab titles (`AppController.windowTitle`, `documentDirty`), close prompt (`saveDocument`), drag and drop on desktop and browser, file type filters (`PlatformFiles.open(types, ...)`, `ModelActions.importFile`), Ctrl+N and Ctrl+O on the start screen, browser keeps Ctrl+S and Ctrl+O. The accelerators in the menu are shown as text, not registered with the menu bar, so a key never runs twice. A design opened from a file on desktop now saves back to that file (unless a projects folder is in use).
+
+Thumbnails: skipped. They need an image written into the .pmet on save and read for the list, and the projects folder list only has names and times. Do it with its own milestone if wanted.
+
+## 2. Desktop sizes and words
+
+- Desktop and browser start in the large layout. The automatic breakpoint goes by width only there (`ModelScreen.kt:410`). Phones and tablets keep the current rule.
+- A compact size on desktop and browser: fields about 32dp, rows about 28dp, smaller padding and corners, for panels, parts list, menus and the start screen. Touch devices keep the current sizes.
+- Right-click and dropdown menus use compact rows. Long menus (16 rows on a face, screenshot 7) get grouped with dividers.
+- Small ✓ and ✕ in the panel header on desktop, so you don't scroll to Cancel and Done.
+- Docked panels and the parts list fill the height of their column (no 400dp and 320dp caps when docked).
+- Hints say "Click" when there's a mouse ("Tap the edges to round", "Tap an area of a sketch", the Emboss hint and the rest).
+- Errors stay in the panel until fixed, not a toast that fades after 3 seconds.
+- The start screen on desktop uses the width: recent designs beside the buttons, not one 420dp column.
+
+## 3. Mouse
+
+- Hover highlighting in the model: the face, edge or point under the pointer lights up before you click. Needs a pick on mouse move in `DesktopView` and the browser view.
+- Hover highlighting in the sketch, in every tool (`SketchEditor.kt:240`).
+- Sketch clicks follow the model: a plain click replaces, Shift or Ctrl adds. Touch keeps toggling (`SketchEditor.kt:358`).
+- Right-click in the sketch opens a menu: constraints for the selection, Construction, Delete. Middle-drag pans.
+- The model's right-click menu gets Edit step, Delete, Turn on/off and Rename for the picked body's step, and something useful with nothing picked (sketch on Top/Front/Right, Fit, Show all).
+- The parts list gets a right-click menu (same as its ⋮ menu), and clicking a body selects it in the view.
+- The drawing screen gets box select, a right-click menu and hover, sharing the model's handling.
+- Ctrl+A in a text field selects the text and leaves the selection in the view alone.
+
+## 4. Sketcher on desktop
+
+- On large screens a compact toolbar along the top (or side) with labels and key badges, in place of the two bottom rows of 64dp tiles. Phones keep the bottom rows.
+- The constraint row gets labels or tooltips with keys. Every IconButton gets a tooltip (Fit, Undo, Redo in the top bar too).
+- Editing a dimension opens a field at the dimension. Enter sets it, Esc cancels. Phones keep the bottom card.
+- History and parts stay visible while sketching on large screens.
+- Snap markers that show what they snapped to (end, middle, centre, on a curve, level, upright), and dashed guide lines.
+- More snaps: tangent, perpendicular, grid, and lining up with other points.
+- Keys for the common constraints (coincident, parallel, equal, tangent, and the rest that fit).
+- The C key switches to Circle while another tool is active (it didn't from Rectangle in the review).
+- The manual says how clicking selects in the sketch.
+
+## 5. Workflow
+
+- Top, Front and Right as their own toolbar buttons. Clicking a plane or flat face in the view and pressing the sketch key starts a sketch on it. The sketch dropdown offers "On selected" when a face is picked.
+- Shell, Hole, Mirror, Pattern, Box and Cylinder come out of their dropdowns on the large layout.
+- Enter in a panel field applies that field and keeps the panel open. Ctrl+Enter (or Enter on a field that didn't change) confirms the feature. Enter in the sketch with nothing being drawn doesn't finish the sketch; Ctrl+Enter does.
+- Typed values preview as you type, after a short pause, when they parse.
+- Fix: typing 40 into Box Width, Tab, Done left the box at 20.
+- Picking another tool or history step with a panel open asks to keep or drop the open one, or keeps it as the default. No silent loss.
+- Undo and redo work inside an open panel (undoing the panel's own changes).
+- History on the large layout is a vertical list in the left column with Parts. Rename steps, drag to reorder where the model allows, drag the roll-back marker.
+- Copy, paste and duplicate for history steps and sketch shapes. Ctrl+A selects all in the sketch.
+- Delete removes the picked body's step or the picked feature in the model. Edit > Delete in the menu bar runs it too (it only does the sketch Delete for now).
+- Keys mean the same in every mode where they can: fit the view is one key everywhere (V means Vertical in the sketch, so pick a key that's free in both). Look at E (extrude and extend) the same way.
+- The drawing screen gets shortcuts (dimension, note, Ctrl+S, Ctrl+Y, ? for the key list).
+- Sculpt mirror and the mask actions get keys.
+- After finishing a sketch the view goes back to where it was before the sketch. A new body is framed so it isn't cut off (screenshot 4).
+
+## 6. Mobile
+
+- The number pad never covers the field it's typing into or the fields above it; the panel scrolls so the field shows above the pad.
+- Anything only reachable by long press gets a visible way too (chain select in a menu or button).
+
+## 7. Later
+
+- Drag handles in the view for extrude distance, press pull and fillet size.
+- A mouse style setting with a few common orbit, pan and zoom layouts.
+
+## Bugs found during the review
+
+- On the hidden X server :0 the desktop window stays on the launch splash and never redraws, with GL and with `SKIKO_RENDER_API=SOFTWARE`. It runs fine on Xvfb. Find out whether it's the app or that display.
+
+## Before release
+
+Run once at the end, not per milestone: `./gradlew :model:jvmTest :shared:desktopTest`, the web build, a reviewer pass over the whole diff, and hand checks on desktop, browser, the emulator and the Fire HD 8 (menu bar, drag and drop, hover, compact sizes, phone layout unchanged, number pad).

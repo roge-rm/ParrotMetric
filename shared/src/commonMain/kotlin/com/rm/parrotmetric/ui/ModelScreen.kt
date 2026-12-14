@@ -145,6 +145,8 @@ interface ModelActions {
     fun save()
     fun saveAs()
     fun openFile()
+    /** Asks for a mesh or solid file and brings it into the design. */
+    fun importFile() = openFile()
     fun export(request: com.rm.parrotmetric.ui.design.ExportRequest)
     /** Asks where to save a file named [name], then writes what [bytes] makes, off the main thread. */
     fun saveFile(name: String, bytes: () -> ByteArray) {}
@@ -228,6 +230,8 @@ fun ModelScreen(
     hasKeyboard: Boolean = true,
     /** The platform's back gesture, where there is one: enabled, then what it does. */
     backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
+    /** Filled with what the platform's menu bar needs, if it has one. */
+    menu: MenuBridge? = null,
 ) {
     var openGroup by remember { mutableStateOf<ToolGroup?>(null) }
     // A sheet over the bottom: the parts list or export.
@@ -252,6 +256,11 @@ fun ModelScreen(
         sculpt != null -> sculptShortcuts(sculpt, actions) { keyList = true }
         sketch != null -> sketchShortcuts(sketch, actions, { finder = true }, { keyList = true })
         else -> modelShortcuts(context, { finder = true }, { keyList = true }, design.panel != null)
+    }
+    if (menu != null) androidx.compose.runtime.SideEffect {
+        menu.shortcuts = shortcuts
+        menu.openSheet = { sheet = it }
+        menu.openKeys = { keyList = true }
     }
     fun closeSheet() {
         when (sheet) {
@@ -316,6 +325,12 @@ fun ModelScreen(
             if (name == "F1" && !finder && !keyList) {
                 actions.showScreen(AppScreen.Help)
                 return@onPreviewKeyEvent true
+            }
+            if (state.screen == AppScreen.Start && !finder && !keyList) {
+                when (name) {
+                    "Ctrl+N" -> { actions.newDesign(); return@onPreviewKeyEvent true }
+                    "Ctrl+O" -> { actions.openFile(); return@onPreviewKeyEvent true }
+                }
             }
             if (finder || keyList || state.screen != AppScreen.Model) return@onPreviewKeyEvent false
             when {
