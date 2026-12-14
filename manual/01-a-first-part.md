@@ -3,7 +3,7 @@
 
 ParrotMetric builds a part as a list of steps. You draw a flat sketch, turn it into a solid, then change the solid with more steps. Every step is kept, so you can go back and change any of them later and the rest rebuild.
 
-The manual says tap. On a computer a click is a tap, and a right-click opens a menu where a phone would use a long press.
+The manual says tap. On a computer a click is a tap, and a right-click opens a menu where a phone would use the ⋮ button on a chip.
 
 ## Starting
 

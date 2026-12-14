@@ -62,7 +62,7 @@ private fun SheetFrame(title: String, close: () -> Unit, content: @Composable ()
     val sizes = LocalSizes.current
     Surface(color = Palette.surface, shape = RoundedCornerShape(sizes.panelCorner)) {
         // Scrolls when it's taller than the room it has, so its last buttons stay reachable.
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(sizes.padding), verticalArrangement = Arrangement.spacedBy(sizes.gap)) {
+        com.rm.parrotmetric.ui.PadColumn(Modifier.fillMaxWidth().padding(sizes.padding), Arrangement.spacedBy(sizes.gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
                 IconButton(onClick = close, sizes.iconButton()) { Icon(Icons.close, "Close", Modifier.size(16.dp), tint = Palette.muted) }

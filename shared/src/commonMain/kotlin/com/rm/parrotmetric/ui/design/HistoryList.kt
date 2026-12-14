@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rm.parrotmetric.design.moveRange
+import com.rm.parrotmetric.design.canMove
 import com.rm.parrotmetric.ui.LocalSizes
 import com.rm.parrotmetric.ui.MenuRow
 import com.rm.parrotmetric.ui.ModelActions
@@ -262,6 +263,11 @@ private fun HistoryRow(design: DesignEditor, actions: ModelActions, entry: Histo
         DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
             MenuRow({ Text("Edit") }, onClick = { menu = false; actions.openHistory(entry.id) })
             MenuRow({ Text("Rename…") }, onClick = { menu = false; design.renamingStep = entry.id })
+            // On touch a drag needs a long press, so the menu moves a step too.
+            if (!sizes.compact) {
+                MenuRow({ Text("Move up") }, onClick = { menu = false; design.moveStepToPlaceOf(entry.id, index - 1) }, enabled = index > 0 && design.design.canMove(entry.id, index - 1))
+                MenuRow({ Text("Move down") }, onClick = { menu = false; design.moveStepToPlaceOf(entry.id, index + 1) }, enabled = index < total - 1 && design.design.canMove(entry.id, index + 1))
+            }
             MenuRow({ Text("Duplicate") }, onClick = { menu = false; design.duplicateStep(entry.id) })
             MenuRow({ Text("Copy") }, onClick = { menu = false; design.copyStep(entry.id) })
             MenuRow({ Text("Paste") }, onClick = { menu = false; design.pasteStep() }, enabled = design.canPasteStep)

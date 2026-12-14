@@ -727,6 +727,10 @@ private fun SelectionChip(state: ModelState, actions: ModelActions) {
         Surface(color = Color(0xFF3A2C24), contentColor = Color(0xFFFFB48C), shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.height(36.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(parts.joinToString(", "), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                // Touch only: the same as a long press on an edge.
+                if (!LocalSizes.current.compact && state.selectedEdges > 0) TextButton(onClick = { ChainTap.on = !ChainTap.on }) {
+                    Text(if (ChainTap.on) "Tap an edge" else "Chain", color = if (ChainTap.on) Palette.mint else Color(0xFFFFB48C), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
                 Tip("Clear the selection", "Esc") {
                     IconButton(onClick = actions::clearSelection, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.close, "Clear the selection", Modifier.size(14.dp))
@@ -785,6 +789,8 @@ private fun HistoryBar(design: DesignEditor, actions: ModelActions, rows: Boolea
 @Composable
 private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: HistoryEntry, index: Int, showName: Boolean) {
     var menu by remember(entry.id) { mutableStateOf(false) }
+    // On touch the menu has a button too, as a long press isn't easy to find.
+    val dots = !LocalSizes.current.compact
     val group = when (entry.kind) {
         HistoryEntry.Kind.Sketch -> ToolGroup.Sketch
         HistoryEntry.Kind.Modify -> ToolGroup.Modify
@@ -820,7 +826,7 @@ private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: Hist
                     onLongClick = { menu = true },
                 )
                 .height(36.dp)
-                .then(if (showName) Modifier.padding(start = 9.dp, end = 12.dp) else Modifier.width(36.dp)),
+                .then(if (showName) Modifier.padding(start = 9.dp, end = if (dots) 0.dp else 12.dp) else Modifier.width(if (dots) 56.dp else 36.dp)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (showName) Arrangement.Start else Arrangement.Center,
         ) {
@@ -831,6 +837,9 @@ private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: Hist
                     entry.name, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Palette.text, maxLines = 1,
                     textDecoration = if (entry.off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                 )
+            }
+            if (dots) Box(Modifier.width(24.dp).fillMaxHeight().clickable { menu = true }, contentAlignment = Alignment.Center) {
+                Text("\u22EE", fontSize = 16.sp, color = Palette.muted)
             }
         }
     }

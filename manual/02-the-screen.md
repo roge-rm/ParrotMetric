@@ -24,7 +24,7 @@ With a mouse or touchpad, **right drag** turns the view and **Shift + right drag
 
 ## Picking things
 
-Tap a face, an edge or a corner to pick it, and tap it again to drop it. Tap empty space to clear what's picked. Hold on an edge to pick it and the edges running on smoothly from it, such as all of a rounded outline. Inside a finished sketch, tap an area to pick it, which is what Extrude and other tools use.
+Tap a face, an edge or a corner to pick it, and tap it again to drop it. Tap empty space to clear what's picked. With an edge picked, **Chain** in the picked chip, then a tap on an edge, picks that edge and the edges running on smoothly from it, such as all of a rounded outline. Holding on an edge does the same. Inside a finished sketch, tap an area to pick it, which is what Extrude and other tools use.
 
 With a mouse, a click picks just that thing and Shift or Ctrl and a click adds to what's picked. A double-click on an edge picks it and the edges running on smoothly from it, such as all of a rounded outline. Drag on empty space to pick everything in a box: dragging to the right picks what's fully inside it, and dragging to the left also picks what it touches. A right-click opens a menu with **Repeat** for the last tool, the tools that suit what's picked, **Hide**, **Isolate**, **Fit the view** and **Clear selection**.
 
@@ -44,14 +44,14 @@ Under **Planes** are the construction planes, each with an eye to hide it once y
 
 ## The history
 
-On a phone the chips along the bottom are the steps that make the design, oldest on the left. The orange bar is where the history ends right now. When their names don't all fit, the chips show just their icons, over up to three rows on a large screen and in one row that scrolls on a phone; hover or long press to see a step's name.
+On a phone the chips along the bottom are the steps that make the design, oldest on the left. The orange bar is where the history ends right now. When their names don't all fit, the chips show just their icons, over up to three rows on a large screen and in one row that scrolls on a phone; hover or long press to see a step's name. On a touch screen each chip has a ⋮ button for its menu.
 
 On a large screen the history is a list in the left column, under the parts, oldest at the top. Each row has the step's icon and name; a step that's turned off has a line through its name, and one that can't be built is red.
 
 - Tap a chip to open that step's settings again. In the list, click a row to pick it, and double-click it or press **Enter** to open it; a tap on a touch screen opens it.
-- A long press on a chip, or a right-click or the ⋮ button on a row, gives **Edit**, **Rename…**, **Roll back to here**, **Turn off** and **Delete**. The list's menu also has **Duplicate**, **Copy** and **Paste**. A sketch's also has **Move to picked face**: pick a plane or a flat face first, and the sketch moves onto it with what's drawn in it. **Save as DXF…** saves what's drawn in the sketch, and its text, as a DXF for a laser cutter or another drawing program; construction lines are left out.
+- The ⋮ button on a chip or a row, a long press on a chip, or a right-click, gives **Edit**, **Rename…**, **Roll back to here**, **Turn off** and **Delete**. The list's menu also has **Duplicate**, **Copy** and **Paste**. A sketch's also has **Move to picked face**: pick a plane or a flat face first, and the sketch moves onto it with what's drawn in it. **Save as DXF…** saves what's drawn in the sketch, and its text, as a DXF for a laser cutter or another drawing program; construction lines are left out.
 - **F2** or **Rename…** gives a step a name of your own. It's kept in the file.
-- Drag a row up or down to move the step (on a touch screen, press and hold it first, so the list can still scroll). A step can't go above a step it uses, such as the sketch it was made from, or below a step that uses it, and steps that make or change bodies keep their order among themselves. A line shows where it would land. One undo takes a move back.
+- Drag a row up or down to move the step (on a touch screen, press and hold it first, so the list can still scroll, or use **Move up** and **Move down** in its ⋮ menu). A step can't go above a step it uses, such as the sketch it was made from, or below a step that uses it, and steps that make or change bodies keep their order among themselves. A line shows where it would land. One undo takes a move back.
 - Drag the orange bar in the list to roll back or forward to that place; clicking it when rolled back brings everything forward.
 - **Ctrl+C**, **Ctrl+V** and **Ctrl+D** copy, paste and duplicate the step that's picked in the list (**Delete** removes it), or the one that made what's picked in the view. The copy goes in after the last step built, with its own name and the same sketch and faces as the original.
 
@@ -67,7 +67,7 @@ A tool's panel has its choices along the top and its sizes below, with **Done** 
 
 Any size can be a sum, like `20+5` or `wall*2`, using your parameters (see Parameters and configurations). Sizes are in millimetres and angles in degrees.
 
-On a touch screen with no keyboard, tapping a size brings up a number pad beside it. **abc** swaps it for the keyboard, for parameter names and units, and ✓ sets the size or moves on to the next one.
+On a touch screen with no keyboard, tapping a size brings up a number pad along the bottom. The panel scrolls so the size you're typing in, and the ones above it, stay above the pad. **abc** swaps it for the keyboard, for parameter names and units, and ✓ sets the size or moves on to the next one.
 
 Most tools that make or change a shape ask what to do with it:
 

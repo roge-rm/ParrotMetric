@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
@@ -684,7 +685,7 @@ private fun TextEntry(editor: SketchEditor, edit: TextEdit) {
         onDispose { editor.fieldKey = null }
     }
     Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        com.rm.parrotmetric.ui.PadColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             BasicTextField(
                 text,
                 onValueChange = { text = it },
@@ -737,7 +738,7 @@ private fun TextEntry(editor: SketchEditor, edit: TextEdit) {
 @Composable
 private fun TransformEntry(editor: SketchEditor, t: SketchTransform) {
     Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        com.rm.parrotmetric.ui.PadColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(16.dp), Arrangement.spacedBy(10.dp)) {
             Text(t.kind.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
             when (t.kind) {
                 SketchTransform.Kind.Move -> {

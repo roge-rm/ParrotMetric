@@ -4,7 +4,7 @@ The work from the UX review of 2026-12-13. On desktop and in the browser the app
 
 For how the code is laid out, how to build and the rules for text, read the top of `plans/missing-features.md`. Two rules matter here: never name other CAD programs anywhere, and run `python3 tools/gen_manual.py` after changing `manual/`.
 
-Status: milestones 1 (except thumbnails), 2, 3 and 4 done and committed (46fcf4f, 8faebaa, 906caa9, 1b5002c and the snap commit after it). Milestone 5 is done (5a to 5d, compiled only). Next is milestone 6. Milestone 3 was run once on desktop: shaders compile, hover shows on faces and edges, Ctrl+A in a field keeps the selection. The rest is only compiled.
+Status: milestones 1 (except thumbnails), 2, 3, 4, 5 and 6 done. 1 to 4 are committed (46fcf4f, 8faebaa, 906caa9, 1b5002c and the snap commit after it), milestone 5 commits ff5d874 to c26e171, milestone 6 compiled only and not yet committed. Milestone 7 is left for later. Milestone 3 was run once on desktop: shaders compile, hover shows on faces and edges, Ctrl+A in a field keeps the selection. The rest is only compiled.
 
 How this work runs: one fresh `builder` agent per milestone, briefed with this file. It compiles desktop, wasm and Android (`heavy build ./gradlew :shared:compileKotlinDesktop :desktop:compileKotlin :webApp:compileKotlinWasmJs :app:compileDebugKotlin`, plus `:desktop:buildCore` after core changes) and doesn't commit. The main session reads the diff and commits.
 
@@ -113,6 +113,10 @@ Done (compiled only, core rebuilt with `:desktop:buildCore`), part 5d: opening a
 - The number pad never covers the field it's typing into or the fields above it; the panel scrolls so the field shows above the pad.
 - Anything only reachable by long press gets a visible way too (chain select in a menu or button).
 
+Done (compiled only): the pad (`NumberPad.kt`) docks at the bottom right of the window when its field is in a `PadColumn` (the feature panel, `SheetFrame` sheets, the sketch's text and move/pattern cards, which now scroll up to 360dp). The pad reports its height (`PadInset`); the column adds that much space at its end, and the focused field calls bring-into-view for itself plus the pad's height below it, on focus and on Tab or next. Fields outside a `PadColumn` (the sketch's size card, dimension card, drawing sheet) keep the pad beside the field, as before. Long presses found: step chip (menu): each chip has a ⋮ button on touch; history list row drag after a long press: Move up and Move down in its menu on touch; long press on an edge for chain select (`ViewGestures`, Android `ModelView`): a Chain button in the selection chip on touch (`ChainTap`), then a tap on an edge. Tooltips on hover or long press stay as they are, they only repeat a name. Desktop and mouse unchanged (compact sizes). Manual: screen page and the first page.
+
+Open: the Chain button only shows once something is picked (the selection chip), so it's tap an edge, Chain, tap the edge to chain from. A Chain button that chains from the edge already picked would need a core call that chains from the selection.
+
 ## 7. Later
 
 - Drag handles in the view for extrude distance, press pull and fillet size.
@@ -124,6 +128,6 @@ Done (compiled only, core rebuilt with `:desktop:buildCore`), part 5d: opening a
 
 ## Before release
 
-Run once at the end, not per milestone: `./gradlew :model:jvmTest :shared:desktopTest`, the core tests (`pmcore_tests`, including the new `view_fit_test.cpp`, which hasn't run yet; the host core build needs OCCT found by CMake), `web/core/build.sh`, the web build, a reviewer pass over the whole diff, and hand checks on desktop, browser, the emulator and the Fire HD 8 (menu bar, drag and drop, hover, compact sizes, phone layout unchanged, number pad, Box Width 40, Tab, Done gives 40, Enter and Ctrl+Enter in panels, undo inside a panel, sketch snaps and markers, the dimension field).
+Run once at the end, not per milestone: `./gradlew :model:jvmTest :shared:desktopTest`, the core tests (`pmcore_tests`, including the new `view_fit_test.cpp`, which hasn't run yet; the host core build needs OCCT found by CMake), `web/core/build.sh`, the web build, a reviewer pass over the whole diff, and hand checks on desktop, browser, the emulator and the Fire HD 8 (menu bar, drag and drop, hover, compact sizes, phone layout unchanged, number pad, Box Width 40, Tab, Done gives 40, Enter and Ctrl+Enter in panels, undo inside a panel, sketch snaps and markers, the dimension field, on a phone: open a panel with many fields (Box, Hole, Pattern) and a sketch's Text and Move cards, tap the last field and Tab through them, each shows above the pad and the panel scrolls back when the pad closes, abc and Back still work; the ⋮ on step chips, Move up and Move down in the list menu on a tablet, Chain button then a tap on an edge, and that Fire HD 8 scrolling stays smooth with the pad up).
 
 This work ships as 0.7.0 (release 18, set in app/build.gradle.kts). At release, update the version and download table in README.md.

@@ -3,7 +3,25 @@ package com.rm.parrotmetric.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -53,6 +71,35 @@ import kotlinx.coroutines.flow.first
 /** Number fields show the pad in place of the system keyboard: a touch screen with no keyboard. */
 val LocalNumberPad = compositionLocalOf { false }
 
+/** The room a scrolling panel leaves for the pad: the pad's height in pixels while a field in it is using the pad, and how many fields are. */
+class PadInset {
+    var height by mutableIntStateOf(0)
+    var users by mutableIntStateOf(0)
+}
+
+/** Set by [PadColumn]: a field under it docks the pad at the bottom of the window and scrolls itself above it. */
+val LocalPadInset = compositionLocalOf<PadInset?> { null }
+
+/**
+ * A scrolling column for a panel with number fields. While the pad is up it adds the pad's height
+ * at the end, so the last field can scroll above the pad.
+ */
+@Composable
+fun PadColumn(modifier: Modifier, arrangement: Arrangement.Vertical, content: @Composable ColumnScope.() -> Unit) {
+    val inset = remember { PadInset() }
+    // The room stays a moment after a field gives up the pad, as the next field takes it straight over.
+    var room by remember { mutableStateOf(false) }
+    LaunchedEffect(inset.users) {
+        if (inset.users > 0) room = true else { delay(250); room = false }
+    }
+    CompositionLocalProvider(LocalPadInset provides inset) {
+        Column(modifier.verticalScroll(rememberScrollState()), arrangement) {
+            content()
+            if (room && inset.height > 0) Spacer(Modifier.height(with(LocalDensity.current) { inset.height.toDp() }))
+        }
+    }
+}
+
 /** Whether the system's on-screen keyboard is up, where the platform says. */
 val LocalImeShowing = compositionLocalOf { false }
 
@@ -80,7 +127,7 @@ fun padKey(v: TextFieldValue, key: Char): TextFieldValue {
  * names and units. ✓ moves to the next field when [next], else does [onDone]. [modifier] places
  * it; [fieldModifier] goes on the text field itself, for focus.
  */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun NumberField(
     value: TextFieldValue,
@@ -112,7 +159,18 @@ fun NumberField(
             }
         }
     }
-    Box(modifier) {
+    val inset = LocalPadInset.current
+    val showPad = pad && focused && !letters
+    val bring = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    // Docked in a scrolling panel: scroll so the field and the pad's height below it are in view.
+    if (inset != null) LaunchedEffect(showPad, inset.height, size) {
+        if (showPad && inset.height > 0 && size.width > 0) {
+            withFrameNanos { }
+            bring.bringIntoView(Rect(0f, 0f, size.width.toFloat(), (size.height + inset.height).toFloat()))
+        }
+    }
+    Box(modifier.bringIntoViewRequester(bring).onSizeChanged { size = it }) {
         // The system keyboard waits until abc is pressed.
         InterceptPlatformTextInput({ request, nextHandler ->
             if (pad) snapshotFlow { letters }.first { it }
@@ -134,9 +192,16 @@ fun NumberField(
                 keyboardActions = KeyboardActions(onDone = { onDone() }),
             )
         }
-        if (pad && focused && !letters) {
-            Popup(popupPositionProvider = BesideField, properties = PopupProperties(focusable = false)) {
+        if (showPad) {
+            val docked = inset != null
+            if (docked) DisposableEffect(inset) {
+                inset!!.users++
+                onDispose { inset.users-- }
+            }
+            val edge = WindowInsets.safeDrawing.getBottom(LocalDensity.current) + with(LocalDensity.current) { 8.dp.roundToPx() }
+            Popup(popupPositionProvider = if (docked) AtBottom(edge) else BesideField, properties = PopupProperties(focusable = false)) {
                 Pad(
+                    modifier = if (docked) Modifier.onSizeChanged { inset!!.height = it.height + edge } else Modifier,
                     onKey = { onValueChange(padKey(current.value, it)) },
                     onLetters = { letters = true },
                     onDone = {
@@ -163,11 +228,17 @@ private object BesideField : PopupPositionProvider {
     }
 }
 
+/** The bottom right corner of the window, [edge] pixels up. */
+private class AtBottom(val edge: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+        IntOffset(maxOf(0, windowSize.width - popupContentSize.width - edge), maxOf(0, windowSize.height - popupContentSize.height - edge))
+}
+
 private val rows = listOf("789÷⌫", "456×(", "123−)", "0.a+✓")
 
 @Composable
-private fun Pad(onKey: (Char) -> Unit, onLetters: () -> Unit, onDone: () -> Unit) {
-    Surface(color = Palette.surface, shape = RoundedCornerShape(20.dp), shadowElevation = 8.dp) {
+private fun Pad(modifier: Modifier, onKey: (Char) -> Unit, onLetters: () -> Unit, onDone: () -> Unit) {
+    Surface(modifier, color = Palette.surface, shape = RoundedCornerShape(20.dp), shadowElevation = 8.dp) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (row in rows) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (k in row) {

@@ -83,9 +83,9 @@ fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 
         Column(Modifier.fillMaxWidth().padding(sizes.padding), verticalArrangement = Arrangement.spacedBy(sizes.gap)) {
             if (sizes.compact) header.value?.let { HeaderRow(it, editor) }
             // Long panels scroll, so the model stays in view above them. Docked, they fill their column.
-            Column(
-                (if (docked) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = maxHeight)).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(sizes.gap),
+            com.rm.parrotmetric.ui.PadColumn(
+                if (docked) Modifier.weight(1f, fill = false) else Modifier.heightIn(max = maxHeight),
+                Arrangement.spacedBy(sizes.gap),
             ) {
             when (d) {
                 is DesignEditor.ExtrudeDraft -> ExtrudeSettings(editor, d)
