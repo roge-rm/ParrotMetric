@@ -641,6 +641,7 @@ class DesignEditor(
         design.load(emptyList(), 0)
         design.versions.clear()
         panel = null
+        forgetSteps()
         changed(refit = true)
     }
 
@@ -648,7 +649,16 @@ class DesignEditor(
         undoStack.clear()
         redoStack.clear()
         panel = null
+        forgetSteps()
         changed(refit = true)
+    }
+
+    /** Drops the step picked in the history list and the copied step: their ids mean other steps in another design. */
+    private fun forgetSteps() {
+        selectedStep = null
+        renamingStep = null
+        stepClipboard = null
+        stepExpressions = null
     }
 
     fun addSketch(name: String, plane: PlaneRef, sketch: Sketch): SketchFeature {

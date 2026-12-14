@@ -319,9 +319,10 @@ private fun WebApp() {
                 view.gl { app.selectionChanged(WebCore.clickChain(x, y, add || app.design.panel != null)) }
             override fun box(rect: androidx.compose.ui.geometry.Rect, crossing: Boolean, add: Boolean) =
                 view.gl { app.selectionChanged(WebCore.selectBox(rect.left, rect.top, rect.right, rect.bottom, crossing, add)) }
-            // What's under a right-click is picked first, unless it already is; an older core without menuPick just opens the menu.
+            // What's under a right-click is picked first, unless it already is or a tool is taking picks;
+            // an older core without menuPick just opens the menu.
             override fun menu(x: Float, y: Float) = view.gl {
-                try { app.selectionChanged(WebCore.menuPick(x, y)) } catch (e: Throwable) {}
+                if (app.design.panel == null) try { app.selectionChanged(WebCore.menuPick(x, y)) } catch (e: Throwable) {}
                 app.openMenu(x, y)
             }
             override fun hover(x: Float, y: Float) = view.hover(x, y)

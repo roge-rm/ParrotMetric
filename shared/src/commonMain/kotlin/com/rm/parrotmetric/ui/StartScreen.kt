@@ -134,7 +134,7 @@ private fun StartButtons(icon: Painter?, state: ModelState, actions: ModelAction
             Modifier.padding(start = 6.dp, bottom = 6.dp), fontSize = 13.sp, color = Palette.muted,
         )
     }
-    BigButton("New design", Icons.newFile, primary = last == null) { actions.newDesign(); actions.showScreen(AppScreen.Model) }
+    BigButton("New design", Icons.newFile, primary = last == null) { actions.newDesign() }
     BigButton("Open…", Icons.open, onClick = actions::openFile)
     BigButton("Settings", Icons.parameters) { actions.showScreen(AppScreen.Settings) }
     BigButton("Help", Icons.help) { actions.showScreen(AppScreen.Help) }

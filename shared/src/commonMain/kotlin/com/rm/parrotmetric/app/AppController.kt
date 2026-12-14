@@ -263,7 +263,7 @@ class AppController(
      */
     private suspend fun writeToFolder(quiet: Boolean) {
         val f = folder ?: return
-        val text = design.fileText(state.title)
+        val text = autosaveContent()
         withContext(Dispatchers.Default) {
             var name = folderFile
             if (name == null) {
@@ -383,7 +383,7 @@ class AppController(
     /** Writes the design's own file, if it has one. False if it has none or couldn't be written. */
     suspend fun saveDocument(): Boolean {
         val sink = document ?: return false
-        val ok = sink.write(design.fileText(state.title).encodeToByteArray())
+        val ok = sink.write(autosaveContent(sculpted = true).encodeToByteArray())
         if (ok) documentDirty = false
         return ok
     }
@@ -394,6 +394,12 @@ class AppController(
             design.message = "Couldn't read the file"
             return
         }
+        // A design file, or anything opened from the start screen, takes the open design's place.
+        val replaces = name.endsWith(".pmet", ignoreCase = true) || state.screen != AppScreen.Model
+        if (replaces) beforeReplacing { openNow(name, bytes, sink) } else finishEditing { openNow(name, bytes, sink) }
+    }
+
+    private fun openNow(name: String, bytes: ByteArray, sink: FileSink?) {
         if (name.endsWith(".pmet", ignoreCase = true)) {
             try {
                 // A design never named takes its file's name.
@@ -443,8 +449,45 @@ class AppController(
         }
     }
 
+    /** What to do once the save prompt is answered. */
+    private var afterSavePrompt: (() -> Unit)? = null
+
+    /**
+     * Runs [replace], which puts another design in place of this one, once an open sketch or
+     * sculpt is finished into this one and, if its own file is behind, Save or Don't save is picked.
+     */
+    private fun beforeReplacing(replace: () -> Unit) = finishEditing {
+        if (!documentDirty) {
+            replace()
+        } else {
+            afterSavePrompt = replace
+            state = state.copy(savePrompt = state.title.ifBlank { "Untitled" })
+        }
+    }
+
+    /** Runs [then] once no sketch or sculpt is open: either is finished and kept, as Back does. */
+    private fun finishEditing(then: () -> Unit) {
+        if (state.sketch != null) actions.finishSketch()
+        val sculpting = endSculpt(keep = true)
+        if (sculpting == null) then() else scope.launch { sculpting.join(); then() }
+    }
+
+    /** Ends sculpting, if it's on, keeping what was done with [keep]. The job finishes once it's in the history. */
+    private fun endSculpt(keep: Boolean): Job? {
+        val editor = state.sculpt ?: return null
+        editor.end()
+        state = state.copy(sculpt = null)
+        return scope.launch {
+            // Packing a big mesh takes a moment.
+            val packed = withContext(Dispatchers.Default) { core.sculptFinish(keep) }
+            // A step being changed stays as it was if nothing was done to it.
+            if (keep && packed.isNotEmpty() && (editor.editing == null || editor.canUndo)) design.keepSculpt(packed) else design.dropSculpt()
+            gl {}
+        }
+    }
+
     private fun writeDesign(sink: FileSink) {
-        val text = design.fileText(state.title)
+        val text = autosaveContent(sculpted = true)
         scope.launch {
             if (sink.write(text.encodeToByteArray())) {
                 document = sink
@@ -547,7 +590,7 @@ class AppController(
     private var covered = listOf(0f, 0f, 0f, 0f)
 
     val actions = object : ModelActions {
-        override fun newDesign() {
+        override fun newDesign() = beforeReplacing {
             design.newDesign()
             document = null
             folderFile = null
@@ -694,8 +737,8 @@ class AppController(
             else document?.let { writeDesign(it) } ?: saveAs()
         }
 
-        override fun openProject(name: String) {
-            val f = folder ?: return
+        override fun openProject(name: String) = beforeReplacing {
+            val f = folder ?: return@beforeReplacing
             scope.launch {
                 val bytes = withContext(Dispatchers.Default) { runCatching { f.read(name) }.getOrNull() }
                 val stamp = withContext(Dispatchers.Default) { runCatching { f.modified(name) }.getOrNull() }
@@ -910,15 +953,19 @@ class AppController(
         }
 
         override fun finishSculpt(keep: Boolean) {
-            val editor = state.sculpt ?: return
-            editor.end()
-            state = state.copy(sculpt = null)
-            scope.launch {
-                // Packing a big mesh takes a moment.
-                val packed = withContext(Dispatchers.Default) { core.sculptFinish(keep) }
-                // A step being changed stays as it was if nothing was done to it.
-                if (keep && packed.isNotEmpty() && (editor.editing == null || editor.canUndo)) design.keepSculpt(packed) else design.dropSculpt()
-                gl {}
+            endSculpt(keep)
+        }
+
+        override fun answerSavePrompt(choice: Int) {
+            val then = afterSavePrompt
+            afterSavePrompt = null
+            state = state.copy(savePrompt = null)
+            if (then == null) return
+            when (choice) {
+                0 -> scope.launch {
+                    if (saveDocument()) then() else design.message = "Couldn't save the file"
+                }
+                1 -> then()
             }
         }
     }

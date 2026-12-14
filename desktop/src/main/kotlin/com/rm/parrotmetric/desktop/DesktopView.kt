@@ -190,7 +190,8 @@ fun DesktopViewport(view: DesktopView, onMenu: (Float, Float) -> Unit, collectin
             override fun clickChain(x: Float, y: Float, add: Boolean) = view.select { Core.clickChain(x, y, add || collecting()) }
             override fun box(rect: androidx.compose.ui.geometry.Rect, crossing: Boolean, add: Boolean) =
                 view.select { Core.selectBox(rect.left, rect.top, rect.right, rect.bottom, crossing, add) }
-            override fun menu(x: Float, y: Float) = view.menuAt(x, y) { onMenu(x, y) }
+            // While a tool is taking picks, the menu opens on them as they are.
+            override fun menu(x: Float, y: Float) = if (collecting()) onMenu(x, y) else view.menuAt(x, y) { onMenu(x, y) }
             override fun pitch() = Core.cameraState()[1]
             override fun hover(x: Float, y: Float) = view.hover(x, y)
         }

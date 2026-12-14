@@ -134,6 +134,8 @@ data class ModelState(
     val serverProblem: String? = null,
     /** Apps an export can be handed to, such as slicers. */
     val handOffs: List<String> = emptyList(),
+    /** The design's name while asking whether to save its file before another design takes its place. */
+    val savePrompt: String? = null,
 ) {
     /** Anything picked in the view. */
     val hasPick get() = selectedFaces + selectedEdges + selectedAreas + selectedPlanes + selectedCorners > 0
@@ -188,6 +190,8 @@ interface ModelActions {
     /** Starts a sketch on a construction plane, by its feature's id. */
     fun startSketchOnPlane(id: Int) {}
     fun finishSketch()
+    /** The answer to [ModelState.savePrompt]: 0 Save, 1 Don't save, 2 Cancel. */
+    fun answerSavePrompt(choice: Int) {}
     /** Opens a step of the history to change it. */
     fun openHistory(id: Int)
     fun closeMenu()
@@ -463,6 +467,7 @@ fun ModelScreen(
             // With a mouse on the large layout the sketch gets a toolbar along the top and the parts and history stay up.
             val bigSketch = expanded && pointer
             Box(Modifier.fillMaxSize().then(refocus)) { viewport() }
+            state.savePrompt?.let { SavePrompt(it, actions::answerSavePrompt) }
             if (state.screen == AppScreen.Start) {
                 StartScreen(startIcon, state, actions)
                 return@BoxWithConstraints
@@ -615,12 +620,29 @@ fun ModelScreen(
     }
 }
 
+/** Asks whether to save the design's file before another design takes its place: 0 Save, 1 Don't save, 2 Cancel. */
+@Composable
+private fun SavePrompt(title: String, answer: (Int) -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { answer(2) },
+        title = { Text("Save the changes to $title?") },
+        confirmButton = { TextButton(onClick = { answer(0) }) { Text("Save", color = Palette.mint) } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { answer(1) }) { Text("Don't save", color = Palette.orange) }
+                TextButton(onClick = { answer(2) }) { Text("Cancel", color = Palette.mint) }
+            }
+        },
+        containerColor = Palette.raised,
+    )
+}
+
 /** Keep mouse navigation discoverable even without a middle mouse button. */
 @Composable
 private fun NavigationHint(state: ModelState, modifier: Modifier = Modifier) {
     if (LocalKeyboard.current && state.navigationHints && state.navigationHintActive) {
         Text(
-            "${state.mouseStyle.hint} · Scroll: zoom · V: fit",
+            "${state.mouseStyle.hint} · Scroll: zoom · $fitKey: fit",
             modifier.clip(RoundedCornerShape(8.dp)).background(Palette.surface.copy(alpha = 0.85f))
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             fontSize = 12.sp,
@@ -1004,9 +1026,9 @@ private fun SelectionMenu(at: Offset, context: ToolContext, close: () -> Unit) {
             add(suggested.map { t -> t.label to { Tools.run(t, context) } })
             if (step != null) add(listOf(
                 "Edit ${step.name}" to { context.actions.openHistory(step.id) },
-                (if (step.off) "Turn on ${step.name}" else "Turn off ${step.name}") to { design.setOff(step.id, !step.off) },
+                (if (step.off) "Turn on ${step.name}" else "Turn off ${step.name}") to { design.leavePanel { design.setOff(step.id, !step.off) } },
                 "Rename ${step.name}…" to { design.renamingStep = step.id },
-                "Delete ${step.name}" to { design.delete(step.id) },
+                "Delete ${step.name}" to { design.leavePanel { design.delete(step.id) } },
             ))
             if (!picked) add(listOf(
                 "Sketch on Top" to { context.actions.startSketch(SketchPlane.Top) },

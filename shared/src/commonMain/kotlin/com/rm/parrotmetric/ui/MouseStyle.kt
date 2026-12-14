@@ -5,10 +5,10 @@ enum class DragAction { Orbit, Pan, None }
 
 /** Which buttons and keys turn and move the view with a mouse. The left button always picks and drags a box. */
 enum class MouseStyle(val label: String, val hint: String) {
-    RightOrbits("Right drag turns, middle drag pans", "Right drag: rotate · Shift + right drag: pan"),
+    RightOrbits("Right drag turns, middle drag pans", "Right drag: rotate · Middle or Shift + right drag: pan"),
     MiddleOrbitsShift("Middle drag turns, Shift + middle pans", "Middle drag: rotate · Shift + middle drag: pan"),
     MiddleOrbitsCtrl("Middle drag turns, Ctrl + middle pans", "Middle drag: rotate · Ctrl + middle drag: pan"),
-    RightPans("Right drag pans, Ctrl + right turns", "Right drag: pan · Ctrl + right drag: rotate"),
+    RightPans("Right drag pans, Ctrl + right turns", "Right or middle drag: pan · Ctrl + right drag: rotate"),
 }
 
 /** What dragging [button] (2 right, 3 middle) does in [style] with the given keys held when it went down. */
