@@ -412,7 +412,7 @@ tasks.register("windowsX64") {
         File(out, portable).delete()
         runCommand(
             "docker", "run", "--rm", "-u", "${runCommand("id", "-u")}:${runCommand("id", "-g")}", "-v", "$root:$root",
-            "-w", "$root/desktop/windows", "parrotmetric-windows", "sh", "-c",
+            "-v", "${out.path}:${out.path}", "-w", "$root/desktop/windows", "parrotmetric-windows", "sh", "-c",
             "makensis -V2 -DVERSION=$version -DSTAGE=${stage.path} -DOUT=${out.path}/$setup installer.nsi && " +
                 "cd ${out.path} && zip -qr $portable ParrotMetric",
         )
