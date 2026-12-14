@@ -87,6 +87,8 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
         var action = DragAction.None
         // Looking steeply down or up, a drag started on the far half of the view turns the other way, so the side grabbed follows.
         var farSide = false
+        // Something over the view took this drag (a panel's drag handle): it's left alone until every button and finger is up.
+        var claimed = false
         fun centre() = down.values.fold(Offset.Zero) { a, b -> a + b } / down.size.toFloat()
         fun spread(c: Offset) = if (down.size < 2) 0f else down.values.map { (it - c).getDistance() }.average().toFloat()
         while (true) {
@@ -97,6 +99,7 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                     for (c in event.changes) if (c.pressed) down[c.id] = c.position
                     val change = event.changes.first()
                     if (first) {
+                        claimed = false
                         if (change.type == PointerType.Mouse) controls.hover(-1f, -1f)
                         start = change.position
                         downAt = change.uptimeMillis
@@ -128,6 +131,11 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                         continue
                     }
                     for (c in event.changes) if (c.id in down) down[c.id] = c.position
+                    if (claimed || event.changes.any { it.isConsumed }) {
+                        if (!claimed && dragging && mouse && button == 1) onBox(null)
+                        claimed = true
+                        continue
+                    }
                     val c = centre()
                     if (!dragging && (c - start).getDistance() > viewConfiguration.touchSlop) dragging = true
                     if (dragging) {
@@ -153,6 +161,10 @@ fun Modifier.viewGestures(controls: ViewControls, onBox: (Rect?) -> Unit = {}): 
                 PointerEventType.Release -> {
                     val change = event.changes.first()
                     for (c in event.changes) if (!c.pressed) down.remove(c.id)
+                    if (claimed) {
+                        if (down.isEmpty()) claimed = false
+                        continue
+                    }
                     if (down.isEmpty()) {
                         val at = change.position
                         val now = change.uptimeMillis

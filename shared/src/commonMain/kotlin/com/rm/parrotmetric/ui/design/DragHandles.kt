@@ -6,21 +6,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.rm.parrotmetric.design.Operation
 import com.rm.parrotmetric.sketch.Vec3
@@ -71,6 +80,31 @@ object HandleMaths {
         return round(v * 1000) / 1000
     }
 
+    /** How nearly the line points along the ray from [from] towards [to]: 0 across it, 1 straight along it. */
+    fun facing(line: HandleLine, from: Vec3, to: Vec3): Double {
+        val ray = to - from
+        val len = sqrt(ray.dot(ray))
+        if (len < 1e-12) return 1.0
+        return abs(line.dir.dot(ray)) / len
+    }
+
+    /**
+     * Whether none of these boxes (x, y, z low then high) reaches into the slab from the line's base
+     * to [distance] along it, as a one-sided cut tests the bodies it may change.
+     */
+    fun missesForward(boxes: List<DoubleArray>, line: HandleLine, distance: Double): Boolean = boxes.none { box ->
+        var lo = Double.MAX_VALUE
+        var hi = -Double.MAX_VALUE
+        for (i in 0 until 8) {
+            val p = Vec3(box[if (i and 1 == 0) 0 else 3], box[if (i and 2 == 0) 1 else 4], box[if (i and 4 == 0) 2 else 5])
+            val t = (p - line.base).dot(line.dir)
+            lo = minOf(lo, t)
+            hi = maxOf(hi, t)
+        }
+        val eps = 1e-6
+        hi > eps && lo < maxOf(distance, eps) - eps
+    }
+
     /** The value for a pointer [now] distance along the line, dragged from [startAlong] where the value was [startValue]. */
     fun dragged(line: HandleLine, startValue: Double, startAlong: Double, now: Double) = startValue + (now - startAlong) * line.scale
 }
@@ -114,6 +148,22 @@ class DragHandle(
     val value get() = get()
 }
 
+/** What the open panel's handle needs from the kernel: where these faces and edges are, and with [boxes] the bodies' boxes. */
+class HandleQuery(val draft: DesignEditor.FeatureDraft, val id: Int, val names: List<Pair<String, Boolean>>, val boxes: Boolean)
+
+/** The kernel's answers to a [HandleQuery], from the bodies before the panel's step: places by name and edge, boxes by body label. */
+class HandleBase(val draft: DesignEditor.FeatureDraft, val places: Map<Pair<String, Boolean>, DoubleArray>, val boxes: Map<String, DoubleArray>)
+
+private fun cutting(o: Operation) = o == Operation.Cut || o == Operation.Intersect
+
+/** What the open panel's handle will need from the kernel, or null if it has no handle. Main thread. */
+fun handleQuery(d: DesignEditor.FeatureDraft?): HandleQuery? = when (d) {
+    is DesignEditor.ExtrudeDraft -> HandleQuery(d, d.id, listOfNotNull(d.face?.let { it to false }), cutting(d.operation))
+    is DesignEditor.FaceDraft -> if (d.tool == DesignEditor.FaceTool.PressPull) HandleQuery(d, d.id, d.faces.take(3).map { it to false }, false) else null
+    is DesignEditor.EdgeDraft -> if (!d.chamfer) HandleQuery(d, d.id, d.edges.take(3).map { it to true }, false) else null
+    else -> null
+}
+
 private fun unit(v: Vec3): Vec3? = sqrt(v.dot(v)).takeIf { it > 1e-12 }?.let { v * (1 / it) }
 
 private fun lineOf(place: DoubleArray?, scale: Double): HandleLine? {
@@ -124,60 +174,173 @@ private fun lineOf(place: DoubleArray?, scale: Double): HandleLine? {
 
 /**
  * The handle for the open panel, when it's Extrude, Press pull or a Fillet by radius with what it needs picked
- * and nothing wrong. [place] and [box] are [DesignEditor.handlePlace] and [DesignEditor.boxOf], or a cache of them.
+ * and nothing wrong, placed from [base].
  */
-fun DesignEditor.dragHandle(
-    place: (String, Boolean) -> DoubleArray? = ::handlePlace,
-    box: (String) -> DoubleArray? = ::boxOf,
-): DragHandle? {
+fun DesignEditor.dragHandle(base: HandleBase): DragHandle? {
     val d = panel ?: return null
-    if (d.feature() == null || panelProblem() != null) return null
+    if (d !== base.draft || d.feature() == null || panelProblem() != null) return null
     return when (d) {
-        is DesignEditor.ExtrudeDraft -> extrudeHandle(d, place, box)
+        is DesignEditor.ExtrudeDraft -> extrudeHandle(d, base)
         is DesignEditor.FaceDraft -> if (d.tool != DesignEditor.FaceTool.PressPull) null else {
-            lineOf(d.faces.firstNotNullOfOrNull { place(it, false) }, 1.0)?.let { DragHandle(d, it, { d.size }, "size", false) { v -> d.size = v } }
+            lineOf(d.faces.firstNotNullOfOrNull { base.places[it to false] }, 1.0)?.let { DragHandle(d, it, { d.size }, "size", false) { v -> d.size = v } }
         }
         is DesignEditor.EdgeDraft -> if (d.chamfer || d.filletKind != com.rm.parrotmetric.design.FilletKind.Constant) null else {
-            lineOf(d.edges.firstNotNullOfOrNull { place(it, true) }, 1.0)?.let { DragHandle(d, it, { d.size }, "size", true) { v -> d.size = v } }
+            lineOf(d.edges.firstNotNullOfOrNull { base.places[it to true] }, 1.0)?.let { DragHandle(d, it, { d.size }, "size", true) { v -> d.size = v } }
         }
         else -> null
     }
 }
 
-private fun DesignEditor.extrudeHandle(
-    d: DesignEditor.ExtrudeDraft, place: (String, Boolean) -> DoubleArray?, box: (String) -> DoubleArray?,
-): DragHandle? {
+private fun DesignEditor.extrudeHandle(d: DesignEditor.ExtrudeDraft, base: HandleBase): DragHandle? {
     if (d.throughAll || d.upToOn || d.surfaceOn) return null
     val symmetric = d.direction == DesignEditor.Direction.Symmetric
     val scale = if (symmetric) 2.0 else 1.0
     val face = d.face
-    val start = if (face != null) lineOf(place(face, false), scale) ?: return null else {
+    val start = if (face != null) lineOf(base.places[face to false], scale) ?: return null else {
         val r = d.regions.firstOrNull() ?: return null
         val plane = built?.sketchPlanes?.get(d.sketchId ?: return null) ?: return null
         HandleLine(plane.toWorld(r.u, r.v), unit(plane.normal) ?: return null, scale)
     }
-    var line = start.copy(base = start.base + start.dir * d.offset)
-    // A one-sided cut or intersect that would miss every body goes the other way (see Rebuild), so its handle does too.
-    if (d.direction == DesignEditor.Direction.OneSide && d.distance > 0 && (d.operation == Operation.Cut || d.operation == Operation.Intersect)) {
-        val labels = if (d.only.isEmpty()) allBodies().map { it.label } else d.only
-        if (labels.none { l -> box(l)?.let { reaches(it, line, d.distance) } == true }) line = line.copy(dir = line.dir * -1.0)
-    }
+    val line = start.copy(base = start.base + start.dir * d.offset)
     val key = if (symmetric) "both" else "forward"
+    // A one-sided cut or intersect that would miss every body goes into them (see Rebuild): above 0 it turns round,
+    // below 0 it goes that way already. Either way its handle is on the far side, at the value's size.
+    if (d.direction == DesignEditor.Direction.OneSide && cutting(d.operation)) {
+        val labels = if (d.only.isEmpty()) base.boxes.keys else d.only
+        if (HandleMaths.missesForward(labels.mapNotNull { base.boxes[it] }, line, abs(d.distance))) {
+            val sign = if (d.distance < 0) -1.0 else 1.0
+            return DragHandle(d, line.copy(dir = line.dir * -1.0), { abs(d.distance) }, key, true) { v -> d.distance = sign * v }
+        }
+    }
     return DragHandle(d, line, { d.distance }, key, false) { v -> d.distance = v }
 }
 
-/** Whether a box (x, y, z low then high) reaches into the slab from the line's base to [distance] along it. */
-private fun reaches(box: DoubleArray, line: HandleLine, distance: Double): Boolean {
-    var lo = Double.MAX_VALUE
-    var hi = -Double.MAX_VALUE
-    for (i in 0 until 8) {
-        val p = Vec3(box[if (i and 1 == 0) 0 else 3], box[if (i and 2 == 0) 1 else 4], box[if (i and 4 == 0) 2 else 5])
-        val t = (p - line.base).dot(line.dir)
-        lo = minOf(lo, t)
-        hi = maxOf(hi, t)
+/** A press on the handle and, once it has moved past [slop] pixels, a drag. [origin] is the grab area's top left in the view. */
+private class HandlePress(
+    val id: PointerId, val origin: Offset, val start: Offset, val slop: Float,
+    val handle: DragHandle, val rays: ViewRays, val startAlong: Double,
+) {
+    var dragging by mutableStateOf(false)
+    var was = 0.0
+    var wasExpr: String? = null
+    var step = 0.1
+    var last = 0.0
+}
+
+/**
+ * The handle's pointer handling. It shares events with the view under it: only a drag that starts on
+ * the handle is taken (its moves consumed, which the view leaves be), so clicks, other buttons and the
+ * wheel still reach the view.
+ */
+private class HandleDragger(val editor: DesignEditor) {
+    var handle: DragHandle? = null
+    var rays: ViewRays? = null
+    var origin = Offset.Zero
+    var touchSlop = 18f
+    var onPress: () -> Unit = {}
+    var press by mutableStateOf<HandlePress?>(null)
+    var hovered by mutableStateOf(false)
+
+    fun event(e: PointerEvent, pass: PointerEventPass) {
+        // Taken on the first pass, so the view sees the moves already consumed.
+        if (pass != PointerEventPass.Initial) return
+        val c = e.changes.firstOrNull() ?: return
+        when (e.type) {
+            PointerEventType.Enter -> if (c.type == PointerType.Mouse) hovered = true
+            PointerEventType.Exit -> if (press?.dragging != true) hovered = false
+            PointerEventType.Press -> {
+                if (press?.dragging == true) return
+                if (c.type == PointerType.Mouse && (!e.buttons.isPrimaryPressed || e.buttons.isSecondaryPressed || e.buttons.isTertiaryPressed)) return
+                val h = handle ?: return
+                val r = rays ?: return
+                if (editor.panel !== h.draft) return
+                val along = r.along(h.line, origin + c.position) ?: return
+                press = HandlePress(c.id, origin, c.position, if (c.type == PointerType.Mouse) 4f else touchSlop / 2, h, r, along)
+            }
+            PointerEventType.Move -> {
+                val p = press ?: return
+                val ch = e.changes.firstOrNull { it.id == p.id } ?: return
+                if (!ch.pressed) return
+                if (!p.dragging) {
+                    if ((ch.position - p.start).getDistance() <= p.slop) return
+                    begin(p)
+                }
+                ch.consume()
+                move(p, ch.position)
+            }
+            PointerEventType.Release -> {
+                val p = press ?: return
+                val ch = e.changes.firstOrNull { it.id == p.id } ?: return
+                if (ch.pressed) return
+                if (p.dragging) ch.consume()
+                finish()
+            }
+            else -> {}
+        }
     }
-    val eps = 1e-6
-    return hi > eps && lo < distance - eps
+
+    private fun begin(p: HandlePress) {
+        onPress()
+        editor.applyTypedFields()
+        val h = p.handle
+        p.was = h.value
+        p.last = p.was
+        p.wasExpr = h.draft.exprs[h.key]
+        // A step that's a few pixels' worth at the handle.
+        val a = p.rays.toScreen(h.line.at(p.was))
+        val b = p.rays.toScreen(h.line.at(p.was + h.line.scale))
+        val perMm = if (a != null && b != null) (b - a).getDistance() else 0f
+        p.step = HandleMaths.step(if (perMm > 0.01f) 4.0 / perMm * h.line.scale else 0.1)
+        p.dragging = true
+    }
+
+    private fun move(p: HandlePress, at: Offset) {
+        val h = p.handle
+        if (editor.panel !== h.draft) return
+        val along = p.rays.along(h.line, p.origin + at) ?: return
+        val v = HandleMaths.snap(HandleMaths.dragged(h.line, p.was, p.startAlong, along), p.step, h.positive)
+        if (v == p.last) return
+        p.last = v
+        h.draft.exprs.remove(h.key)
+        h.set(v)
+        editor.draftChanged()
+    }
+
+    /** Ends a press: a drag that changed the value becomes one undo step in the panel, however it ended. */
+    fun finish() {
+        val p = press ?: return
+        press = null
+        if (!p.dragging) return
+        hovered = false
+        val h = p.handle
+        val d = h.draft
+        if (p.last == p.was || editor.panel !== d) return
+        val was = p.was
+        val wasExpr = p.wasExpr
+        val end = p.last
+        editor.panelHistory.record(d, h.key, {
+            if (wasExpr != null) d.exprs[h.key] = wasExpr
+            h.set(was)
+            editor.draftChanged()
+        }, {
+            d.exprs.remove(h.key)
+            h.set(end)
+            editor.draftChanged()
+        })
+    }
+}
+
+private class HandleInputNode(var dragger: HandleDragger) : Modifier.Node(), PointerInputModifierNode {
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) = dragger.event(pointerEvent, pass)
+    override fun onCancelPointerInput() = dragger.finish()
+    override fun sharePointerInputWithSiblings() = true
+}
+
+private class HandleInput(val dragger: HandleDragger) : ModifierNodeElement<HandleInputNode>() {
+    override fun create() = HandleInputNode(dragger)
+    override fun update(node: HandleInputNode) { node.dragger = dragger }
+    override fun equals(other: Any?) = other is HandleInput && other.dragger === dragger
+    override fun hashCode() = dragger.hashCode()
 }
 
 /**
@@ -188,107 +351,45 @@ private fun reaches(box: DoubleArray, line: HandleLine, distance: Double): Boole
 @Composable
 fun DragHandleLayer(editor: DesignEditor, camera: CameraState, touch: Boolean, onPress: () -> Unit) {
     editor.version
-    val built = editor.built
-    // Kernel answers for this build, so a drag doesn't ask again on every move.
-    val places = remember(built) { mutableMapOf<Pair<String, Boolean>, DoubleArray?>() }
-    val boxes = remember(built) { mutableMapOf<String, DoubleArray?>() }
-    val handle = editor.dragHandle(
-        place = { name, edge -> places.getOrPut(name to edge) { editor.handlePlace(name, edge) } },
-        box = { l -> boxes.getOrPut(l) { editor.boxOf(l) } },
-    ) ?: return
+    val dragger = remember(editor) { HandleDragger(editor) }
+    DisposableEffect(dragger) { onDispose { dragger.finish() } }
+    val held = dragger.press?.takeIf { it.dragging && editor.panel === it.handle.draft }
+    // While a drag is on, its handle stays, even through a value that doesn't build.
+    val handle = held?.handle ?: editor.handleBase?.let { editor.dragHandle(it) } ?: return
     val rays = ViewRays(camera)
     val shown = rays.toScreen(handle.line.at(handle.value)) ?: return
+    // A line pointing nearly straight at the viewer can't be dragged along, so the handle isn't shown.
+    if (held == null) {
+        val ray = rays.ray(shown) ?: return
+        if (HandleMaths.facing(handle.line, ray.first, ray.second) > 0.98) return
+    }
     val base = rays.toScreen(handle.line.base)
     val density = LocalDensity.current
     val grab = with(density) { (if (touch) 48.dp else 22.dp).toPx() }
-    var hovered by remember { mutableStateOf(false) }
-    var dragging by remember { mutableStateOf(false) }
-    // The grab area stays where the drag started, so pointer positions in it stay in one frame.
-    var heldAt by remember { mutableStateOf<Offset?>(null) }
-    val now = rememberUpdatedState(handle)
-    val view = rememberUpdatedState(rays)
-    val press = rememberUpdatedState(onPress)
-    val at = heldAt ?: shown
-    val atNow = rememberUpdatedState(at)
+    // The grab area stays where a press started, so pointer positions in it stay in one frame.
+    val origin = dragger.press?.origin ?: Offset((shown.x - grab / 2).toInt().toFloat(), (shown.y - grab / 2).toInt().toFloat())
+    val slop = LocalViewConfiguration.current.touchSlop
+    SideEffect {
+        dragger.handle = handle
+        dragger.rays = rays
+        dragger.origin = origin
+        dragger.touchSlop = slop
+        dragger.onPress = onPress
+    }
+    val lit = dragger.hovered || held != null
 
     Canvas(Modifier.fillMaxSize()) {
-        val colour = if (hovered || dragging) Palette.orange else Palette.yellow
+        val colour = if (lit) Palette.orange else Palette.yellow
         if (base != null) drawLine(colour.copy(alpha = 0.8f), base, shown, strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
-        val r = (if (hovered || dragging) 7.dp else 6.dp).toPx()
+        val r = (if (lit) 7.dp else 6.dp).toPx()
         drawCircle(Palette.ink, r + 1.5.dp.toPx(), shown)
         drawCircle(colour, r, shown)
         drawCircle(Palette.ink, r, shown, style = Stroke(1.dp.toPx()))
     }
     Box(
         Modifier
-            .offset { IntOffset((at.x - grab / 2).toInt(), (at.y - grab / 2).toInt()) }
+            .offset { IntOffset(origin.x.toInt(), origin.y.toInt()) }
             .size(with(density) { grab.toDp() })
-            .pointerInput(handle.draft) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val e = awaitPointerEvent()
-                        when (e.type) {
-                            PointerEventType.Enter -> hovered = true
-                            PointerEventType.Exit -> if (!dragging) hovered = false
-                            PointerEventType.Press -> {
-                                val c = e.changes.first()
-                                if (c.type == PointerType.Mouse && !e.buttons.isPrimaryPressed) continue
-                                val h = now.value
-                                val d = h.draft
-                                if (editor.panel !== d) continue
-                                val rays0 = view.value
-                                val held = atNow.value
-                                val origin = Offset((held.x - grab / 2).toInt().toFloat(), (held.y - grab / 2).toInt().toFloat())
-                                val startAlong = rays0.along(h.line, origin + c.position) ?: continue
-                                c.consume()
-                                press.value()
-                                editor.applyTypedFields()
-                                val was = h.value
-                                val wasExpr = d.exprs[h.key]
-                                heldAt = held
-                                dragging = true
-                                // A step that's a few pixels' worth at the handle.
-                                val a = rays0.toScreen(h.line.at(was))
-                                val b = rays0.toScreen(h.line.at(was + h.line.scale))
-                                val perMm = if (a != null && b != null) (b - a).getDistance() else 0f
-                                val step = HandleMaths.step(if (perMm > 0.01f) 4.0 / perMm * h.line.scale else 0.1)
-                                var last = was
-                                while (true) {
-                                    val m = awaitPointerEvent()
-                                    val ch = m.changes.firstOrNull { it.id == c.id } ?: break
-                                    if (!ch.pressed) { ch.consume(); break }
-                                    if (ch.position != ch.previousPosition) {
-                                        ch.consume()
-                                        val along = rays0.along(h.line, origin + ch.position) ?: continue
-                                        val v = HandleMaths.snap(HandleMaths.dragged(h.line, was, startAlong, along), step, h.positive)
-                                        if (v != last && editor.panel === d) {
-                                            last = v
-                                            d.exprs.remove(h.key)
-                                            h.set(v)
-                                            editor.draftChanged()
-                                        }
-                                    }
-                                }
-                                dragging = false
-                                hovered = false
-                                heldAt = null
-                                if (last != was && editor.panel === d) {
-                                    val end = last
-                                    editor.panelHistory.record(d, h.key, {
-                                        if (wasExpr != null) d.exprs[h.key] = wasExpr
-                                        h.set(was)
-                                        editor.draftChanged()
-                                    }, {
-                                        d.exprs.remove(h.key)
-                                        h.set(end)
-                                        editor.draftChanged()
-                                    })
-                                }
-                            }
-                            else -> {}
-                        }
-                    }
-                }
-            },
+            .then(HandleInput(dragger)),
     )
 }

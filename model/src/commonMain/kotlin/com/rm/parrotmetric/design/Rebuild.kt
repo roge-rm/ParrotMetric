@@ -85,6 +85,7 @@ class Rebuilder(private val kernel: Kernel) {
     /** Builds the features. [hints] are those from the last build (Built.hints), to find lost faces and edges again. */
     fun rebuild(features: List<Feature>, hints: Map<String, DoubleArray> = emptyMap(), components: Map<String, String> = emptyMap()): Built {
         this.hints = hints.toMutableMap()
+        builtIds = features.map { it.id }
         var from = 0
         while (from < steps.size && from < features.size && steps[from].key == features[from].key()) from++
         // Joints move whole components: what's in them changing redoes them.
@@ -152,6 +153,16 @@ class Rebuilder(private val kernel: Kernel) {
 
     /** Lets go of every body held. */
     fun clear() = discardFrom(0)
+
+    /** The ids of the features last built, in order. */
+    private var builtIds: List<Int> = emptyList()
+
+    /** The bodies just before the feature with this id in the last rebuild, or null if it wasn't in it. */
+    fun bodiesBefore(id: Int): List<BodyState>? {
+        val i = builtIds.indexOf(id)
+        if (i < 0 || i > steps.size) return null
+        return if (i == 0) emptyList() else steps[i - 1].bodies
+    }
 
     private fun discardFrom(i: Int) {
         while (steps.size > i) {

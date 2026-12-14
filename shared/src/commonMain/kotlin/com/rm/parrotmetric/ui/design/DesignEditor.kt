@@ -1069,9 +1069,13 @@ class DesignEditor(
                 val draft = panel
                 // The first body to appear is framed.
                 val hadBodies = built?.bodies?.isNotEmpty() == true
+                val query = handleQuery(draft)
+                var base: HandleBase? = null
                 val result = withContext(Dispatchers.Default) {
                     lock.withLock {
                         val b = rebuilder.rebuild(features, hints, components)
+                        // The drag handle goes by the bodies before the panel's step, since its preview may have fused the face away.
+                        base = query?.let { q -> findHandleBase(q, rebuilder.bodiesBefore(q.id) ?: b.bodies) }
                         current = b
                         val sketches = sketchesToShow(features, draft)
                         val shown = sketches.mapNotNull { s -> b.sketchPlanes[s.id]?.let { s to it } }
@@ -1095,6 +1099,7 @@ class DesignEditor(
                     }
                 }
                 built = result.first
+                handleBase = base
                 // A message about the panel's last attempt goes once it has built again.
                 panelMessage = null
                 // An inserted design's bodies go into its own component.
@@ -2084,15 +2089,34 @@ class DesignEditor(
         }
     }
 
-    /** Where a drag handle goes on a named face or edge of a shown body (see Kernel.handlePlace), or null. */
-    fun handlePlace(name: String, edge: Boolean): DoubleArray? = shownBodies.firstNotNullOfOrNull {
-        try { kernel.handlePlace(it.handle, name, edge) } catch (e: RuntimeException) { null }
-    }
+    /** What the open panel's drag handle needs from the kernel, worked out with each rebuild (see handleQuery). */
+    var handleBase by mutableStateOf<HandleBase?>(null)
+        private set
 
-    /** The box round a body: x, y, z low, then high; null if it can't be had. */
-    fun boxOf(label: String): DoubleArray? {
-        val b = allBodies().firstOrNull { it.label == label } ?: return null
-        return try { kernel.bounds(b.handle).takeIf { it.size >= 6 } } catch (e: RuntimeException) { null }
+    // Kernel answers by body handle, kept from one rebuild to the next; handles aren't used twice.
+    private var placeCache = emptyMap<Triple<Long, String, Boolean>, DoubleArray?>()
+    private var boxCache = emptyMap<Long, DoubleArray?>()
+
+    /** Answers a handle query on [bodies], the ones before the panel's step. On the rebuild's thread, with the lock held. */
+    private fun findHandleBase(q: HandleQuery, bodies: List<com.rm.parrotmetric.design.BodyState>): HandleBase {
+        val places = mutableMapOf<Triple<Long, String, Boolean>, DoubleArray?>()
+        val found = mutableMapOf<Pair<String, Boolean>, DoubleArray>()
+        for ((name, edge) in q.names) bodies.firstNotNullOfOrNull { b ->
+            val k = Triple(b.handle, name, edge)
+            val p = if (k in placeCache) placeCache[k] else try { kernel.handlePlace(b.handle, name, edge) } catch (e: RuntimeException) { null }
+            places[k] = p
+            p
+        }?.let { found[name to edge] = it }
+        val boxes = mutableMapOf<Long, DoubleArray?>()
+        val byLabel = mutableMapOf<String, DoubleArray>()
+        if (q.boxes) for (b in bodies) {
+            val box = if (b.handle in boxCache) boxCache[b.handle] else try { kernel.bounds(b.handle).takeIf { it.size >= 6 } } catch (e: RuntimeException) { null }
+            boxes[b.handle] = box
+            if (box != null) byLabel[b.label] = box
+        }
+        placeCache = places
+        boxCache = boxes
+        return HandleBase(q.draft, found, byLabel)
     }
 
     /** The open panel picks whole bodies, which can be picked by name too. */

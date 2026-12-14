@@ -50,4 +50,21 @@ class DragHandleTest {
         assertEquals(0.5, HandleMaths.snap(-1.4, 0.5, positive = true))
         assertEquals(0.3, HandleMaths.snap(0.30000000000000004, 0.1, positive = false))
     }
+
+    @Test fun facingTheViewer() {
+        assertEquals(0.0, HandleMaths.facing(alongX, Vec3(0.0, 0.0, -1.0), Vec3(0.0, 0.0, 1.0)), 1e-12)
+        assertEquals(1.0, HandleMaths.facing(alongX, Vec3(5.0, 0.0, 0.0), Vec3(-5.0, 0.0, 0.0)), 1e-12)
+    }
+
+    @Test fun cutMissesWhenEveryBodyIsBehind() {
+        val up = HandleLine(Vec3(0.0, 0.0, 10.0), Vec3(0.0, 0.0, 1.0), 1.0)
+        val below = doubleArrayOf(-5.0, -5.0, 0.0, 5.0, 5.0, 10.0)
+        val above = doubleArrayOf(-5.0, -5.0, 12.0, 5.0, 5.0, 20.0)
+        // A box ending at the sketch's plane only touches the slab.
+        assertEquals(true, HandleMaths.missesForward(listOf(below), up, 5.0))
+        // One starting 2 above is reached by a 5 deep cut, not a 1 deep one.
+        assertEquals(false, HandleMaths.missesForward(listOf(below, above), up, 5.0))
+        assertEquals(true, HandleMaths.missesForward(listOf(below, above), up, 1.0))
+        assertEquals(true, HandleMaths.missesForward(emptyList(), up, 5.0))
+    }
 }
