@@ -334,7 +334,7 @@ object DesignFile {
             is ChamferFeature -> mapOf(
                 "type" to "chamfer", "edges" to f.edges, "distance" to f.distance, "kind" to f.kind.name, "second" to f.second, "flip" to f.flip,
             )
-            is ImportFeature -> mapOf("type" to "import", "format" to f.format, "data" to Base64.encode(f.data))
+            is ImportFeature -> mapOf("type" to "import", "format" to f.format, "data" to Base64.encode(f.data), "position" to f.position.name, "scale" to f.scale, "up" to f.up.name)
             is SculptFeature -> mapOf("type" to "sculpt", "body" to f.body, "mesh" to Base64.encode(f.mesh))
             else -> throw IllegalArgumentException("Can't save ${f.name}")
         }
@@ -465,7 +465,9 @@ object DesignFile {
                 (o["kind"] as? Json.Str)?.let { com.rm.parrotmetric.design.ChamferKind.valueOf(it.value) } ?: com.rm.parrotmetric.design.ChamferKind.Equal,
                 o.numOr("second", 0.0), (o["flip"] as? Json.Bool)?.value ?: false,
             )
-            "import" -> ImportFeature(id, name, Base64.decode(o.str("data")), o.int("format"))
+            "import" -> ImportFeature(id, name, Base64.decode(o.str("data")), o.int("format"),
+                (o["position"] as? Json.Str)?.value?.let { com.rm.parrotmetric.design.ImportPosition.valueOf(it) } ?: com.rm.parrotmetric.design.ImportPosition.File,
+                o.numOr("scale", 1.0), (o["up"] as? Json.Str)?.value?.let { com.rm.parrotmetric.design.Axis3.valueOf(it) } ?: com.rm.parrotmetric.design.Axis3.Z)
             "sculpt" -> SculptFeature(id, name, (o["body"] as? Json.Str)?.value, Base64.decode(o.str("mesh")))
             else -> throw IllegalArgumentException("This file has a step this version can't read: $type")
         }

@@ -7,6 +7,17 @@ A mesh is a shape made of triangles, like most files for 3D printing. ParrotMetr
 
 **Import** under **Create**, or **Open…** in the menu, with an STL, 3MF or OBJ file adds it to the design you're in as a mesh body. From the start screen it starts a new design. It's a step in the history like any other.
 
+The import panel previews the mesh before **Done** adds it. **Cancel** leaves it out. You can reopen the import step in the history to change these settings:
+
+- **Keep file position** keeps the coordinates stored in the file.
+- **Centre at origin** puts the middle of its bounding box at X 0, Y 0, Z 0.
+- **Centre with base on Top** centres it at X 0, Y 0 and puts its bottom at Z 0. New STL and OBJ imports start here. 3MF starts at its file position.
+- **File units** sets the units used by an STL or OBJ: millimetres, centimetres, metres or inches. 3MF carries its own units.
+- **mm per file unit** sets a custom conversion for an STL or OBJ. **Scale** resizes a 3MF after its units have been read.
+- **File's up axis** turns the chosen axis to point up, before positioning the mesh.
+
+The size readout shows X, Y and Z in millimetres after scaling and turning. Existing saved imports keep their placement.
+
 On the way in it's repaired: points that should be shared are joined, faces are turned the right way out and small holes are closed. If it still isn't closed up, it says so, since some tools need a closed mesh.
 
 ## Tools for meshes

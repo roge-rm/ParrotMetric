@@ -170,9 +170,44 @@ data class ChamferFeature(
     override fun key() = this
 }
 
-/** A body read from a file. format: 0 STL (a mesh), 1 STEP, 2 IGES. */
-class ImportFeature(override val id: Int, override val name: String, val data: ByteArray, val format: Int) : Feature() {
-    override fun key(): Any = listOf(id, name, data, format)
+/** Where an imported body's bounding box is placed, after scaling and turning. */
+enum class ImportPosition { File, Origin, Top }
+
+/** A body read from a file. Formats: 0 STL, 1 STEP, 2 IGES, 3 OBJ, 4 3MF. */
+class ImportFeature(
+    override val id: Int,
+    override val name: String,
+    val data: ByteArray,
+    val format: Int,
+    val position: ImportPosition = ImportPosition.File,
+    val scale: Double = 1.0,
+    val up: Axis3 = Axis3.Z,
+) : Feature() {
+    override fun key(): Any = listOf(id, name, data, format, position, scale, up)
+
+    /** Rows of rotation and scale, with translation from the turned bounding box. */
+    internal fun placement(bounds: DoubleArray): DoubleArray {
+        val m = when (up) {
+            Axis3.Z -> doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+            Axis3.Y -> doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+            Axis3.X -> doubleArrayOf(0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
+        }
+        for (i in m.indices) m[i] *= scale
+        if (position != ImportPosition.File) {
+            for (r in 0 until 3) {
+                var low = 0.0
+                var high = 0.0
+                for (c in 0 until 3) {
+                    val a = m[r * 4 + c] * bounds[c]
+                    val b = m[r * 4 + c] * bounds[c + 3]
+                    low += minOf(a, b)
+                    high += maxOf(a, b)
+                }
+                m[r * 4 + 3] = if (position == ImportPosition.Top && r == 2) -low else -(low + high) / 2
+            }
+        }
+        return m
+    }
 }
 
 /** A sketch's curves as the kernel takes them, for a feature that uses it. */

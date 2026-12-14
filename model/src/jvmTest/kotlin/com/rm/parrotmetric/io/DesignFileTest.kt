@@ -21,6 +21,28 @@ import kotlin.test.assertTrue
 
 class DesignFileTest {
     @Test
+    fun importOptionsRoundTripAndOldImportsKeepTheirPosition() {
+        val d = Design()
+        d.add(ImportFeature(d.newId(), "part.stl", byteArrayOf(1, 2), 0,
+            com.rm.parrotmetric.design.ImportPosition.Top, 25.4, com.rm.parrotmetric.design.Axis3.Y))
+        val text = DesignFile.write(d, "Import")
+        val back = Design()
+        DesignFile.read(text, back)
+        val f = back.features.single() as ImportFeature
+        assertEquals(com.rm.parrotmetric.design.ImportPosition.Top, f.position)
+        assertEquals(25.4, f.scale)
+        assertEquals(com.rm.parrotmetric.design.Axis3.Y, f.up)
+        assertContentEquals(byteArrayOf(1, 2), f.data)
+        val legacy = text.replace(",\"position\":\"Top\"", "").replace(",\"scale\":25.4", "").replace(",\"up\":\"Y\"", "")
+        assertTrue(legacy != text)
+        DesignFile.read(legacy, back)
+        val old = back.features.single() as ImportFeature
+        assertEquals(com.rm.parrotmetric.design.ImportPosition.File, old.position)
+        assertEquals(1.0, old.scale)
+        assertEquals(com.rm.parrotmetric.design.Axis3.Z, old.up)
+    }
+
+    @Test
     fun aDesignComesBackTheSame() {
         val d = Design()
         val s = Sketch()

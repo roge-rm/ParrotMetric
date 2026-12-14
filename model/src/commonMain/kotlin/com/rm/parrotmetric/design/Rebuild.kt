@@ -36,6 +36,8 @@ class Built(
     val linked: Map<String, String> = emptyMap(),
     /** Screws, nuts and washers made as bodies, by label, and what each is, as "Socket cap M3 × 10". */
     val hardware: Map<String, String> = emptyMap(),
+    /** Imported sizes after scaling and turning, by feature id. */
+    val importSizes: Map<Int, Vec3> = emptyMap(),
 )
 
 /**
@@ -74,6 +76,7 @@ class Rebuilder(private val kernel: Kernel) {
         var linked: Map<String, String> = emptyMap()
         /** Fasteners it made as bodies, by label, and what each is. */
         var hardware: Map<String, String> = emptyMap()
+        var importSize: Vec3? = null
     }
 
     private val steps = mutableListOf<Step>()
@@ -128,6 +131,7 @@ class Rebuilder(private val kernel: Kernel) {
             steps.filter { it.error == null }.flatMap { it.threads },
             steps.fold(emptyMap()) { m, s -> m + s.linked },
             steps.filter { it.error == null }.fold(emptyMap()) { m, s -> m + s.hardware },
+            steps.withIndex().mapNotNull { (i, s) -> s.importSize?.let { features[i].id to it } }.toMap(),
         )
     }
 
@@ -452,9 +456,25 @@ class Rebuilder(private val kernel: Kernel) {
             kernel.chamfer(f.id, body, edges, f.distance, f.kind.ordinal, f.second, f.flip)
         }
         is ImportFeature -> {
-            val h = kernel.import(f.id, f.data, f.format)
-            keep(bodies)
-            Step(f.key(), bodies + BodyState("Body ${made + 1}", h), planes, null, made + 1)
+            if (!f.scale.isFinite() || f.scale <= 0) throw KernelException("Scale must be greater than zero")
+            var h = kernel.import(f.id, f.data, f.format)
+            try {
+                val bounds = kernel.bounds(h)
+                val m = f.placement(bounds)
+                if (f.position != ImportPosition.File || f.scale != 1.0 || f.up != Axis3.Z) {
+                    val placed = kernel.transform(f.id, h, m, "i")
+                    kernel.release(h)
+                    h = placed
+                }
+                val size = (0 until 3).map { r -> (0 until 3).sumOf { c -> abs(m[r * 4 + c]) * (bounds[c + 3] - bounds[c]) } }
+                keep(bodies)
+                Step(f.key(), bodies + BodyState("Body ${made + 1}", h), planes, null, made + 1).also {
+                    it.importSize = Vec3(size[0], size[1], size[2])
+                }
+            } catch (e: Exception) {
+                kernel.release(h)
+                throw e
+            }
         }
         is ShellFeature -> {
             val faces = f.faces.map { ref(f, it, false, bodies) }

@@ -136,6 +136,7 @@ fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 
                 is DesignEditor.LipDraft -> LipSettings(editor, d)
                 is DesignEditor.LoftDraft -> LoftSettings(editor, d)
                 is DesignEditor.CanvasDraft -> CanvasSettings(editor, d)
+                is DesignEditor.ImportDraft -> ImportSettings(editor, d)
                 else -> {}
             }
             if (d is DesignEditor.BodyDraft && editor.picksBodies() === d) BodyPicks(editor, d)
@@ -565,6 +566,31 @@ private fun LoftSettings(editor: DesignEditor, d: DesignEditor.LoftDraft) {
     OperationRow(d.operation) {
         d.operation = it
         editor.draftChanged()
+    }
+}
+
+@Composable
+private fun ImportSettings(editor: DesignEditor, d: DesignEditor.ImportDraft) {
+    Header("Import", Icons.open, Palette.create, null)
+    Text(d.label, fontSize = 14.sp, color = Palette.text)
+    val positions = listOf("Keep file position", "Centre at origin", "Centre with base on Top")
+    com.rm.parrotmetric.design.ImportPosition.entries.forEachIndexed { i, position ->
+        Row(Modifier.fillMaxWidth().clickable { d.position = position; editor.rebuild(refit = true) }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = d.position == position, onClick = null)
+            Text(positions[i], Modifier.padding(start = 8.dp, top = 9.dp, bottom = 9.dp), fontSize = 14.sp, color = Palette.text)
+        }
+    }
+    if (d.unitless) {
+        Text("File units", fontSize = 13.sp, color = Palette.muted)
+        val scales = listOf(1.0, 10.0, 1000.0, 25.4)
+        Segmented(listOf("mm", "cm", "m", "in"), scales.indexOf(d.scale)) { d.scale = scales[it]; editor.rebuild(refit = true) }
+    }
+    NumberRow(if (d.unitless) "mm per file unit" else "Scale", d.scale, if (d.unitless) "mm" else "×", allowNegative = false) { d.scale = it; editor.rebuild(refit = true) }
+    Text("File's up axis", fontSize = 13.sp, color = Palette.muted)
+    Segmented(Axis3.entries.map { it.name }, d.up.ordinal) { d.up = Axis3.entries[it]; editor.rebuild(refit = true) }
+    if (!editor.busy && editor.panelProblem() == null) editor.built?.importSizes?.get(d.id)?.let { size ->
+        fun text(v: Double) = (round(v * 100) / 100).toString().removeSuffix(".0")
+        Text("Size: ${text(size.x)} × ${text(size.y)} × ${text(size.z)} mm", fontSize = 14.sp, color = Palette.muted)
     }
 }
 

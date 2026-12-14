@@ -121,7 +121,14 @@ private class FakeKernel : Kernel {
     var plane = doubleArrayOf(0.0, 0.0, 10.0, 0.0, 0.0, 1.0)
     override fun facePlane(body: Long, face: String) = plane
     override fun faceNames(body: Long) = bodies.getValue(body).faces
-    override fun import(id: Int, data: ByteArray, format: Int) = make(Box(0.0, 1.0, listOf("F$id.i0")))
+    var importBounds: DoubleArray? = null
+    val meshBounds = mutableMapOf<Long, DoubleArray>()
+    var failImportBounds = false
+    var failImportTransform = false
+    override fun import(id: Int, data: ByteArray, format: Int) = make(Box(0.0, 1.0, listOf("F$id.i0"))).also { h ->
+        calls += "import $id"
+        importBounds?.let { meshBounds[h] = it.copyOf() }
+    }
     override fun shell(id: Int, body: Long, open: List<String>, thickness: Double) = make(bodies.getValue(body))
     override fun draft(id: Int, body: Long, faces: List<String>, neutral: String, angle: Double) = make(bodies.getValue(body))
 
@@ -131,6 +138,21 @@ private class FakeKernel : Kernel {
     override fun transform(id: Int, body: Long, m: DoubleArray, tag: String): Long {
         calls += "transform $id $tag"
         matrices += m
+        meshBounds[body]?.let { bounds ->
+            if (failImportTransform) throw KernelException("Import transform failed")
+            val out = DoubleArray(6)
+            for (r in 0 until 3) {
+                out[r] = m[r * 4 + 3]
+                out[r + 3] = m[r * 4 + 3]
+                for (c in 0 until 3) {
+                    val a = m[r * 4 + c] * bounds[c]
+                    val b = m[r * 4 + c] * bounds[c + 3]
+                    out[r] += minOf(a, b)
+                    out[r + 3] += maxOf(a, b)
+                }
+            }
+            return make(Box(out[0], out[3], bodies.getValue(body).faces)).also { meshBounds[it] = out }
+        }
         val b0 = bodies.getValue(body)
         // A joint wraps the names, as the core does.
         val b = if (tag == "j") b0.copy(faces = b0.faces.map { "F$id.j($it)" }) else b0
@@ -212,18 +234,84 @@ private class FakeKernel : Kernel {
         return make(Box(u - a / 2, u + a / 2, listOf("F$id.start", "F$id.end")))
     }
     /** Boxes are 10 deep and 10 high, on z from 0. */
-    override fun bounds(body: Long) = bodies.getValue(body).let { doubleArrayOf(it.from, 0.0, 0.0, it.to, 10.0, 10.0) }
+    override fun bounds(body: Long): DoubleArray {
+        if (failImportBounds && body in meshBounds) throw KernelException("Import bounds failed")
+        return meshBounds[body] ?: bodies.getValue(body).let { doubleArrayOf(it.from, 0.0, 0.0, it.to, 10.0, 10.0) }
+    }
     override fun centre(body: Long) = bodies.getValue(body).let { Vec3((it.from + it.to) / 2, 0.0, 0.0) }
     override fun holeTool(id: Int, plane: SketchPlane, at: List<Pair<Double, Double>>, diameter: Double, depth: Double, kind: Int, topDiameter: Double, topDepth: Double) =
         make(Box(at.minOf { it.first }, at.maxOf { it.first } + diameter, emptyList()))
     override fun retain(body: Long) { counts[body] = counts.getValue(body) + 1 }
     override fun release(body: Long) {
         val n = counts.getValue(body) - 1
-        if (n == 0) { counts.remove(body); bodies.remove(body) } else counts[body] = n
+        if (n == 0) { counts.remove(body); bodies.remove(body); meshBounds.remove(body) } else counts[body] = n
     }
 }
 
 class RebuildTest {
+    @Test
+    fun importPlacementUsesTheScaledAndTurnedBounds() {
+        val k = FakeKernel()
+        k.importBounds = doubleArrayOf(60.0, 45.0, 2.8, 107.0, 112.0, 11.2)
+        val r = Rebuilder(k)
+        val bytes = byteArrayOf(1)
+        fun imported(position: ImportPosition, scale: Double = 1.0, up: Axis3 = Axis3.Z) = ImportFeature(1, "part.stl", bytes, 0, position, scale, up)
+        fun bounds(f: ImportFeature): DoubleArray {
+            val built = r.rebuild(listOf(f))
+            assertTrue(built.errors.isEmpty())
+            assertEquals(1, k.counts.size)
+            return k.bounds(built.bodies.single().handle)
+        }
+        fun assertBounds(expected: DoubleArray, actual: DoubleArray) {
+            expected.indices.forEach { assertEquals(expected[it], actual[it], 1e-9, "bound $it") }
+        }
+        assertBounds(k.importBounds!!, bounds(imported(ImportPosition.File)))
+        assertTrue(k.matrices.isEmpty())
+        assertBounds(doubleArrayOf(600.0, -112.0, 450.0, 1070.0, -28.0, 1120.0), bounds(imported(ImportPosition.File, 10.0, Axis3.Y)))
+        assertBounds(doubleArrayOf(-23.5, -33.5, 0.0, 23.5, 33.5, 8.4), bounds(imported(ImportPosition.Top)))
+        assertBounds(doubleArrayOf(-23.5, -33.5, -4.2, 23.5, 33.5, 4.2), bounds(imported(ImportPosition.Origin)))
+        assertBounds(doubleArrayOf(-235.0, -42.0, 0.0, 235.0, 42.0, 670.0), bounds(imported(ImportPosition.Top, 10.0, Axis3.Y)))
+        val f = imported(ImportPosition.Top, 25.4, Axis3.X)
+        val b = bounds(f)
+        assertEquals(0.0, b[2], 1e-9)
+        assertEquals(8.4 * 25.4, b[3] - b[0], 1e-9)
+        assertEquals(47.0 * 25.4, b[5] - b[2], 1e-9)
+        val size = r.rebuild(listOf(f)).importSizes.getValue(1)
+        assertEquals(b[3] - b[0], size.x, 1e-9)
+        val calls = k.calls.size
+        r.rebuild(listOf(f))
+        assertEquals(calls, k.calls.size)
+        r.clear()
+        assertTrue(k.counts.isEmpty())
+    }
+
+    @Test
+    fun failedImportPlacementReleasesItsBody() {
+        for (failBounds in listOf(true, false)) {
+            val k = FakeKernel()
+            k.importBounds = doubleArrayOf(60.0, 45.0, 2.8, 107.0, 112.0, 11.2)
+            k.failImportBounds = failBounds
+            k.failImportTransform = !failBounds
+            val r = Rebuilder(k)
+            val built = r.rebuild(listOf(ImportFeature(1, "part.stl", byteArrayOf(1), 0, ImportPosition.Top)))
+            assertTrue(built.errors.containsKey(1))
+            assertTrue(built.bodies.isEmpty())
+            assertTrue(k.counts.isEmpty())
+            r.clear()
+        }
+    }
+
+    @Test
+    fun invalidImportScaleDoesNotReadTheFile() {
+        for (scale in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            val k = FakeKernel()
+            val built = Rebuilder(k).rebuild(listOf(ImportFeature(1, "part.stl", byteArrayOf(1), 0, scale = scale)))
+            assertTrue(built.errors.containsKey(1))
+            assertTrue(k.calls.isEmpty())
+            assertTrue(k.counts.isEmpty())
+        }
+    }
+
     private fun sketchAt(design: Design, x: Double, w: Double): SketchFeature {
         val s = Sketch()
         val a = s.addPoint(x, 0.0); val b = s.addPoint(x + w, 0.0); val c = s.addPoint(x + w, 10.0); val d = s.addPoint(x, 10.0)

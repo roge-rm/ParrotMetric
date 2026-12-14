@@ -662,6 +662,11 @@ class DesignEditor(
     fun sketchChanged() = changed()
 
     fun importFile(name: String, data: ByteArray, format: Int) {
+        if (format == 0 || format == 3 || format == 4) {
+            panel = ImportDraft(null, name, data, format)
+            rebuild(refit = true)
+            return
+        }
         checkpoint()
         design.add(ImportFeature(design.newId(), name, data, format))
         changed(refit = true)
@@ -1830,6 +1835,7 @@ class DesignEditor(
     fun edit(id: Int): Feature? {
         val f = design.feature(id) ?: return null
         val d: FeatureDraft = when (f) {
+            is ImportFeature -> ImportDraft(f, f.name, f.data, f.format)
             is ExtrudeFeature -> ExtrudeDraft(f)
             is RevolveFeature -> RevolveDraft(f)
             is FilletFeature -> EdgeDraft(f, chamfer = false)
@@ -2999,6 +3005,16 @@ class DesignEditor(
 
         init { only = editing?.only ?: emptyList() }
         override fun feature() = com.rm.parrotmetric.design.PrimitiveFeature(id, name, kind, plane, u, v, a, b, c, operation, flip, only)
+        override fun missing() = ""
+    }
+
+    inner class ImportDraft(editing: ImportFeature?, val label: String, val data: ByteArray, val format: Int) : FeatureDraft() {
+        val id = editing?.id ?: newId()
+        var position by mutableStateOf(editing?.position ?: if (format == 0 || format == 3) com.rm.parrotmetric.design.ImportPosition.Top else com.rm.parrotmetric.design.ImportPosition.File)
+        var scale by mutableStateOf(editing?.scale ?: 1.0)
+        var up by mutableStateOf(editing?.up ?: Axis3.Z)
+        val unitless get() = format == 0 || format == 3
+        override fun feature() = ImportFeature(id, label, data, format, position, scale, up)
         override fun missing() = ""
     }
 
