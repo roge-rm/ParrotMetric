@@ -25,6 +25,16 @@ inline bool boxInView(const float* vp, const float lo[3], const float hi[3], flo
     return true;
 }
 
+/**
+ * How far back the camera sits so a sphere of [radius] round the model fits a view whose narrower
+ * half-width is [tanHalf] (the tangent of its half angle), with room round it: the sphere takes
+ * about three quarters of the narrower side, so a box's corners stay clear of the edges and the hint bar.
+ */
+inline float fitDistance(float radius, float tanHalf) {
+    const float margin = 1.3f;
+    return radius * margin / std::sin(std::atan(tanHalf));
+}
+
 /** True if the box lo..hi reaches past old_lo..old_hi by more than a hair. */
 inline bool boxGrew(const float lo[3], const float hi[3], const float oldLo[3], const float oldHi[3]) {
     float eps = 1e-3f;

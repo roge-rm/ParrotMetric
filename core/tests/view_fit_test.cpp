@@ -1,6 +1,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
+
 #include "render/view_fit.h"
 
 using namespace pm;
@@ -92,4 +94,15 @@ TEST_CASE("the camera stays put when what's framed changes size") {
     float back = steadyZoom(z, 50, 20);
     CHECK(back == Catch::Approx(zoom));
     CHECK(steadyZoom(2, 0, 10) == 2);
+}
+
+TEST_CASE("a fitted box leaves room round it") {
+    // A 20 mm cube seen from the corner direction, in a view 0.4 radians either side of the middle.
+    float t = std::tan(0.4f);
+    float radius = std::sqrt(3.0f) * 10;
+    float d = fitDistance(radius, t);
+    // The sphere round the cube spans under 80% of the view's height, so no corner reaches the edge.
+    float spans = std::asin(radius / d) / 0.4f;
+    CHECK(spans < 0.8f);
+    CHECK(spans > 0.6f);
 }

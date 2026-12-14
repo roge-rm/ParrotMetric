@@ -606,7 +606,7 @@ float Renderer::distance() const {
     float h = std::max(float(height_) - covered_[1] - covered_[3], float(height_) * 0.2f);
     float across = t * w / float(height_);
     float up = t * h / float(height_);
-    return radius_ * 1.1f / std::sin(std::atan(std::min(across, up))) / zoom_;
+    return pm::fitDistance(radius_, std::min(across, up)) / zoom_;
 }
 
 float Renderer::perPixel() const {
