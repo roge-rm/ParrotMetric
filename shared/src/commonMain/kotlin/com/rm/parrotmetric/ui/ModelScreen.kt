@@ -65,7 +65,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -339,7 +341,8 @@ fun ModelScreen(
             }
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             started = null
-            keyboard = true
+            // Back and the volume keys come from the phone itself, not a keyboard.
+            if (e.key != Key.Back && e.key != Key.VolumeUp && e.key != Key.VolumeDown && e.key != Key.VolumeMute) keyboard = true
             val name = keyName(e) ?: return@onPreviewKeyEvent false
             if (name == "Esc") return@onPreviewKeyEvent escape()
             if (name == "F1" && !finder && !keyList) {

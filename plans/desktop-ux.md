@@ -134,6 +134,13 @@ Chain: the Chain button in the selection chip adds the edges running on smoothly
 
 ## Before release
 
+Run 2026-12-14, fixes in f88772f to the commit after 02db95b. Passed:
+- unit tests, core tests, the web build
+- the whole-diff review and the import panel review
+- hand checks on desktop, browser and the phone emulator
+
+Not run: the tablet checks (Move up and down were checked on the emulator in the Large layout, and smooth scrolling with the pad up wasn't checked) and Tab through the number pad on a phone. Still open: on a phone ✓ in a feature panel closes the pad rather than going to the next field, on sketch cards the pad covers Cancel and OK, and a key event from a soft keyboard turns the pad off for the session.
+
 Run once at the end, not per milestone: `./gradlew :model:jvmTest :shared:desktopTest`, the core tests (`pmcore_tests`, including the new `view_fit_test.cpp`, which hasn't run yet; the host core build needs OCCT found by CMake), `web/core/build.sh`, the web build, a reviewer pass over the whole diff, and hand checks on desktop, browser, the emulator and the Fire HD 8 (menu bar, drag and drop, hover, compact sizes, phone layout unchanged, number pad, Box Width 40, Tab, Done gives 40, Enter and Ctrl+Enter in panels, undo inside a panel, sketch snaps and markers, the dimension field, on a phone: open a panel with many fields (Box, Hole, Pattern) and a sketch's Text and Move cards, tap the last field and Tab through them, each shows above the pad and the panel scrolls back when the pad closes, abc and Back still work; the ⋮ on step chips, Move up and Move down in the list menu on a tablet, an edge picked then Chain, that Fire HD 8 scrolling stays smooth with the pad up; drag handles on Extrude from a sketch and from a face, a one-sided Cut, Press pull and Fillet, dragged past a failing value then undone, the wheel and right-click over a handle, and on Android that a handle drag doesn't also turn the view; each mouse style and the wheel toggle; `web/core/build.sh` also carries `handlePlace`).
 
 This work ships as 0.7.0 (release 18, set in app/build.gradle.kts). At release, update the version and download table in README.md.

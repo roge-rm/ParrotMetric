@@ -281,7 +281,10 @@ fun NumberField(
                     lift?.let { it.users-- }
                 }
             }
-            Popup(popupPositionProvider = if (docked) AtBottom(edge) else BesideField, properties = PopupProperties(focusable = false)) {
+            // A bare box to anchor the popup, so its bounds give where the root sits on the screen.
+            var anchor by remember { mutableStateOf<LayoutCoordinates?>(null) }
+            Box(Modifier.onGloballyPositioned { anchor = it }) {
+            Popup(popupPositionProvider = if (docked) AtBottom(edge) { anchor } else BesideField, properties = PopupProperties(focusable = false)) {
                 Pad(
                     modifier = if (docked) Modifier.onSizeChanged { inset!!.height = it.height + edge; lift?.height = it.height } else Modifier,
                     onKey = { onValueChange(padKey(current.value, it)) },
@@ -294,6 +297,7 @@ fun NumberField(
                         }
                     },
                 )
+            }
             }
         }
     }
@@ -310,10 +314,17 @@ private object BesideField : PopupPositionProvider {
     }
 }
 
-/** The bottom right corner of the window, [edge] pixels up. */
-private class AtBottom(val edge: Int) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
-        IntOffset(maxOf(0, windowSize.width - popupContentSize.width - edge), maxOf(0, windowSize.height - popupContentSize.height - edge))
+/**
+ * The bottom right corner of the window, [edge] pixels up from the root's bottom. On Android
+ * [windowSize] leaves out the system bars while the position is on the screen, so the bottom is
+ * taken from the root's place on the screen, found from the [anchor]'s bounds.
+ */
+private class AtBottom(val edge: Int, val anchor: () -> LayoutCoordinates?) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val a = anchor()?.takeIf { it.isAttached }
+        val bottom = if (a != null) anchorBounds.top - a.positionInRoot().y.toInt() + a.findRootCoordinates().size.height else windowSize.height
+        return IntOffset(maxOf(0, windowSize.width - popupContentSize.width - edge), maxOf(0, bottom - popupContentSize.height - edge))
+    }
 }
 
 private val rows = listOf("789÷⌫", "456×(", "123−)", "0.a+✓")
