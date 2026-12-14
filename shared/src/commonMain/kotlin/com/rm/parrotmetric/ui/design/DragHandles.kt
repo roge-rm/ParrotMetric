@@ -222,9 +222,10 @@ private class HandlePress(
 ) {
     var dragging by mutableStateOf(false)
     var was = 0.0
-    var wasExpr: String? = null
     var step = 0.1
     var last = 0.0
+    /** The drag as one undo step; an undo during it ends it, and the next move starts another. */
+    var drag: PanelDrag? = null
 }
 
 /**
@@ -285,7 +286,12 @@ private class HandleDragger(val editor: DesignEditor) {
         val h = p.handle
         p.was = h.value
         p.last = p.was
-        p.wasExpr = h.draft.exprs[h.key]
+        val d = h.draft
+        p.drag = PanelDrag(editor.panelHistory, d, h.key, { h.value to d.exprs[h.key] }, { s ->
+            val (v, e) = s as Pair<*, *>
+            if (e != null) d.exprs[h.key] = e as String else d.exprs.remove(h.key)
+            h.set(v as Double)
+        }) { editor.draftChanged() }
         // A step that's a few pixels' worth at the handle.
         val a = p.rays.toScreen(h.line.at(p.was))
         val b = p.rays.toScreen(h.line.at(p.was + h.line.scale))
@@ -301,6 +307,7 @@ private class HandleDragger(val editor: DesignEditor) {
         val v = HandleMaths.snap(HandleMaths.dragged(h.line, p.was, p.startAlong, along), p.step, h.positive)
         if (v == p.last) return
         p.last = v
+        p.drag?.start()
         h.draft.exprs.remove(h.key)
         h.set(v)
         editor.draftChanged()
@@ -312,21 +319,8 @@ private class HandleDragger(val editor: DesignEditor) {
         press = null
         if (!p.dragging) return
         hovered = false
-        val h = p.handle
-        val d = h.draft
-        if (p.last == p.was || editor.panel !== d) return
-        val was = p.was
-        val wasExpr = p.wasExpr
-        val end = p.last
-        editor.panelHistory.record(d, h.key, {
-            if (wasExpr != null) d.exprs[h.key] = wasExpr
-            h.set(was)
-            editor.draftChanged()
-        }, {
-            d.exprs.remove(h.key)
-            h.set(end)
-            editor.draftChanged()
-        })
+        val drag = p.drag ?: return
+        if (editor.panel !== p.handle.draft) drag.cancel() else drag.end()
     }
 }
 

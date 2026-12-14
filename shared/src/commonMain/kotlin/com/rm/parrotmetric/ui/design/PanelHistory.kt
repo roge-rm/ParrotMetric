@@ -27,8 +27,14 @@ class PanelHistory(private val burstMillis: Long = 1000, private val now: () -> 
     fun canUndo(of: Any?) = of != null && owner === of && applied > 0
     fun canRedo(of: Any?) = of != null && owner === of && applied < edits.size
 
-    /** Notes a change just made to [key]: [undo] puts the old value back, [redo] the new one again. */
-    fun record(of: Any, key: String, undo: () -> Unit, redo: () -> Unit) {
+    /** A drag under way, ended (and so recorded) before an undo or redo. */
+    internal var drag: PanelDrag? = null
+
+    /**
+     * Notes a change just made to [key]: [undo] puts the old value back, [redo] the new one again.
+     * With [merge] false it's a step of its own even in a burst on the same key.
+     */
+    fun record(of: Any, key: String, undo: () -> Unit, redo: () -> Unit, merge: Boolean = true) {
         if (owner !== of) {
             edits.clear()
             applied = 0
@@ -37,7 +43,7 @@ class PanelHistory(private val burstMillis: Long = 1000, private val now: () -> 
         while (edits.size > applied) edits.removeAt(edits.lastIndex)
         val top = edits.lastOrNull() as? Edit
         val t = now()
-        if (top != null && top.key == key && t - last < burstMillis) top.redo = redo
+        if (merge && top != null && top.key == key && t - last < burstMillis) top.redo = redo
         else {
             edits.add(Edit(key, undo, redo))
             applied = edits.size
@@ -46,6 +52,7 @@ class PanelHistory(private val burstMillis: Long = 1000, private val now: () -> 
     }
 
     fun undo(of: Any?): Boolean {
+        drag?.end()
         if (!canUndo(of)) return false
         applied--
         (edits[applied] as Edit).undo()
@@ -54,6 +61,7 @@ class PanelHistory(private val burstMillis: Long = 1000, private val now: () -> 
     }
 
     fun redo(of: Any?): Boolean {
+        drag?.end()
         if (!canRedo(of)) return false
         (edits[applied] as Edit).redo()
         applied++
@@ -94,4 +102,60 @@ fun PanelHistory.recordSettings(
         after = after,
         change = change,
     )
+}
+
+/**
+ * Runs [tap], a pick in the view, and if it changed the draft's [picks] notes it as a step of its own,
+ * so undo takes back just that tap and later setting changes see the picks as they were.
+ */
+fun PanelHistory.recordPicks(of: Any, picks: List<kotlin.reflect.KMutableProperty0<*>>, after: () -> Unit, tap: () -> Unit) {
+    if (picks.isEmpty()) { tap(); return }
+    @Suppress("UNCHECKED_CAST")
+    val all = picks as List<kotlin.reflect.KMutableProperty0<Any?>>
+    val was = all.map { it.get() }
+    tap()
+    val now = all.map { it.get() }
+    if (was == now) return
+    fun put(values: List<Any?>) = all.forEachIndexed { i, p -> p.set(values[i]) }
+    record(of, "picks", { put(was); after() }, { put(now); after() }, merge = false)
+}
+
+/**
+ * One undo step for a drag that changes a value many times in [of]: [start] on each move, [end] when
+ * it's let go. [snapshot] gives the value, [restore] puts one back and [after] shows it.
+ * An undo or redo during the drag ends it first, so the drag is a step before it.
+ */
+class PanelDrag(
+    private val history: PanelHistory, private val of: Any, private val key: String,
+    private val snapshot: () -> Any?, private val restore: (Any?) -> Unit, private val after: () -> Unit,
+) {
+    private var was: Any? = null
+    private var dragging = false
+
+    /** Notes the value before the first move of a drag; later moves change nothing here. */
+    fun start() {
+        if (dragging) return
+        was = snapshot()
+        dragging = true
+        history.drag = this
+    }
+
+    /** Ends the drag without a step, as when its panel has gone. */
+    fun cancel() {
+        dragging = false
+        was = null
+        if (history.drag === this) history.drag = null
+    }
+
+    /** Ends the drag: one step if the value changed since [start]. */
+    fun end() {
+        if (!dragging) return
+        dragging = false
+        if (history.drag === this) history.drag = null
+        val from = was
+        val to = snapshot()
+        was = null
+        if (from == to) return
+        history.record(of, key, { restore(from); after() }, { restore(to); after() })
+    }
 }

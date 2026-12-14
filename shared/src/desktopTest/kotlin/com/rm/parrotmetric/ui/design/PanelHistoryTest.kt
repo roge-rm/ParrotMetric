@@ -105,4 +105,149 @@ class PanelHistoryTest {
         h.undo(d)
         assertEquals(20, value)
     }
+
+    private class Construction {
+        var kind = "Edge"; var edge: String? = "E1"; var points = listOf<String>(); var pickingPivot = false
+        val exprs = mutableMapOf<String, String>()
+        val picks get() = listOf(::edge, ::points, ::pickingPivot)
+    }
+
+    @Test fun aKindChangePutsItsPicksBackOnUndo() {
+        val h = history()
+        val d = Construction()
+        // Switching kind takes new picks from the selection, as setConstructionKind does.
+        h.recordSettings(d, "kind", listOf(d::kind) + d.picks, d.exprs, {}) { d.kind = "TwoPoints"; d.edge = null; d.points = listOf("C1", "C2") }
+        assertTrue(h.undo(d))
+        assertEquals("Edge", d.kind); assertEquals("E1", d.edge); assertEquals(emptyList(), d.points)
+        assertTrue(h.redo(d))
+        assertEquals("TwoPoints", d.kind); assertEquals(null, d.edge); assertEquals(listOf("C1", "C2"), d.points)
+    }
+
+    /** A tap in the view, as DesignEditor.selectionChanged records it. */
+    private fun tap(h: PanelHistory, d: Construction, change: () -> Unit) = h.recordPicks(d, d.picks, {}, change)
+
+    @Test fun undoingAPickModeTakesBackTheTapThenTheMode() {
+        val h = history()
+        val d = Construction()
+        h.recordSettings(d, "pickingPivot", d.picks, d.exprs, {}) { d.pickingPivot = true }
+        // A tap picks the pivot and ends the mode.
+        tap(h, d) { d.edge = "E2"; d.pickingPivot = false }
+        assertTrue(h.undo(d))
+        assertEquals("E1", d.edge); assertTrue(d.pickingPivot)
+        assertTrue(h.undo(d))
+        assertEquals("E1", d.edge); assertFalse(d.pickingPivot)
+        assertFalse(h.canUndo(d))
+        assertTrue(h.redo(d)); assertTrue(d.pickingPivot); assertEquals("E1", d.edge)
+        assertTrue(h.redo(d)); assertFalse(d.pickingPivot); assertEquals("E2", d.edge)
+    }
+
+    private class Fillet {
+        var kind = "Radius"; var edges = listOf<String>()
+        val exprs = mutableMapOf<String, String>()
+        val picks get() = listOf(::edges)
+    }
+
+    @Test fun aTapAfterASettingKeepsBothThroughUndoAndRedo() {
+        val h = history()
+        val d = Fillet()
+        h.recordPicks(d, d.picks, {}) { d.edges = listOf("A") }
+        h.recordSettings(d, "kind", listOf(d::kind) + d.picks, d.exprs, {}) { d.kind = "StartToEnd" }
+        h.recordPicks(d, d.picks, {}) { d.edges = listOf("A", "B") }
+        assertTrue(h.undo(d))
+        assertEquals("StartToEnd", d.kind); assertEquals(listOf("A"), d.edges)
+        assertTrue(h.undo(d))
+        assertEquals("Radius", d.kind); assertEquals(listOf("A"), d.edges)
+        assertTrue(h.redo(d)); assertTrue(h.redo(d))
+        assertEquals("StartToEnd", d.kind); assertEquals(listOf("A", "B"), d.edges)
+    }
+
+    @Test fun eachTapIsUndoneOnItsOwn() {
+        val h = history()
+        val d = Fillet()
+        h.recordPicks(d, d.picks, {}) { d.edges = listOf("A") }
+        h.recordPicks(d, d.picks, {}) { d.edges = listOf("A", "B") }
+        // A tap that picks nothing new records nothing.
+        h.recordPicks(d, d.picks, {}) { }
+        assertTrue(h.undo(d)); assertEquals(listOf("A"), d.edges)
+        assertTrue(h.undo(d)); assertEquals(emptyList(), d.edges)
+        assertFalse(h.canUndo(d))
+    }
+
+    private fun dragger(h: PanelHistory, d: Any) = PanelDrag(h, d, "slider", { value }, { value = it as Int }) {}
+
+    private fun slide(drag: PanelDrag, values: List<Int>) {
+        for (v in values) { drag.start(); value = v }
+        drag.end()
+    }
+
+    @Test fun aDragIsOneUndoStep() {
+        val h = history()
+        val d = Construction()
+        slide(dragger(h, d), listOf(21, 25, 40, 55))
+        assertTrue(h.undo(d)); assertEquals(20, value)
+        assertFalse(h.canUndo(d))
+        assertTrue(h.redo(d)); assertEquals(55, value)
+    }
+
+    @Test fun twoDragsAreTwoSteps() {
+        val h = history()
+        val d = Construction()
+        val drag = dragger(h, d)
+        slide(drag, listOf(30))
+        clock += 5000
+        slide(drag, listOf(35, 50))
+        h.undo(d); assertEquals(30, value)
+        h.undo(d); assertEquals(20, value)
+    }
+
+    @Test fun aDragBackToWhereItStartedRecordsNothing() {
+        val h = history()
+        val d = Construction()
+        val drag = dragger(h, d)
+        slide(drag, listOf(30, 20))
+        assertFalse(h.canUndo(d))
+        // Let go with no drag before it: nothing.
+        drag.end()
+        assertFalse(h.canUndo(d))
+    }
+
+    @Test fun undoDuringADragUndoesTheDragFirst() {
+        val h = history()
+        val d = Construction()
+        edit(h, "a", 30, d)
+        clock += 5000
+        val drag = dragger(h, d)
+        drag.start(); value = 45; drag.start(); value = 60
+        assertTrue(h.undo(d)); assertEquals(30, value)
+        // Let go after the undo: nothing more is recorded, and redo still has the drag.
+        drag.end()
+        assertTrue(h.redo(d)); assertEquals(60, value)
+        assertTrue(h.undo(d)); assertTrue(h.undo(d)); assertEquals(20, value)
+    }
+
+    @Test fun movingOnAfterAnUndoMidDragIsAnotherStep() {
+        val h = history()
+        val d = Construction()
+        val drag = dragger(h, d)
+        drag.start(); value = 40
+        assertTrue(h.undo(d)); assertEquals(20, value)
+        // The handle is still held: the next move starts a fresh step from the undone value.
+        drag.start(); value = 50
+        drag.end()
+        assertTrue(h.undo(d)); assertEquals(20, value)
+        assertFalse(h.canUndo(d))
+        assertTrue(h.redo(d)); assertEquals(50, value)
+    }
+
+    @Test fun aCancelledDragRecordsNothing() {
+        val h = history()
+        val d = Construction()
+        val drag = dragger(h, d)
+        drag.start(); value = 40
+        drag.cancel()
+        assertFalse(h.canUndo(d))
+        // Undo after it doesn't end it again.
+        assertFalse(h.undo(d))
+        assertEquals(40, value)
+    }
 }

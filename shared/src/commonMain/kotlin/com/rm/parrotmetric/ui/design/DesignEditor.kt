@@ -1642,15 +1642,21 @@ class DesignEditor(
         rebuild()
     }
 
-    /** Switches a construction draft to another kind, taking its picks from the selection. */
+    /** Switches a construction draft to another kind, taking its picks from the selection; one undo step in the panel. */
     fun setConstructionKind(d: FeatureDraft, kind: Enum<*>) {
-        when (d) {
-            is AxisDraft -> d.kind = kind as AxisFeature.Kind
-            is PointDraft -> d.kind = kind as PointFeature.Kind
-            else -> {}
+        val k = when (d) {
+            is AxisDraft -> d::kind
+            is PointDraft -> d::kind
+            else -> return
         }
-        constructionPicks(d)
-        rebuild()
+        change(d, "kind", k) {
+            when (d) {
+                is AxisDraft -> d.kind = kind as AxisFeature.Kind
+                is PointDraft -> d.kind = kind as PointFeature.Kind
+                else -> {}
+            }
+            constructionPicks(d)
+        }
     }
 
     fun startAxis() {
@@ -1917,7 +1923,15 @@ class DesignEditor(
     /** The selection in the view changed. */
     fun selectionChanged() {
         if (measuring) measureLines = viewport.measure()
-        when (val d = panel) {
+        val d = panel
+        // A tap that changes the panel's picks is a step in its undo. Undo puts them back and rebuilds, and the
+        // rebuild shows them with viewport.select, which doesn't come back here.
+        if (d == null) takeSelection(null) else panelHistory.recordPicks(d, d.picks, { draftChanged() }) { takeSelection(d) }
+    }
+
+    /** Takes the view's selection into the open draft [d], as its picks. */
+    private fun takeSelection(d: FeatureDraft?) {
+        when (d) {
             is EraseDraft -> {
                 // Each tap on the mesh is a spot to erase; the pick itself isn't kept.
                 val (at, index) = viewport.tappedMeshPoint() ?: return
@@ -2179,10 +2193,19 @@ class DesignEditor(
         draftChanged(refit)
     }
 
-    /** Changes several of the open panel's settings at once in [change], so undo inside the panel puts all of [props] and the draft's expressions back. */
-    fun change(d: FeatureDraft, key: String, vararg props: kotlin.reflect.KMutableProperty0<*>, refit: Boolean = false, change: () -> Unit) {
-        panelHistory.recordSettings(d, key, props.toList(), d.exprs, { draftChanged(refit) }, change)
-        draftChanged(refit)
+    /**
+     * Changes several of the open panel's settings at once in [change], so undo inside the panel puts all of
+     * [props], the draft's [FeatureDraft.picks] and its expressions back. Undo rebuilds, and the rebuild shows
+     * the picks it put back as the view's selection. [preview] false is for a change the preview doesn't show,
+     * like what a tap picks next, so the change itself rebuilds nothing.
+     */
+    fun change(
+        d: FeatureDraft, key: String, vararg props: kotlin.reflect.KMutableProperty0<*>, refit: Boolean = false, preview: Boolean = true,
+        change: () -> Unit,
+    ) {
+        // Undo and redo always rebuild, as the picks they put back may differ from the shown ones.
+        panelHistory.recordSettings(d, key, (props.toList() + d.picks).distinct(), d.exprs, { draftChanged(refit) }, change)
+        if (preview) draftChanged(refit)
     }
 
     /** The open panel's value edits, for undo and redo inside it. */
@@ -2249,6 +2272,9 @@ class DesignEditor(
 
         /** The bodies a join, cut or intersect may change, or empty for any it reaches. */
         var only by mutableStateOf<List<String>>(emptyList())
+
+        /** What's picked in the view for it, and how a tap picks, put back by undo inside the panel along with a change. */
+        open val picks: List<kotlin.reflect.KMutableProperty0<*>> get() = emptyList()
 
         /** The feature as set up so far, or null if something's missing. */
         abstract fun feature(): Feature?
@@ -2592,6 +2618,7 @@ class DesignEditor(
         var faces by mutableStateOf<List<String>>(emptyList())
         var neutral by mutableStateOf<String?>(null)
         var pickingPivot by mutableStateOf(false)
+        override val picks get() = listOf(::faces, ::neutral, ::pickingPivot)
         // Degrees for a draft, mm otherwise.
         var size by mutableStateOf(when (tool) { FaceTool.Draft -> 3.0; FaceTool.PressPull -> 1.0; else -> 2.0 })
 
@@ -2800,6 +2827,7 @@ class DesignEditor(
         var fixed by mutableStateOf(editing?.fixed)
         var edge by mutableStateOf(editing?.edge)
         var face by mutableStateOf(editing?.face)
+        override val picks get() = listOf(::edge, ::face)
         var axis by mutableStateOf(editing?.axis ?: Axis3.Z)
         /** Degrees for a turn, mm for a slide. */
         var value by mutableStateOf(editing?.let { if (it.kind == com.rm.parrotmetric.design.JointKind.Slide) it.value else it.value * 180 / PI } ?: 0.0)
@@ -2985,6 +3013,7 @@ class DesignEditor(
         var points by mutableStateOf(editing?.points ?: emptyList())
         var edges by mutableStateOf(editing?.edges ?: emptyList())
         var face by mutableStateOf(editing?.face)
+        override val picks get() = listOf(::points, ::edges, ::face)
         /** How far along the edge, percent. */
         var alongPercent by mutableStateOf((editing?.along ?: 0.5) * 100)
         override fun feature(): Feature? {
@@ -3070,6 +3099,7 @@ class DesignEditor(
         var kind by mutableStateOf(editing?.kind ?: PointFeature.Kind.Fixed)
         var ref by mutableStateOf(editing?.ref)
         var planes by mutableStateOf(editing?.planes ?: emptyList())
+        override val picks get() = listOf(::ref, ::planes)
         override fun feature(): Feature? = when (kind) {
             PointFeature.Kind.Fixed -> PointFeature(id, name, x, y, z)
             PointFeature.Kind.At -> ref?.let { PointFeature(id, name, x, y, z, kind, it) }
@@ -3089,6 +3119,7 @@ class DesignEditor(
         var edge by mutableStateOf(editing?.edge)
         var face by mutableStateOf(editing?.face)
         var points by mutableStateOf(editing?.points ?: emptyList())
+        override val picks get() = listOf(::edge, ::face, ::points)
         override fun feature(): Feature? = when (kind) {
             AxisFeature.Kind.Fixed -> AxisFeature(id, name, x, y, z, along)
             AxisFeature.Kind.Edge -> edge?.let { AxisFeature(id, name, x, y, z, along, kind, it) }
@@ -3109,6 +3140,7 @@ class DesignEditor(
             else -> editing.name
         }
         var edges by mutableStateOf<List<String>>(emptyList())
+        override val picks get() = listOf(::edges)
         var size by mutableStateOf(if (chamfer) 1.0 else 2.0)
         var kind by mutableStateOf(ChamferKind.Equal)
         var filletKind by mutableStateOf(com.rm.parrotmetric.design.FilletKind.Constant)

@@ -937,7 +937,7 @@ internal fun FaceSettings(editor: DesignEditor, d: DesignEditor.FaceDraft) {
     Header(d.tool.title, icon, Palette.modify, if (d.faces.isEmpty()) null else count(d.faces.size, "face", "faces"))
     when (d.tool) {
         DesignEditor.FaceTool.Draft -> {
-            Segmented(listOf("Faces to tilt", "Pivot face"), if (d.pickingPivot) 1 else 0) { d.pickingPivot = it == 1 }
+            Segmented(listOf("Faces to tilt", "Pivot face"), if (d.pickingPivot) 1 else 0) { editor.change(d, "pickingPivot", preview = false) { d.pickingPivot = it == 1 } }
             Field(editor, d, "size", "Angle", d.size, "°", allowNegative = true) { d.size = it; editor.draftChanged() }
         }
         DesignEditor.FaceTool.Shell -> Field(editor, d, "size", "Walls", d.size, "mm", allowNegative = false) { d.size = it; editor.draftChanged() }
@@ -948,7 +948,7 @@ internal fun FaceSettings(editor: DesignEditor, d: DesignEditor.FaceDraft) {
         DesignEditor.FaceTool.Delete -> {}
         DesignEditor.FaceTool.OffsetSurface -> Field(editor, d, "distance", "Distance", d.size, "mm", allowNegative = true) { d.size = it; editor.draftChanged() }
         DesignEditor.FaceTool.Replace ->
-            Segmented(listOf("Faces to replace", "Surface to meet"), if (d.pickingPivot) 1 else 0) { d.pickingPivot = it == 1 }
+            Segmented(listOf("Faces to replace", "Surface to meet"), if (d.pickingPivot) 1 else 0) { editor.change(d, "pickingPivot", preview = false) { d.pickingPivot = it == 1 } }
     }
 }
 
@@ -981,9 +981,25 @@ private fun JointSettings(editor: DesignEditor, d: DesignEditor.JointDraft) {
             editor.draftChanged()
         }
         val range = limits?.let { it.start.toFloat()..it.endInclusive.toFloat() } ?: if (d.turns) -180f..180f else -100f..100f
+        val drag = remember(d) {
+            PanelDrag(editor.panelHistory, d, "slider", { d.value to d.exprs["value"] }, { s ->
+                val (v, e) = s as Pair<*, *>
+                d.value = v as Double
+                if (e != null) d.exprs["value"] = e as String else d.exprs.remove("value")
+            }) { editor.draftChanged() }
+        }
         androidx.compose.material3.Slider(
             value = d.value.toFloat().coerceIn(range),
-            onValueChange = { d.value = kotlin.math.round(it).toDouble(); d.exprs.remove("value"); editor.draftChanged() },
+            onValueChange = {
+                drag.start()
+                d.value = kotlin.math.round(it).toDouble()
+                d.exprs.remove("value")
+                editor.draftChanged()
+            },
+            // One undo step for the whole drag.
+            onValueChangeFinished = {
+                drag.end()
+            },
             valueRange = range,
             colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Palette.mint, activeTrackColor = Palette.mint),
         )
