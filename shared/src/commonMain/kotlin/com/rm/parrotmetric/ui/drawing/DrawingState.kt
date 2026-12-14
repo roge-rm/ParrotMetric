@@ -2,6 +2,7 @@ package com.rm.parrotmetric.ui.drawing
 
 import com.rm.parrotmetric.ui.tap
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -127,6 +128,9 @@ class DrawingState(val editor: DesignEditor) {
     /** The first point of a dimension being made: view id and model x, y. */
     var firstPoint by mutableStateOf<Triple<Int, Double, Double>?>(null)
     var message by mutableStateOf<String?>(null)
+
+    /** Goes up to ask the sheet view to fit the sheet. */
+    var fitAsked by mutableIntStateOf(0)
 
     /** Views are being worked out. */
     var working by mutableStateOf(false)

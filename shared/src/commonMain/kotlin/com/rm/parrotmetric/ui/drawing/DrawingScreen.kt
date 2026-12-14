@@ -89,6 +89,12 @@ import com.rm.parrotmetric.drawing.Pen
 import com.rm.parrotmetric.drawing.Sheet
 import com.rm.parrotmetric.drawing.ViewSide
 import com.rm.parrotmetric.ui.AppScreen
+import com.rm.parrotmetric.ui.KeyList
+import com.rm.parrotmetric.ui.Typing
+import com.rm.parrotmetric.ui.Typing.typing
+import com.rm.parrotmetric.ui.drawingShortcuts
+import com.rm.parrotmetric.ui.keyName
+import com.rm.parrotmetric.ui.press
 import com.rm.parrotmetric.ui.Icons
 import com.rm.parrotmetric.ui.ModelActions
 import com.rm.parrotmetric.ui.Palette
@@ -122,13 +128,18 @@ fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions) {
     val marks = remember(editor.drawingVersion, state.geometry.toMap()) { state.marks(today) }
     var sheet by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    var keyList by remember { mutableStateOf(false) }
+    val shortcuts = drawingShortcuts(state, editor, actions) { keyList = true }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(keyList, sheet) { if (!keyList && !sheet) focus.requestFocus() }
     Column(
         Modifier.fillMaxSize().background(Palette.ground).safeDrawingPadding().focusRequester(focus).onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val name = keyName(e) ?: return@onPreviewKeyEvent false
             when {
-                e.key == Key.Escape -> {
+                name == "Esc" -> {
                     when {
+                        keyList -> keyList = false
                         state.firstPoint != null -> state.firstPoint = null
                         state.picked != null -> state.picked = null
                         sheet -> sheet = false
@@ -137,9 +148,10 @@ fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions) {
                     }
                     true
                 }
-                e.key == Key.Delete || e.key == Key.Backspace -> { state.deletePicked(); true }
-                e.isCtrlPressed && e.key == Key.Z -> { if (e.isShiftPressed) editor.redo() else editor.undo(); true }
-                else -> false
+                // A text field keeps its own keys.
+                Typing.active -> false
+                name == "Backspace" -> { state.deletePicked(); true }
+                else -> shortcuts.press(name)
             }
         },
     ) {
@@ -167,6 +179,7 @@ fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions) {
             ToolBar(state, drawing, onSheet = { sheet = !sheet })
         }
     }
+    if (keyList) KeyList(shortcuts) { keyList = false }
     state.noteAt?.let { (_, _, old) -> NoteDialog(old?.text ?: "", { state.noteAt = null }) { state.saveNote(it) } }
 }
 
@@ -230,7 +243,7 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
     }
     // Fits when it first has a size and when the paper changes; bars coming and going below leave it be.
     val sized = size.width > 0f
-    LaunchedEffect(sized, drawing.paper, drawing.portrait) { fit() }
+    LaunchedEffect(sized, drawing.paper, drawing.portrait, state.fitAsked) { fit() }
     fun sx(x: Double) = ox + x.toFloat() * zoom
     fun sy(y: Double) = oy - y.toFloat() * zoom
     fun toSheet(p: Offset) = ((p.x - ox) / zoom).toDouble() to ((oy - p.y) / zoom).toDouble()
@@ -652,7 +665,7 @@ private fun TextRow(label: String, value: String, onChange: (String) -> Unit) {
         Text(label, Modifier.width(80.dp), fontSize = 14.sp, color = Palette.text)
         BasicTextField(
             text, { text = it; onChange(it) },
-            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Palette.ground).padding(10.dp),
+            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Palette.ground).padding(10.dp).typing(),
             textStyle = TextStyle(color = Palette.text, fontSize = 15.sp),
             cursorBrush = SolidColor(Palette.mint),
             singleLine = true,

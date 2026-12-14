@@ -91,6 +91,8 @@ interface Viewport {
     fun selectedCorners(): List<String>
     /** Selected faces as body number (in the order shown) and face name. */
     fun selectedFaces(): List<Pair<Int, String>>
+    /** The names of the edges round faces given as body number and name; empty if the core can't say. */
+    fun faceEdges(faces: List<Pair<Int, String>>): List<String> = emptyList()
     /** Selected sketch areas as sketch number (in the order shown) and area number. */
     fun selectedRegions(): List<Pair<Int, Int>>
     fun select(edges: List<String>, regions: List<Pair<Int, Int>>, faces: List<String> = emptyList(), corners: List<String> = emptyList())
@@ -799,6 +801,13 @@ class DesignEditor(
         changed()
     }
 
+    /** Removes the step behind the picked body part, or the picked construction plane. False if nothing picked has one. */
+    fun deletePicked(): Boolean {
+        val id = pickedStep() ?: viewport.selectedPlanes().firstNotNullOfOrNull { shownPlanes.getOrNull(it)?.id } ?: return false
+        delete(id)
+        return true
+    }
+
     /** Turns a step off, leaving it in the history unbuilt, or on again. */
     fun setOff(id: Int, off: Boolean) {
         checkpoint()
@@ -1404,7 +1413,8 @@ class DesignEditor(
     fun startChamfer() = openEdges(EdgeDraft(null, chamfer = true))
 
     private fun openEdges(d: EdgeDraft) {
-        d.edges = viewport.selectedEdges()
+        // With faces picked and no edges, the faces' edges are rounded.
+        d.edges = viewport.selectedEdges().ifEmpty { viewport.faceEdges(viewport.selectedFaces()) }
         panel = d
         rebuild()
     }

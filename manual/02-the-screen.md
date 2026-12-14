@@ -6,7 +6,7 @@
 ParrotMetric has a layout for phones and one for large screens. It picks one by the size of the window, or you can set it in Settings. A wide but short screen, like a small tablet on its side, gets the phone layout, with the tool groups spread wider. On a computer and in the browser only the width counts, and the controls are smaller, with a ✓ and a ✕ in a tool's panel for Done and Cancel.
 
 - On a phone, the tools are in five groups along the bottom: **Sketch**, **Create**, **Modify**, **Construct** and **Inspect**. Tap a group to see its tools. Tool settings open in a panel at the bottom.
-- On a tablet, a computer or in a browser, every tool is in a toolbar along the top, the parts list is down the left and tool settings open on the right. Tools that come in a few kinds, like the planes, have a small arrow for the rest.
+- On a tablet, a computer or in a browser, every tool is in a toolbar along the top, the parts list is down the left and tool settings open on the right. Tools that come in a few kinds, like the planes, have a small arrow for the rest. With a mouse, Top, Front, Right, Shell, Hole, Mirror, Pattern, Box and Cylinder have buttons of their own.
 
 The bar at the top has the menu under the parrot, the design's name and how many bodies it has, the parts list, and undo and redo. Tap the name to rename the design; in the projects folder its file is renamed too.
 
@@ -20,7 +20,7 @@ The bar at the top has the menu under the parrot, the design's name and how many
 
 The mouse controls appear at the bottom of the 3D view for the first minute after launch when a keyboard is attached. Turn off **3D navigation hints** in Settings to hide them completely.
 
-With a mouse or touchpad, **right drag** turns the view and **Shift + right drag** moves it along (pans). No middle button is needed. The wheel zooms towards the pointer; **V** or the button under the cube fits everything in view. If you have a middle button, dragging it pans, Shift and middle drag turns the view, and a double middle click fits everything.
+With a mouse or touchpad, **right drag** turns the view and **Shift + right drag** moves it along (pans). No middle button is needed. The wheel zooms towards the pointer; **Home** or the button under the cube fits everything in view. If you have a middle button, dragging it pans, Shift and middle drag turns the view, and a double middle click fits everything.
 
 ## Picking things
 

@@ -120,6 +120,7 @@ JNIEXPORT jlong JNICALL Java_com_rm_parrotmetric_Core_replaceFaces(JNIEnv*, jobj
 JNIEXPORT jboolean JNICALL Java_com_rm_parrotmetric_Core_hover(JNIEnv*, jobject, jfloat, jfloat);
 JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_selectBody(JNIEnv*, jobject, jint, jboolean);
 JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_menuPick(JNIEnv*, jobject, jfloat, jfloat);
+JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_faceEdges(JNIEnv*, jobject, jobjectArray);
 }
 
 namespace pmweb {
@@ -1098,6 +1099,12 @@ void dispatch(int call, Reader& in, Writer& out, JNIEnv* env) {
             auto a0 = in.f32();
             auto a1 = in.f32();
             auto r = Java_com_rm_parrotmetric_Core_menuPick(env, nullptr, a0, a1);
+            if (!failed()) out.put(r);
+            break;
+        }
+        case 116: {  // faceEdges
+            auto a0 = in.strings();
+            auto r = Java_com_rm_parrotmetric_Core_faceEdges(env, nullptr, a0);
             if (!failed()) out.put(r);
             break;
         }

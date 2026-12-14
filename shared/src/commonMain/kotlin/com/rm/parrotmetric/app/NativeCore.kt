@@ -195,6 +195,8 @@ interface NativeCore {
     fun selectBody(body: Int, add: Boolean): IntArray
     /** A right-click: what's under (x, y) becomes the selection unless it's already in it. GL thread. Counts as tap gives them. */
     fun menuPick(x: Float, y: Float): IntArray
+    /** The names of the edges round faces given as "body number\tface name", for a body shown. */
+    fun faceEdges(faces: Array<String>): Array<String>
 }
 
 /** File formats, by the numbers the core uses. */

@@ -130,7 +130,10 @@ data class ModelState(
     val serverProblem: String? = null,
     /** Apps an export can be handed to, such as slicers. */
     val handOffs: List<String> = emptyList(),
-)
+) {
+    /** Anything picked in the view. */
+    val hasPick get() = selectedFaces + selectedEdges + selectedAreas + selectedPlanes + selectedCorners > 0
+}
 
 /** Which screen layout: by the window's width, or always the phone one or the large-screen one. */
 enum class LayoutMode(val label: String) {
@@ -516,7 +519,7 @@ fun ModelScreen(
                             OrientationCube(state.yaw, state.pitch, actions::viewFrom, size = 72.dp)
                         }
                         Surface(color = Palette.surface.copy(alpha = 0.72f), shape = RoundedCornerShape(14.dp)) {
-                            Tip("Fit the view", "V") { IconButton(onClick = actions::fit, Modifier.focusProperties { canFocus = false }) { Icon(Icons.fit, "Fit the model in view", tint = Palette.text) } }
+                            Tip("Fit the view", fitKey) { IconButton(onClick = actions::fit, Modifier.focusProperties { canFocus = false }) { Icon(Icons.fit, "Fit the model in view", tint = Palette.text) } }
                         }
                         ViewsButton(design, actions)
                     }
@@ -1005,7 +1008,7 @@ private fun ExpandedModel(
                         OrientationCube(state.yaw, state.pitch, actions::viewFrom, size = 72.dp)
                     }
                     Surface(color = Palette.surface.copy(alpha = 0.72f), shape = RoundedCornerShape(14.dp)) {
-                        Tip("Fit the view", "V") { IconButton(onClick = actions::fit, Modifier.focusProperties { canFocus = false }) { Icon(Icons.fit, "Fit the model in view", tint = Palette.text) } }
+                        Tip("Fit the view", fitKey) { IconButton(onClick = actions::fit, Modifier.focusProperties { canFocus = false }) { Icon(Icons.fit, "Fit the model in view", tint = Palette.text) } }
                     }
                     ViewsButton(design, actions)
                 }
@@ -1047,11 +1050,21 @@ private fun Toolbar(context: ToolContext) {
                     Text(group.label, Modifier.padding(start = 8.dp, bottom = 2.dp), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = group.colour)
                     Row {
                         // Clustered tools share a button where the first of them is.
+                        // The common tools get their own buttons here; phones keep them in menus.
                         val tools = Tools.all.filter { it.group == group } + if (group == ToolGroup.Sketch) Tools.planes(context.design) else emptyList()
+                        fun clusterOf(t: ToolDef) = if (t.id in Tools.ownButton) null else t.cluster
                         for ((i, t) in tools.withIndex()) {
-                            val cluster = t.cluster
+                            val cluster = clusterOf(t)
                             if (cluster == null) ToolbarButton(t, context)
-                            else if (tools.indexOfFirst { it.cluster == cluster } == i) ToolbarMenu(cluster, tools.filter { it.cluster == cluster }, context)
+                            else if (tools.indexOfFirst { clusterOf(it) == cluster } == i) {
+                                val members = tools.filter { clusterOf(it) == cluster }
+                                // Sketching on the picked face is offered in the plane menu while one is picked.
+                                val onSelected = Tools.byId("sketch.selected")?.takeIf { cluster == "Sketch on a plane" && it.enabled(context) }
+                                ToolbarMenu(cluster, listOfNotNull(onSelected) + members, context)
+                            }
+                        }
+                        if (group == ToolGroup.Sketch && tools.none { clusterOf(it) == "Sketch on a plane" }) {
+                            Tools.byId("sketch.selected")?.takeIf { it.enabled(context) }?.let { ToolbarMenu("Sketch on a plane", listOf(it), context) }
                         }
                     }
                 }

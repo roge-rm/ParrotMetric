@@ -6,7 +6,7 @@ Everything works by touch, but with a mouse and a keyboard most things are quick
 ## The mouse
 
 - **Right drag** turns the view, and **Shift + right drag** moves it along (pans). These work with a mouse or a touchpad's secondary-click drag, without a middle button. If you have a middle button, dragging it pans and Shift and middle drag turns the view. Looking steeply down or up at the model, a turn started on the far half of the view goes the other way, so the side you grab follows the mouse.
-- The wheel zooms towards the pointer. **V** or the button under the cube fits everything in view; a double middle click does too.
+- The wheel zooms towards the pointer. **Home** or the button under the cube fits everything in view; a double middle click does too.
 - In a browser, a two-finger scroll on a touchpad drags the view along and a pinch zooms.
 - The face, edge or corner under the pointer lights up before you click, in a paler colour than what's picked.
 - A click picks one thing in place of what was picked, and Shift or Ctrl and a click adds to it or takes away.
@@ -20,11 +20,11 @@ Everything works by touch, but with a mouse and a keyboard most things are quick
 
 Press **?** for the list of every key, **S** to find a tool by typing its name and **F1** for this manual. When a keyboard is attached, the buttons show their keys.
 
-- Most tools have a letter: **E** extrude, **F** fillet, **H** hole, **P** pattern, **M** move, **I** measure and so on. Shift and the letter is often the tool next to it, like **Shift+E** revolve and **Shift+F** chamfer. **N** sketches on what's picked.
+- Most tools have a letter: **E** extrude, **F** fillet, **H** hole, **P** pattern, **M** move, **I** measure and so on. Shift and the letter is often the tool next to it, like **Shift+E** revolve and **Shift+F** chamfer. **N** sketches on a plane or flat face that's picked. **F** with only a face picked rounds that face's edges. **Delete** takes away the step that made what's picked, and **Ctrl+Z** brings it back; the menu bar's **Edit**, **Delete** does the same, or deletes in the sketch while sketching.
 - **Ctrl+N**, **Ctrl+O**, **Ctrl+S**, **Ctrl+Shift+S** and **Ctrl+E** are new, open, save, save as and export. **Ctrl+Z** undoes, and **Ctrl+Shift+Z** or **Ctrl+Y** redoes. Alt works in place of Ctrl, for keyboards without one.
 - The desktop app has a menu bar with File, Edit, View and Help, and the same keys are shown beside its items. The window's title is the design's name, with a star after it when the design has a file of its own and changes not yet written to it. Closing the window then asks whether to save.
 - Drop a design, an STL, OBJ, 3MF or STEP file on the window to open or import it. This works in a browser too, where **Alt+N** is new, as the browser keeps Ctrl+N for itself.
-- **1** to **6** look from the front, back, top, bottom, left and right, and **0** goes back to the home view. **V** fits everything in view.
+- **1** to **6** look from the front, back, top, bottom, left and right, and **0** goes back to the home view. **Home** or **F6** fits everything in view, in the model, the sketch, sculpting and the drawing. **V** is vertical in the sketch, so it isn't the fit key. **E** is extrude in the model and extend in the sketch.
 - **F11** switches full screen on or off in the desktop app and browser. In the desktop app, leaving full screen restores the previous window layout.
 - **Esc** or **Backspace** backs out of a tool or a sketch tool.
 - In a tool's panel, typing a number, a minus sign, or the name of a parameter, goes into its first size. **Tab** moves to the next one, and **Enter** is **Done**.
@@ -32,7 +32,7 @@ Press **?** for the list of every key, **S** to find a tool by typing its name a
 ## In a sketch
 
 - **L** line, **R** rectangle, **C** circle, **A** arc, **G** polygon, **Shift+L** slot, **Shift+S** spline, **Shift+C** ellipse, **Shift+P** point and **Shift+T** text. Pressing a tool's letter again switches between its styles.
-- **D** dimension, **T** trim, **E** extend, **B** break, **O** offset, **F** round corner, **Shift+F** cut corner, **M** move, **Shift+M** mirror and **X** construction. **Delete** takes away what's picked. **F6** fits the sketch in view.
+- **D** dimension, **T** trim, **E** extend, **B** break, **O** offset, **F** round corner, **Shift+F** cut corner, **M** move, **Shift+M** mirror and **X** construction. **Delete** takes away what's picked. **Home** or **F6** fits the sketch in view.
 - Constraints, once the right things are picked: **H** horizontal, **V** vertical, **J** coincident, **Shift+J** concentric, **I** parallel, **U** perpendicular, **K** collinear, **Q** equal, **Y** tangent, **W** on line or on circle, **Shift+W** midpoint, **Z** symmetric and **Shift+K** fix.
 - A tool's letter works from any other tool, also right after drawing a shape, while its sizes are still showing. Once you type into a size, letters go to it again.
 - While drawing, type a size and it's used for the next point. **Tab** moves between sizes, such as the width and height of a rectangle, and **Enter** or a click places the shape that way.
@@ -48,7 +48,13 @@ Press **?** for the list of every key, **S** to find a tool by typing its name a
 ## Sculpting
 
 - **D** draw, **C** clay, **Shift+C** crease, **S** smooth, **F** flatten, **I** inflate, **P** pinch, **G** grab, **Shift+G** pull, **L** layer and **M** mask.
+- **Shift+X**, **Shift+Y** and **Shift+Z** turn the mirror across x, y and z on or off, and **Shift+M** clears the mask and **Shift+I** inverts it.
 - **[** and **]** make the brush smaller and bigger, and **X** inverts it.
 - Shift while stroking smooths, and Ctrl does the opposite of the brush.
 - **Shift+D** makes it finer all over, and **Shift+W** shows its triangles.
 - **Ctrl+Z** undoes a stroke, and **Ctrl+Enter** is **Done**.
+
+## The drawing
+
+- **D** dimension, **N** note, **Delete** or **Backspace** takes away what's picked, and **Home** or **F6** fits the sheet.
+- **Ctrl+S** saves, **Ctrl+Z** undoes, **Ctrl+Shift+Z** or **Ctrl+Y** redoes, **?** lists the keys and **Esc** backs out, then returns to the model.

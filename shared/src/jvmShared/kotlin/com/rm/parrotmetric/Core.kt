@@ -152,4 +152,5 @@ object Core : NativeCore {
     override external fun hover(x: Float, y: Float): Boolean
     override external fun selectBody(body: Int, add: Boolean): IntArray
     override external fun menuPick(x: Float, y: Float): IntArray
+    override external fun faceEdges(faces: Array<String>): Array<String>
 }

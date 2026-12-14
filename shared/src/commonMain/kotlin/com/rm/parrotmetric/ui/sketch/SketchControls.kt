@@ -79,7 +79,7 @@ fun SketchTopBar(editor: SketchEditor, onFit: () -> Unit, onFinish: () -> Unit) 
             Text(editor.plane.name, fontSize = 12.sp, color = Palette.muted, maxLines = 1)
         }
         // These leave the keys with the sketch, so its letter keys still work after a click.
-        Tip("Fit the view", "F6") { IconButton(onClick = onFit, keepKeys) { Icon(Icons.fit, "Fit the sketch in view", tint = Palette.text) } }
+        Tip("Fit the view", com.rm.parrotmetric.ui.fitKey) { IconButton(onClick = onFit, keepKeys) { Icon(Icons.fit, "Fit the sketch in view", tint = Palette.text) } }
         Tip("Undo", "Ctrl+Z") { IconButton(onClick = editor::undo, keepKeys, enabled = editor.canUndo) { Icon(Icons.undo, "Undo", tint = if (editor.canUndo) Palette.text else Palette.faint) } }
         Tip("Redo", "Ctrl+Shift+Z") { IconButton(onClick = editor::redo, keepKeys, enabled = editor.canRedo) { Icon(Icons.redo, "Redo", tint = if (editor.canRedo) Palette.text else Palette.faint) } }
         Tip("Finish the sketch", "Ctrl+Enter") { Surface(onClick = onFinish, shape = RoundedCornerShape(22.dp), color = Palette.mint, contentColor = Palette.ink, modifier = Modifier.padding(start = 4.dp, end = 6.dp)) {

@@ -1007,4 +1007,10 @@ object WebCore : NativeCore {
         args.float(y)
         return call(115, args).ints()!!
     }
+
+    override fun faceEdges(faces: Array<String>): Array<String> {
+        val args = Args()
+        args.strings(faces)
+        return call(116, args).strings()!!
+    }
 }

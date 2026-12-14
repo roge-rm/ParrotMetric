@@ -1693,6 +1693,26 @@ JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_selectedEdges(JNIEn
     return stringArray(env, out);
 }
 
+/** The edges round faces given as "body number\tface name": those whose name, two face names with "|" between, has the face's. */
+JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_faceEdges(JNIEnv* env, jobject, jobjectArray faces) {
+    auto given = strings(env, faces);
+    std::lock_guard<std::mutex> g(lock);
+    std::vector<std::string> out;
+    for (const auto& s : given) {
+        size_t tab = s.find('\t');
+        if (tab == std::string::npos) continue;
+        size_t b = size_t(std::atoi(s.substr(0, tab).c_str()));
+        std::string face = s.substr(tab + 1);
+        if (b >= shown.size() || shown[b].sketch || shown[b].plane != -1) continue;
+        for (const auto& edge : shown[b].edgeNames) {
+            size_t bar = edge.find('|');
+            bool has = bar == std::string::npos ? edge == face : edge.substr(0, bar) == face || edge.substr(bar + 1) == face;
+            if (has && std::find(out.begin(), out.end(), edge) == out.end()) out.push_back(edge);
+        }
+    }
+    return stringArray(env, out);
+}
+
 /** The names of the selected corners (NamedShape::cornerNames). */
 JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_selectedCorners(JNIEnv* env, jobject) {
     std::lock_guard<std::mutex> g(lock);

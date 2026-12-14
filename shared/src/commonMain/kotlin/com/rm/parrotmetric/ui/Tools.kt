@@ -144,6 +144,9 @@ object Tools {
         ToolDef("drawing", "Drawing", Icons.drawing, ToolGroup.Inspect, key = "Shift+W") { it.actions.showScreen(AppScreen.Drawing) },
     )
 
+    /** Tools that have a toolbar button of their own on the large layout, out of their menus. */
+    val ownButton = setOf("sketch.top", "sketch.front", "sketch.right", "shell", "hole", "mirror", "pattern", "box", "cylinder")
+
     fun byId(id: String) = all.firstOrNull { it.id == id }
 
     /** Sketching on each construction plane the design has, next to Top, Front and Right. */

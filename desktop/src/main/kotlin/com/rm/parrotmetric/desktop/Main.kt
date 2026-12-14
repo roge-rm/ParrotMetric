@@ -333,7 +333,7 @@ fun main(args: Array<String>) {
                     Item("Delete\u2003\u2003Delete", enabled = inModel) { menu.run("Delete") }
                 }
                 Menu("View") {
-                    Item("Fit the view\u2003\u2003V", enabled = inModel) { menu.run("Fit the view") }
+                    Item("Fit the view\u2003\u2003Home", enabled = inModel) { menu.run("Fit the view") }
                     Menu("Standard views", enabled = inModel) {
                         for ((label, key) in listOf("Front" to "1", "Back" to "2", "Top" to "3", "Bottom" to "4", "Left" to "5", "Right" to "6", "Home" to "0"))
                             Item("$label\u2003\u2003$key") { menu.run("$label view") }

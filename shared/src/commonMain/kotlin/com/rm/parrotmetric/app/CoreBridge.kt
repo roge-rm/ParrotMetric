@@ -259,6 +259,7 @@ class CoreViewport(private val core: NativeCore, private val gl: (() -> Unit) ->
     override fun selectedEdges() = core.selectedEdges().toList()
     override fun selectedCorners() = core.selectedCorners().toList()
     override fun selectedFaces() = core.selectedFaces().map { s -> s.substringBefore('\t').toInt() to s.substringAfter('\t') }
+    override fun faceEdges(faces: List<Pair<Int, String>>) = core.faceEdges(faces.map { "${it.first}\t${it.second}" }.toTypedArray()).toList()
     override fun selectedRegions() = core.selectedRegions().let { r -> List(r.size / 2) { r[2 * it] to r[2 * it + 1] } }
 
     override fun select(edges: List<String>, regions: List<Pair<Int, Int>>, faces: List<String>, corners: List<String>) {
