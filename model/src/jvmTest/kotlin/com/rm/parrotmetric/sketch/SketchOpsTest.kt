@@ -121,6 +121,18 @@ class SketchOpsTest {
     }
 
     @Test
+    fun roundingACornerKeepsADraggedNumbersPlace() {
+        val s = Sketch()
+        val corner = s.addPoint(0.0, 0.0)
+        val side = s.addLine(corner, s.addPoint(20.0, 0.0))
+        s.addLine(corner, s.addPoint(0.0, 20.0))
+        s.add(Constraint.Length(side, 20.0).also { it.labelOffset = 3.0 to -6.0 })
+        assertNull(SketchOps.filletCorner(s, corner, 5.0))
+        // The side's length became a distance to the kept corner, its number where it was dragged.
+        assertEquals(3.0 to -6.0, s.constraints.filterIsInstance<Constraint.Distance>().single().labelOffset)
+    }
+
+    @Test
     fun roundingADimensionedCornerKeepsItsDimensions() {
         // A 65 x 30 rectangle from the origin with its sides measured, and a hole 3.5 in from the left side.
         val s = Sketch()

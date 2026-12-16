@@ -14,7 +14,7 @@ class SketchPasteTest {
         val a = s.addPoint(0.0, 0.0); val b = s.addPoint(10.0, 0.0); val c = s.addPoint(10.0, 5.0)
         val l1 = s.addLine(a, b); val l2 = s.addLine(b, c)
         s.add(Constraint.Horizontal(l1))
-        s.add(Constraint.Length(l1, 10.0))
+        s.add(Constraint.Length(l1, 10.0).also { it.labelOffset = 2.0 to 7.0 })
         s.add(Constraint.Perpendicular(l1, l2))
         // A constraint to a line that isn't copied.
         val outside = s.addLine(s.addPoint(0.0, 20.0), s.addPoint(8.0, 20.0))
@@ -30,6 +30,7 @@ class SketchPasteTest {
         val added = s.constraints.drop(before)
         assertEquals(1, added.count { it is Constraint.Horizontal })
         assertEquals(1, added.count { it is Constraint.Length })
+        assertEquals(2.0 to 7.0, added.filterIsInstance<Constraint.Length>().single().labelOffset)
         assertEquals(1, added.count { it is Constraint.Perpendicular })
         assertEquals(0, added.count { it is Constraint.Parallel })
         assertEquals(1, s.constraints.count { it is Constraint.Parallel })

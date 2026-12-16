@@ -842,10 +842,8 @@ internal fun dimensionAnchor(d: Constraint.Dimension, s: com.rm.parrotmetric.ske
         (s.x(d.p) + f.first) / 2 to (s.y(d.p) + f.second) / 2
     }
     is Constraint.Radius -> centreOf(d.curve).let { s.x(it) to s.y(it) }
-    is Constraint.Angle -> corner(d, s) ?: run {
-        val l1 = d.l1; val l2 = d.l2
-        (s.x(l1.a) + s.x(l1.b) + s.x(l2.a) + s.x(l2.b)) / 4 to (s.y(l1.a) + s.y(l1.b) + s.y(l2.a) + s.y(l2.b)) / 4
-    }
+    // Parallel lines don't cross: the first line's middle.
+    is Constraint.Angle -> corner(d, s) ?: ((s.x(d.l1.a) + s.x(d.l1.b)) / 2 to (s.y(d.l1.a) + s.y(d.l1.b)) / 2)
 }
 
 /** A dragged number's place on screen; null when it hasn't been dragged. */
@@ -861,13 +859,14 @@ private class LinearParts(val a: Offset, val b: Offset, val u: Offset, val baseA
 private fun linearParts(d: Constraint.Dimension, editor: SketchEditor, proj: PlaneProjection, dp: Float): LinearParts? {
     val s = editor.sketch
     return when (d) {
+        // Both ends on one spot still get a number, measured across the screen.
         is Constraint.Length -> {
             val a = screen(d.line.a, editor, proj); val b = screen(d.line.b, editor, proj)
-            LinearParts(a, b, unit(b - a), a, b)
+            LinearParts(a, b, unit(b - a).takeIf { it != Offset.Zero } ?: Offset(1f, 0f), a, b)
         }
         is Constraint.Distance -> {
             val a = screen(d.p, editor, proj); val b = screen(d.q, editor, proj)
-            LinearParts(a, b, unit(b - a), a, b)
+            LinearParts(a, b, unit(b - a).takeIf { it != Offset.Zero } ?: Offset(1f, 0f), a, b)
         }
         is Constraint.AxisDistance -> {
             val a = screen(d.p, editor, proj); val b = screen(d.q, editor, proj)
@@ -925,52 +924,71 @@ private fun corner(d: Constraint.Angle, s: com.rm.parrotmetric.sketch.Sketch): P
  * An angle's arc on the sketch plane: round its corner at radius [r], from
  * direction [from] turning by [sweep] (radians), with its number at
  * (labelU, labelV). [rays] are the two lines with the direction the arc meets each along.
+ * When the number sits outside the arc, a thin arc runs from [leadFrom] by [leadSweep] round to it.
  */
-private class AngleLayout(
+internal class AngleLayout(
     val cx: Double, val cy: Double, val r: Double, val from: Double, val sweep: Double,
     val labelU: Double, val labelV: Double, val rays: List<Pair<Line, Pair<Double, Double>>>,
+    val leadFrom: Double = 0.0, val leadSweep: Double = 0.0,
 )
 
-private fun angleLayout(d: Constraint.Angle, s: com.rm.parrotmetric.sketch.Sketch, mmPerPixel: Double, dp: Float): AngleLayout? {
+/**
+ * The arc always spans the angle the value measures, from l1's direction to
+ * l2's or between the two opposite directions. A number dragged into one of
+ * the other two angles keeps the arc in the measured angle beside it, with a
+ * lead round to the number.
+ */
+internal fun angleLayout(d: Constraint.Angle, s: com.rm.parrotmetric.sketch.Sketch, mmPerPixel: Double, dp: Float): AngleLayout? {
     val (vx, vy) = corner(d, s) ?: return null
-    // Each line's direction away from the corner, towards its middle.
-    fun ray(l: Line): Pair<Double, Double> {
-        var x = (s.x(l.a) + s.x(l.b)) / 2 - vx; var y = (s.y(l.a) + s.y(l.b)) / 2 - vy
-        if (hypot(x, y) < 1e-9) { x = s.x(l.b) - s.x(l.a); y = s.y(l.b) - s.y(l.a) }
+    fun dir(l: Line): Pair<Double, Double> {
+        val x = s.x(l.b) - s.x(l.a); val y = s.y(l.b) - s.y(l.a)
         val len = hypot(x, y).coerceAtLeast(1e-12)
         return x / len to y / len
     }
     fun reach(l: Line, e: Pair<Double, Double>) = maxOf((s.x(l.a) - vx) * e.first + (s.y(l.a) - vy) * e.second, (s.x(l.b) - vx) * e.first + (s.y(l.b) - vy) * e.second)
     fun cross(a: Pair<Double, Double>, b: Pair<Double, Double>) = a.first * b.second - a.second * b.first
-    val r1 = ray(d.l1); val r2 = ray(d.l2)
-    var e1 = r1; var e2 = r2
+    fun neg(a: Pair<Double, Double>) = -a.first to -a.second
+    fun angle(a: Pair<Double, Double>) = atan2(a.second, a.first)
+    fun turn(a: Double): Double { var x = a; while (x > PI) x -= 2 * PI; while (x <= -PI) x += 2 * PI; return x }
+    val d1 = dir(d.l1); val d2 = dir(d.l2)
+    // The two pairs of directions the value measures between.
+    val pairs = listOf(d1 to d2, neg(d1) to neg(d2))
+    val e1: Pair<Double, Double>; val e2: Pair<Double, Double>
     val r: Double
     val label: Pair<Double, Double>
-    val off = d.labelOffset
+    var leadFrom = 0.0; var leadSweep = 0.0
+    val off = d.labelOffset?.takeIf { hypot(it.first, it.second) > 1e-9 }
     if (off == null) {
-        // Inside the lines, half as far out as the shorter reaches, kept to a readable size on screen.
+        // The pair with more of the lines along it, inside, half as far out as the shorter reaches, kept to a readable size on screen.
+        val (a, b) = pairs.maxBy { (a, b) -> maxOf(0.0, reach(d.l1, a)) + maxOf(0.0, reach(d.l2, b)) }
+        e1 = a; e2 = b
         val lo = 30 * dp * mmPerPixel; val hi = 70 * dp * mmPerPixel
-        r = (0.5 * minOf(reach(d.l1, r1), reach(d.l2, r2))).coerceIn(lo, hi)
-        var bx = r1.first + r2.first; var by = r1.second + r2.second
-        if (hypot(bx, by) < 1e-9) { bx = -r1.second; by = r1.first }
-        val bl = hypot(bx, by)
-        label = vx + bx / bl * r to vy + by / bl * r
+        val reaches = listOf(reach(d.l1, a), reach(d.l2, b)).filter { it > 1e-9 }
+        r = (0.5 * (reaches.minOrNull() ?: hi)).coerceIn(lo, hi)
+        val mid = angle(a) + turn(angle(b) - angle(a)) / 2
+        label = vx + cos(mid) * r to vy + sin(mid) * r
     } else {
-        // Dragged: the arc goes through the number, between whichever two of the four line directions it's between.
-        r = hypot(off.first, off.second).coerceAtLeast(1e-9)
+        // Dragged: the arc goes through the number, in whichever of the four angles it's in.
+        r = hypot(off.first, off.second)
         val w = off.first / r to off.second / r
-        loop@ for (s1 in listOf(1.0, -1.0)) for (s2 in listOf(1.0, -1.0)) {
-            val a = r1.first * s1 to r1.second * s1; val b = r2.first * s2 to r2.second * s2
-            val c = cross(a, b)
-            if (cross(a, w) * c >= 0 && cross(w, b) * c >= 0) { e1 = a; e2 = b; break@loop }
+        val all = listOf(d1 to d2, neg(d1) to neg(d2), d1 to neg(d2), neg(d1) to d2)
+        val inside = all.firstOrNull { (a, b) -> val c = cross(a, b); cross(a, w) * c >= 0 && cross(w, b) * c >= 0 } ?: all[0]
+        if (inside in pairs) {
+            e1 = inside.first; e2 = inside.second
+        } else {
+            // One of the other two: the measured angle across the line direction nearer the number.
+            val (a, b) = inside
+            val shared = if (a.first * w.first + a.second * w.second >= b.first * w.first + b.second * w.second) a else b
+            val p = pairs.first { it.first == shared || it.second == shared }
+            e1 = p.first; e2 = p.second
+            leadFrom = angle(shared)
+            leadSweep = turn(angle(w) - leadFrom)
         }
         label = vx + off.first to vy + off.second
     }
-    val from = atan2(e1.second, e1.first)
-    var sweep = atan2(e2.second, e2.first) - from
-    while (sweep > PI) sweep -= 2 * PI
-    while (sweep <= -PI) sweep += 2 * PI
-    return AngleLayout(vx, vy, r, from, sweep, label.first, label.second, listOf(d.l1 to e1, d.l2 to e2))
+    val from = angle(e1)
+    val sweep = turn(angle(e2) - from)
+    return AngleLayout(vx, vy, r, from, sweep, label.first, label.second, listOf(d.l1 to e1, d.l2 to e2), leadFrom, leadSweep)
 }
 
 /** A filled arrowhead with its tip at [tip], pointing along [dir]. */
@@ -1054,6 +1072,7 @@ private fun DrawScope.drawDimension(d: Constraint.Dimension, label: Offset, edit
                 drawArrow(pts.first(), pts[0] - pts[1], colour, dp)
                 drawArrow(pts.last(), pts[pts.size - 1] - pts[pts.size - 2], colour, dp)
             }
+            if (g.leadSweep != 0.0) drawPolyline(arcPoints(g.cx, g.cy, g.r, g.leadFrom, g.leadFrom + g.leadSweep).map { proj.toScreen(it.first, it.second) }, colour, 1f * dp)
             // Out from a line's end to the arc, when the arc is past the line or short of it.
             for ((l, e) in g.rays) {
                 val ts = listOf(l.a, l.b).map { (s.x(it) - g.cx) * e.first + (s.y(it) - g.cy) * e.second }

@@ -288,8 +288,8 @@ object SketchOps {
         }
     }
 
-    /** This dimension with [old]'s parameter expression, if it had one. */
-    private fun <T : Constraint.Dimension> T.keeping(old: Constraint.Dimension): T = also { it.expression = old.expression }
+    /** This dimension with [old]'s parameter expression and dragged number place, if it had them. */
+    private fun <T : Constraint.Dimension> T.keeping(old: Constraint.Dimension): T = also { it.expression = old.expression; it.labelOffset = old.labelOffset }
 
     /**
      * After a corner at p is rounded or cut: p goes, unless something else
@@ -673,7 +673,7 @@ object SketchOps {
                 is Constraint.Angle -> Constraint.Angle(l(c.l1), l(c.l2), c.value)
                 else -> continue
             }
-            if (made is Constraint.Dimension && c is Constraint.Dimension) made.expression = c.expression
+            if (made is Constraint.Dimension && c is Constraint.Dimension) { made.expression = c.expression; made.labelOffset = c.labelOffset }
             to.add(made)
         }
         return cm.values.toList() to lone
