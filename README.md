@@ -124,6 +124,8 @@ Get the submodules first:
 
     git submodule update --init --depth 1
 
+To keep build output out of the checkout, set `parrotmetric.buildRoot=/some/folder` in ~/.gradle/gradle.properties. Every module, the browser core and Open CASCADE then build under that folder.
+
 Each target builds Open CASCADE for itself the first time, which takes a while. It's kept in core/build/occt (or under PM_OCCT_ROOT, which the build sets from parrotmetric.buildRoot) and reused after that.
 
 Android, 64-bit (arm64), and with -Parm32 the 32-bit build (armv7). Debug builds add x86_64 or x86, for emulators:
@@ -147,7 +149,7 @@ The browser build needs Emscripten (emsdk, in ~/.local/share/emsdk or wherever E
 
     ./gradlew :webApp:wasmJsBrowserDistribution
 
-The page ends up in web/app/build/dist/wasmJs/productionExecutable. If you change NativeCore.kt, run web/core/gen_bridge.py to update the browser's side of the calls.
+The page ends up in web/app/build/dist/wasmJs/productionExecutable, or <buildRoot>/<checkout>/webApp/dist/wasmJs/productionExecutable. If you change NativeCore.kt, run web/core/gen_bridge.py to update the browser's side of the calls.
 
 The core's tests run on the build machine:
 

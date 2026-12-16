@@ -12,7 +12,8 @@ What's left from the feature review after 0.6.0, for an agent to work through. D
 
 ## Building and testing
 
-- Core tests: `cmake -S core -B core/build/host -DCMAKE_BUILD_TYPE=Release && cmake --build core/build/host --target pmcore_tests -j 8 && core/build/host/pmcore_tests`. The first build compiles OCCT and takes a long time.
+- Build output lives on the scratch disk, `/mnt/scratch/parrotmetric/` (Gradle through `parrotmetric.buildRoot` in `~/.gradle/gradle.properties`, OCCT in `core-build`, the browser core through `web/core/build.sh`). Nothing big goes in the checkout. Logs and results worth keeping go in `/mnt/store/parrotmetric/evidence/`, screenshots and APKs for Dan in `/srv/downloads/temp/debug/parrotmetric/`.
+- Core tests: `B=/mnt/scratch/parrotmetric/ParrotMetric/core-host; PM_OCCT_ROOT=/mnt/scratch/parrotmetric/core-build cmake -S core -B $B -G Ninja -DCMAKE_BUILD_TYPE=Release -DPM_TESTS=ON && heavy build cmake --build $B --target pmcore_tests -j 10 && $B/pmcore_tests`. OCCT for the host is already built there.
 - Kotlin tests: `./gradlew :model:jvmTest :shared:desktopTest`.
 - Desktop compile: `./gradlew :shared:compileKotlinDesktop`.
 - Each feature needs a core test if it touches the core, a model test (rebuild with the FakeKernel, and a save-and-read round trip in `DesignFileTest`), and a manual update.

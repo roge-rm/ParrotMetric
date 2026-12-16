@@ -19,10 +19,5 @@ Done: middle and right drag pan in a sketch, and setting a size doesn't move the
    - otherwise it drops down with Top, Front, Right and the construction planes
    - N stays the key
 7. Ctrl+Q should quit the desktop app.
-8. The F-Droid publish job's browser build for ParrotMetric looks in `web/app/build/dist/...`. The output is now under `/mnt/scratch`. Fix its path in `~/Projects/fdroid/web-builds.json` (ask Dan first, since that file is the F-Droid setup's).
-9. Move ParrotMetric to the new build and evidence layout, as the dan-34 session asked:
-   - big build output goes in `/mnt/scratch/parrotmetric/`
-   - kept evidence goes in `/mnt/store/parrotmetric/evidence/`
-   - fix the project docs to match
-   - update the `resources.md` rows
-   - reply to dan-34
+8. The F-Droid publish job's browser build for ParrotMetric looked in `web/app/build/dist/...`. Done: `~/Projects/fdroid/web-builds.json` now points at `/mnt/scratch/parrotmetric/webbuild-parrotmetric/webApp/dist/wasmJs/productionExecutable`, where the publisher's worktree builds with `parrotmetric.buildRoot`. Checked on the next release.
+9. New build and evidence layout. Done: build output was already on scratch; `web/core/build.sh` now builds there too, the stale `m4check` to `m7check` folders are gone, and the gap findings, release checks and old release files (0.3.3 to 0.6.2) moved to `/mnt/store/parrotmetric/`, linked from the debug folder. README, the rules in `plans/missing-features.md` and `resources.md` are updated. dan-34 wasn't running to reply to.
