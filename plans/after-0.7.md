@@ -14,7 +14,7 @@ Done: middle and right drag pan in a sketch, and setting a size doesn't move the
    Done in 85e81e6. The dragged number's offset is saved as `label` on the dimension. Not looked at by hand yet, on desktop or touch: how the arrows, extension lines and angle arcs look, dragging a number with a finger, and hover lighting.
 3. A new shape doesn't snap to the sketch's own rectangle edges (seen on Top, no bodies). Reproduce and fix. Waiting on Dan: which tool, first click or later clicks, and whether any snap marker shows.
 4. Snap to body edges without Project. In a sketch on a face, snap to the face's edges, their ends and middles, and circle centres, plus other body edges on the sketch's plane. Snapping to one projects it into the sketch so the constraint holds. Done in ffdd74c. Left: no tangent or square snaps to body edges, splines on faces aren't offered, other bodies only count when their box's top or bottom is on the plane, and it's not tried by hand on a real face yet.
-5. The second sketch row (constraints, trim and the rest) shows icons only on a wide screen. It should show names beside them as the manual says.
+5. The second sketch row (constraints, trim and the rest) shows icons only on a wide screen. It should show names beside them as the manual says. Done in 557fe69.
 6. One Sketch button in place of the four (Top, Front, Right, On selected):
    - with a flat face or plane picked, it starts a sketch on it at once
    - otherwise it drops down with Top, Front, Right and the construction planes
