@@ -386,6 +386,7 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit, bool previ
     }
     float oldRadius = radius_;
     bool frameGrown = false;
+    float backZoom = zoom_;
     if (any) {
         float d2 = 0;
         for (int k = 0; k < 3; ++k) {
@@ -397,29 +398,37 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit, bool previ
         zoom_ = pm::steadyZoom(zoom_, oldRadius, radius_);
         from_.zoom = pm::steadyZoom(from_.zoom, oldRadius, radius_);
         to_.zoom = pm::steadyZoom(to_.zoom, oldRadius, radius_);
-        // A model that grows past the view is framed; one still in view, or one that didn't grow, stays put.
+        // A model that grows past the view moves the camera straight back until it fits; one still in view,
+        // or one that didn't grow, stays put. The camera never re-centres or comes closer by itself.
         // A panel's preview is neither framed nor kept as the model's box, so Done frames it if it grew.
         if (!preview && hasBox_ && !refit && pm::boxGrew(lo, hi, boxLo_, boxHi_)) {
-            float vp[16], normal[9];
             // A view still easing in is judged where it's going, not where it is now.
+            float t0[3] = {target_[0], target_[1], target_[2]}, y0 = yaw_, p0 = pitch_, z0 = zoom_;
             if (moving_) {
-                float t0[3] = {target_[0], target_[1], target_[2]}, y0 = yaw_, p0 = pitch_, z0 = zoom_;
                 for (int k = 0; k < 3; ++k) target_[k] = to_.target[k];
                 yaw_ = to_.yaw;
                 pitch_ = to_.pitch;
                 zoom_ = to_.zoom;
-                camera(vp, normal);
-                for (int k = 0; k < 3; ++k) target_[k] = t0[k];
-                yaw_ = y0;
-                pitch_ = p0;
-                zoom_ = z0;
-            } else {
-                camera(vp, normal);
             }
             float w = float(width_), h = float(height_);
             float margin = 0.03f;
-            frameGrown = !pm::boxInView(vp, lo, hi, -1 + 2 * covered_[0] / w + margin, -1 + 2 * covered_[3] / h + margin,
-                                        1 - 2 * covered_[2] / w - margin, 1 - 2 * covered_[1] / h - margin);
+            auto fits = [&](float zoom) {
+                float vp[16], normal[9];
+                zoom_ = zoom;
+                camera(vp, normal);
+                return pm::boxInView(vp, lo, hi, -1 + 2 * covered_[0] / w + margin, -1 + 2 * covered_[3] / h + margin,
+                                     1 - 2 * covered_[2] / w - margin, 1 - 2 * covered_[1] / h - margin);
+            };
+            float goal = zoom_;
+            if (!fits(goal)) {
+                // A little further than just fitting, so it isn't right at the edge.
+                backZoom = pm::backOffZoom(goal, fits) * 0.9f;
+                frameGrown = true;
+            }
+            for (int k = 0; k < 3; ++k) target_[k] = t0[k];
+            yaw_ = y0;
+            pitch_ = p0;
+            zoom_ = z0;
         }
         if (!preview) {
             std::copy(lo, lo + 3, boxLo_);
@@ -438,10 +447,12 @@ void Renderer::setBodies(std::vector<DisplayMesh> bodies, bool refit, bool previ
     if (refit) {
         fit();
     } else if (frameGrown) {
-        // Framing what grew only ever moves the camera back.
-        float zoom = moving_ ? to_.zoom : zoom_;
-        fit();
-        to_.zoom = std::min(to_.zoom, zoom);
+        // Eases back from where the view is, keeping where it's going if it was already moving.
+        if (!moving_) to_ = {{target_[0], target_[1], target_[2]}, yaw_, pitch_, zoom_};
+        from_ = {{target_[0], target_[1], target_[2]}, yaw_, pitch_, zoom_};
+        to_.zoom = backZoom;
+        moveStart_ = std::chrono::steady_clock::now();
+        moving_ = true;
     }
 }
 

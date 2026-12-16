@@ -81,4 +81,27 @@ inline float steadyZoom(float zoom, float oldRadius, float newRadius) {
     return std::clamp(zoom * newRadius / oldRadius, 0.01f, 1000.0f);
 }
 
+/**
+ * The largest zoom no more than [zoom] at which fits(zoom) holds, for moving the camera straight back until
+ * something fits: halved until it fits, then narrowed down between the two. [zoom] if it already fits,
+ * and [lowest] if nothing above it does.
+ */
+template <class Fits>
+inline float backOffZoom(float zoom, Fits fits, float lowest = 0.01f) {
+    if (fits(zoom)) return zoom;
+    float out = zoom, in = zoom;
+    do {
+        out = in;
+        in *= 0.5f;
+        if (in <= lowest) return lowest;
+    } while (!fits(in));
+    // in fits and out doesn't.
+    for (int i = 0; i < 16; ++i) {
+        float mid = std::sqrt(in * out);
+        if (fits(mid)) in = mid;
+        else out = mid;
+    }
+    return in;
+}
+
 }  // namespace pm

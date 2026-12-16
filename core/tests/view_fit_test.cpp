@@ -106,3 +106,55 @@ TEST_CASE("a fitted box leaves room round it") {
     CHECK(spans < 0.8f);
     CHECK(spans > 0.6f);
 }
+
+namespace {
+// Looks down -Z at the origin from distance d, in a view whose half-height is tan t either way.
+void lookDown(float d, float t, float vp[16]) {
+    const float m[16] = {1 / t, 0, 0, 0, 0, 1 / t, 0, 0, 0, 0, 0, -1, 0, 0, 0, d};
+    std::copy(m, m + 16, vp);
+}
+float radiusOf(const float lo[3], const float hi[3]) {
+    float d2 = 0;
+    for (int k = 0; k < 3; ++k) d2 += (hi[k] - lo[k]) * (hi[k] - lo[k]);
+    return std::sqrt(d2) * 0.5f;
+}
+}  // namespace
+
+TEST_CASE("when the sketch changes the camera stays") {
+    const float t = std::tan(0.4f);
+    float lo[3] = {-10, -10, 0}, hi[3] = {10, 10, 0};
+    float radius = radiusOf(lo, hi);
+    float zoom = 1;
+    const float distance = fitDistance(radius, t) / zoom;
+    // Moving the camera back only when the box doesn't fit, as the renderer does.
+    auto after = [&](const float newLo[3], const float newHi[3]) {
+        float r = radiusOf(newLo, newHi);
+        float z = steadyZoom(zoom, radius, r);
+        if (boxGrew(newLo, newHi, lo, hi)) {
+            auto fits = [&](float zz) {
+                float vp[16];
+                lookDown(fitDistance(r, t) / zz, t, vp);
+                return boxInView(vp, newLo, newHi, -0.97f, -0.97f, 0.97f, 0.97f);
+            };
+            z = backOffZoom(z, fits);
+        }
+        return fitDistance(r, t) / z;
+    };
+    // Smaller, or bigger but still in view: the camera doesn't move.
+    float smallLo[3] = {-1, -1, 0}, smallHi[3] = {1, 1, 0};
+    CHECK(after(smallLo, smallHi) == Catch::Approx(distance));
+    float midLo[3] = {-14, -14, 0}, midHi[3] = {14, 14, 0};
+    CHECK(after(midLo, midHi) == Catch::Approx(distance));
+    // Grown past the edges: it only moves back, far enough to take it in and not much further.
+    float bigLo[3] = {-100, -100, 0}, bigHi[3] = {100, 100, 0};
+    float d = after(bigLo, bigHi);
+    CHECK(d > distance);
+    CHECK(100 / (d * t) < 0.97f);
+    CHECK(100 / (d * t) > 0.9f);
+}
+
+TEST_CASE("backing off finds the closest zoom that fits") {
+    CHECK(backOffZoom(1.0f, [](float z) { return z <= 0.37f; }) == Catch::Approx(0.37f).epsilon(1e-3));
+    CHECK(backOffZoom(0.5f, [](float) { return true; }) == 0.5f);
+    CHECK(backOffZoom(1.0f, [](float) { return false; }, 0.01f) == 0.01f);
+}

@@ -4,7 +4,6 @@ import com.rm.parrotmetric.sketch.placedOutline
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
@@ -34,6 +33,10 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.changedToDown
+import com.rm.parrotmetric.ui.DragAction
+import com.rm.parrotmetric.ui.MouseSettings
+import com.rm.parrotmetric.ui.mouseDragAction
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -126,7 +129,10 @@ fun SketchOverlay(
             }
         }.pointerInput(editor) {
             awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
+                // awaitFirstDown skips the middle and right mouse buttons on desktop and in the browser, so any press starts a gesture here.
+                var first = awaitPointerEvent()
+                while (first.type != PointerEventType.Press || !first.changes.all { it.changedToDown() }) first = awaitPointerEvent()
+                val down = first.changes.first()
                 touching = down.type != PointerType.Mouse
                 editor.mouse = !touching
                 fun plane(o: Offset) = proj.toPlane(o)
@@ -136,9 +142,15 @@ fun SketchOverlay(
                 var last = down.position
                 var lastSpan = 0f
                 val start = plane(down.position)
-                // The middle (or right) mouse button pans; only the left draws and picks. A right click without moving opens the menu.
-                val rightButton = down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed
-                val panButton = down.type == PointerType.Mouse && (currentEvent.buttons.isTertiaryPressed || rightButton)
+                // Only the left button draws and picks. A middle or right drag pans where the mouse style turns or pans the view with it,
+                // as a flat sketch has nothing to turn. A right click without moving opens the menu.
+                val mouse = down.type == PointerType.Mouse
+                val rightButton = mouse && first.buttons.isSecondaryPressed && !first.buttons.isTertiaryPressed
+                val panButton = mouse && (first.buttons.isTertiaryPressed || rightButton)
+                val dragPans = panButton && mouseDragAction(
+                    MouseSettings.style, if (rightButton) 2 else 3,
+                    first.keyboardModifiers.isShiftPressed, first.keyboardModifiers.isCtrlPressed,
+                ) != DragAction.None
                 editor.gridStep = if (touching) 0.0 else gridStepFor(14 * density * proj.mmPerPixel())
                 val grabbed = !panButton && start != null && editor.press(start.first, start.second, tol())
                 // With a mouse, dragging from empty space while selecting draws a box; a finger pans instead.
@@ -164,7 +176,7 @@ fun SketchOverlay(
                         if (!moved && (p - down.position).getDistance() > slop) moved = true
                         if (grabbed) plane(p)?.let { editor.move(it.first, it.second, tol()) }
                         else if (boxing) { if (moved) box = down.position to p }
-                        else if (moved) onPan(p.x - last.x, p.y - last.y)
+                        else if (moved && (dragPans || !panButton)) onPan(p.x - last.x, p.y - last.y)
                         last = p
                     }
                     event.changes.forEach { it.consume() }

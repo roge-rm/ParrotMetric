@@ -42,7 +42,7 @@ Press **?** for the list of every key, **S** to find a tool by typing its name a
 - The point, curve or text under the pointer lights up, whichever tool is in hand.
 - A click picks one thing in place of what was picked, and Shift or Ctrl and a click adds to it or takes away, as on the model. With a finger, each tap adds or takes away.
 - With **Select**, dragging on empty space picks what's in a box, the same as on the model: to the right what's wholly inside, to the left anything it touches. Hold **Shift** or **Ctrl** to add to what's picked. Double-click a curve to pick its whole outline.
-- A right-click opens a menu with the constraints that suit what's picked, **Construction** and **Delete**. Right-clicking something not yet picked picks it first. The middle button, or a right drag, moves the view along.
+- A right-click opens a menu with the constraints that suit what's picked, **Construction** and **Delete**. Right-clicking something not yet picked picks it first. A middle drag moves the view along, as does a right drag unless the mouse style turns the view with the middle button.
 - In a text field, **Ctrl+A**, **Ctrl+C** and **Ctrl+V** work on its text and leave what's picked in the view alone.
 
 ## Sculpting
