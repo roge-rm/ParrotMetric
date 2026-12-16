@@ -4,7 +4,7 @@ Dan's requests from using 0.7.0 on his Debian desktop, 2026-12-15. Same way of w
 
 Done: middle and right drag pan in a sketch, and setting a size doesn't move the view (68ae6e7).
 
-1. Sketch tools start from what's picked: Dimension, Round corner, Cut corner, Offset, Move, Mirror, Trim, Extend, Break. Pick first, then the tool, then the rest if more is needed. With nothing picked, a tool works as before. In progress.
+1. Sketch tools start from what's picked: Dimension, Round corner, Cut corner, Offset, Move, Mirror, Trim, Extend, Break. Pick first, then the tool, then the rest if more is needed. With nothing picked, a tool works as before. Done in 752f9bb. Left: constraints picked by touch can't wait for a second pick yet.
 2. Dimensions drawn as dimensions:
    - distances get a dimension line with arrows and short extension lines
    - diameters and radii get a leader with an arrow at the edge
