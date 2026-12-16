@@ -374,10 +374,13 @@ class SketchEditor(
     var hovered: SketchItem? = null
         private set
 
-    /** The mouse moved with no button down: the shape being drawn follows it and what's under it is lit. Null when it leaves the sketch. */
-    fun hover(u: Double?, v: Double, tol: Double) {
+    /**
+     * The mouse moved with no button down: the shape being drawn follows it and what's under it is lit. Null when it leaves the sketch.
+     * [note] is a dimension's number the overlay found under the mouse, lit in place of what's near it.
+     */
+    fun hover(u: Double?, v: Double, tol: Double, note: SketchItem? = null) {
         if (u != null) aim = u to v
-        val under = if (u == null) null else hitTest(u, v, tol)
+        val under = if (u == null) null else note ?: hitTest(u, v, tol)
         if (under != hovered) {
             hovered = under
             version++
@@ -387,6 +390,31 @@ class SketchEditor(
             typed != null -> typedTarget(u, v).let { Snap(it.first, it.second) }
             else -> snap(u, v, tol)
         }
+    }
+
+    private var labelFrom: Sketch.Snapshot? = null
+    private var labelMoved = false
+
+    /** A dimension's number is pressed, to be dragged to a clearer spot. */
+    fun startLabelDrag() {
+        labelFrom = sketch.snapshot()
+        labelMoved = false
+    }
+
+    /** Moves a dimension's number to [offset] (mm from what it measures); the whole drag is one undo step. */
+    fun dragLabel(d: Constraint.Dimension, offset: Pair<Double, Double>) {
+        val from = labelFrom ?: return
+        if (!labelMoved) {
+            labelMoved = true
+            checkpoint(from)
+        }
+        d.labelOffset = offset
+        version++
+    }
+
+    fun endLabelDrag() {
+        labelFrom = null
+        labelMoved = false
     }
 
     /** A second finger came down: whatever the first was doing stops. */

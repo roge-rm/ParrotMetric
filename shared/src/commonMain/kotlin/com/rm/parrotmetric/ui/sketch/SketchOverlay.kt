@@ -122,7 +122,15 @@ fun SketchOverlay(
                     }
                     if (c.type != PointerType.Mouse || c.pressed) continue
                     when (e.type) {
-                        PointerEventType.Move -> proj.toPlane(c.position)?.let { editor.mouse = true; editor.gridStep = gridStepFor(14 * density * proj.mmPerPixel()); editor.hover(it.first, it.second, reach * proj.mmPerPixel()) }
+                        PointerEventType.Move -> proj.toPlane(c.position)?.let {
+                            editor.mouse = true
+                            editor.gridStep = gridStepFor(14 * density * proj.mmPerPixel())
+                            // A dimension's number under the mouse lights it and what it measures, unless a point or curve is right there.
+                            val note = if (editor.tool in noteTools && editor.hitTest(it.first, it.second, 6 * density * proj.mmPerPixel()) == null) {
+                                noteAt(annotations(editor, proj, density), c.position, density, numbersOnly = true)?.item
+                            } else null
+                            editor.hover(it.first, it.second, reach * proj.mmPerPixel(), note)
+                        }
                         PointerEventType.Exit -> editor.hover(null, 0.0, 0.0)
                     }
                 }
@@ -152,9 +160,15 @@ fun SketchOverlay(
                     first.keyboardModifiers.isShiftPressed, first.keyboardModifiers.isCtrlPressed,
                 ) != DragAction.None
                 editor.gridStep = if (touching) 0.0 else gridStepFor(14 * density * proj.mmPerPixel())
-                val grabbed = !panButton && start != null && editor.press(start.first, start.second, tol())
+                // A dimension's number pressed, away from points and curves, drags to a clearer spot.
+                val label = if (!panButton && start != null && editor.tool in noteTools &&
+                    editor.hitTest(start.first, start.second, 6 * density * proj.mmPerPixel()) == null
+                ) noteAt(annotations(editor, proj, density), down.position, density, numbersOnly = true) else null
+                val labelGrab = label?.let { it.centre - down.position }
+                if (label != null) editor.startLabelDrag()
+                val grabbed = label == null && !panButton && start != null && editor.press(start.first, start.second, tol())
                 // With a mouse, dragging from empty space while selecting draws a box; a finger pans instead.
-                val boxing = !grabbed && !panButton && down.type == PointerType.Mouse && editor.tool == SketchTool.Select
+                val boxing = label == null && !grabbed && !panButton && down.type == PointerType.Mouse && editor.tool == SketchTool.Select
                 down.consume()
                 while (true) {
                     val event = awaitPointerEvent()
@@ -164,6 +178,7 @@ fun SketchOverlay(
                         val span = hypot(pressed[0].position.x - pressed[1].position.x, pressed[0].position.y - pressed[1].position.y)
                         if (!multi) {
                             multi = true
+                            if (label != null) editor.endLabelDrag()
                             editor.cancelPress()
                         } else {
                             onPan(c.x - last.x, c.y - last.y)
@@ -174,7 +189,13 @@ fun SketchOverlay(
                     } else if (pressed.size == 1 && !multi) {
                         val p = pressed[0].position
                         if (!moved && (p - down.position).getDistance() > slop) moved = true
-                        if (grabbed) plane(p)?.let { editor.move(it.first, it.second, tol()) }
+                        if (label != null && labelGrab != null) {
+                            val d = label.kind as Constraint.Dimension
+                            if (moved) plane(p + labelGrab)?.let { at ->
+                                dimensionAnchor(d, editor.sketch)?.let { o -> editor.dragLabel(d, at.first - o.first to at.second - o.second) }
+                            }
+                        }
+                        else if (grabbed) plane(p)?.let { editor.move(it.first, it.second, tol()) }
                         else if (boxing) { if (moved) box = down.position to p }
                         else if (moved && (dragPans || !panButton)) onPan(p.x - last.x, p.y - last.y)
                         last = p
@@ -182,6 +203,8 @@ fun SketchOverlay(
                     event.changes.forEach { it.consume() }
                     if (pressed.isEmpty()) {
                         touching = false
+                        if (label != null) editor.endLabelDrag()
+                        if (label != null && moved && !multi) break
                         val dragged = box
                         box = null
                         val adding = event.keyboardModifiers.isShiftPressed || event.keyboardModifiers.isCtrlPressed
@@ -198,9 +221,8 @@ fun SketchOverlay(
                             val up = event.changes.firstOrNull()?.position ?: last
                             // A label or glyph takes the tap, unless a point or curve is right under it.
                             val onGeometry = plane(up)?.let { editor.hitTest(it.first, it.second, 6 * density * proj.mmPerPixel()) } != null
-                            val tappedNote = if (!moved && !onGeometry && editor.tool in setOf(SketchTool.Select, SketchTool.Dimension)) {
-                                annotations(editor, proj, density).minByOrNull { (it.centre - up).getDistance() }
-                                    ?.takeIf { (it.centre - up).getDistance() < 18 * density }
+                            val tappedNote = if (!moved && !onGeometry && editor.tool in noteTools) {
+                                noteAt(annotations(editor, proj, density), up, density)
                             } else null
                             if (tappedNote != null) {
                                 editor.cancelPress()
@@ -294,16 +316,25 @@ private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, de
     val freedom = editor.freedom
     val selected = editor.selection.toSet()
     val hovered = editor.hovered
+    // What a picked or hovered dimension measures is lit with it.
+    fun measured(items: Collection<SketchItem?>) = items.mapNotNull { ((it as? SketchItem.K)?.constraint as? Constraint.Dimension) }
+    val pickedDims = measured(selected)
+    val litDims = if (magnified) emptyList() else measured(listOf(hovered))
+    val pickedCurves = pickedDims.flatMap { it.curves() }.toSet()
+    val litCurves = litDims.flatMap { it.curves() }.toSet()
+    val pickedPoints = pickedDims.flatMap { measuredPoints(it) }.toSet()
+    val litPoints = litDims.flatMap { measuredPoints(it) }.toSet()
     for (c in sketch.curves) {
         val colour = when {
-            SketchItem.C(c) in selected -> chosen
-            SketchItem.C(c) == hovered -> lit
+            SketchItem.C(c) in selected || c in pickedCurves -> chosen
+            SketchItem.C(c) == hovered || c in litCurves -> lit
             c.construction -> constructionColour
             c in freedom.freeCurves -> free
             else -> pinned
         }
         val effect = if (c.construction) PathEffect.dashPathEffect(floatArrayOf(6 * dp, 5 * dp)) else null
-        drawCurve(c, editor, proj, colour, line * (if (SketchItem.C(c) in selected || SketchItem.C(c) == hovered) 1.4f else 1f), effect)
+        val bold = SketchItem.C(c) in selected || SketchItem.C(c) == hovered || c in pickedCurves || c in litCurves
+        drawCurve(c, editor, proj, colour, line * (if (bold) 1.4f else 1f), effect)
     }
     // Text, coloured by whether its anchor can still move.
     for (t in sketch.texts) {
@@ -369,9 +400,9 @@ private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, de
     // Points: the origin, line ends and centres.
     for (p in sketch.points) {
         val s = screen(p, editor, proj)
-        val near = SketchItem.P(p) == hovered && !magnified
+        val near = (SketchItem.P(p) == hovered || p in litPoints) && !magnified
         val colour = when {
-            SketchItem.P(p) in selected -> chosen
+            SketchItem.P(p) in selected || p in pickedPoints -> chosen
             near -> lit
             p === sketch.origin -> Palette.mint
             p in freedom.freePoints -> free
@@ -382,10 +413,22 @@ private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, de
     if (o.x.isFinite()) drawCircle(Palette.ground, 1.6f * dp, o)
 
     if (magnified) return
-    for (a in annotations(editor, proj, dp)) {
+    val notes = annotations(editor, proj, dp)
+    // Dimension lines and arrows first, so the numbers sit on top of them.
+    for (a in notes) {
+        val d = a.kind as? Constraint.Dimension ?: continue
+        val colour = when {
+            a.item in selected -> chosen
+            a.item == hovered -> lit
+            else -> pinned.copy(alpha = 0.7f)
+        }
+        drawDimension(d, a.centre, editor, proj, dp, colour)
+    }
+    for (a in notes) {
         val isChosen = a.item in selected
         if (a.text != null) {
-            val text = measurer.measure(a.text, TextStyle(color = if (isChosen) chosen else pinned, fontSize = 13.sp, fontFamily = FontFamily.Monospace))
+            val colour = if (isChosen) chosen else if (a.item == hovered) lit else pinned
+            val text = measurer.measure(a.text, TextStyle(color = colour, fontSize = 13.sp, fontFamily = FontFamily.Monospace))
             val w = text.size.width + 16 * dp
             val h = 24 * dp
             drawRoundRect(Color(0xFF2C3433), Offset(a.centre.x - w / 2, a.centre.y - h / 2), Size(w, h), CornerRadius(h / 2))
@@ -594,53 +637,29 @@ private fun annotations(editor: SketchEditor, proj: PlaneProjection, dp: Float):
                 stacked[c.line] = n + 1
                 out += Annotation(item, (a + b) / 2f - outward(a, b) * (16 * dp) + along(a, b) * (n * 24 * dp), null, c)
             }
-            is Constraint.Length -> {
-                val a = screen(c.line.a, editor, proj); val b = screen(c.line.b, editor, proj)
-                out += Annotation(item, (a + b) / 2f + outward(a, b) * (22 * dp), c.expression ?: format(c.value), c)
-            }
-            is Constraint.Distance -> {
-                val a = screen(c.p, editor, proj); val b = screen(c.q, editor, proj)
-                out += Annotation(item, (a + b) / 2f + outward(a, b) * (22 * dp), c.expression ?: format(c.value), c)
-            }
-            is Constraint.AxisDistance -> {
-                val a = screen(c.p, editor, proj); val b = screen(c.q, editor, proj)
-                out += Annotation(item, (a + b) / 2f + Offset(0f, -18 * dp), c.expression ?: format(c.value), c)
-            }
-            is Constraint.PointLineDistance -> {
-                val p = screen(c.p, editor, proj)
-                val a = screen(c.line.a, editor, proj); val b = screen(c.line.b, editor, proj)
-                val d = along(a, b)
-                val foot = a + d * ((p - a).x * d.x + (p - a).y * d.y)
-                // Halfway when short; when long, near the point it measures, where it's looked for.
-                val gap = foot - p
-                val len = gap.getDistance()
-                // A circle's centre: clear of the circle, out past its edge.
-                val clear = s.curves.filterIsInstance<Circle>().filter { it.centre === c.p }.maxOfOrNull { s.radius(it) / proj.mmPerPixel() }?.toFloat() ?: 0f
-                val at = if (len < 90 * dp + clear) (p + foot) / 2f + d * (16 * dp) else p + gap * ((34 * dp + clear) / len) + d * (16 * dp)
-                out += Annotation(item, at, c.expression ?: format(c.value), c)
+            is Constraint.Length, is Constraint.Distance, is Constraint.AxisDistance, is Constraint.PointLineDistance -> {
+                val lin = linearParts(c, editor, proj, dp) ?: continue
+                val mid = (lin.a + lin.b) / 2f
+                // Out past both points, on the side away from the middle of the sketch.
+                val n = outward(mid, mid + lin.u)
+                val past = maxOf(dot(lin.a - mid, n), dot(lin.b - mid, n))
+                val usual = if (c is Constraint.PointLineDistance) pointLineLabel(c, lin, s, proj, dp) else mid + n * (past + 22 * dp)
+                out += Annotation(item, placed(c, s, proj) ?: usual, c.expression ?: format(c.value), c)
             }
             is Constraint.Radius -> {
                 val curve = c.curve
                 val cx = s.x(centreOf(curve)); val cy = s.y(centreOf(curve))
-                val angle = if (curve is Arc) {
-                    val a0 = atan2(s.y(curve.start) - cy, s.x(curve.start) - cx)
-                    var a1 = atan2(s.y(curve.end) - cy, s.x(curve.end) - cx)
-                    while (a1 <= a0) a1 += 2 * PI
-                    (a0 + a1) / 2
-                } else PI / 4
-                val r = when (curve) {
-                    is Circle -> s.radius(curve)
-                    is Arc -> s.radius(curve)
-                    is Line -> s.length(curve)
-                    is Spline -> 0.0
-                }
+                val angle = radiusAngle(c, s)
+                val r = sizeOf(curve, s)
                 val centre = proj.toScreen(cx, cy)
                 val rim = proj.toScreen(cx + r * cos(angle), cy + r * sin(angle))
-                out += Annotation(item, rim + along(centre, rim) * (20 * dp), (if (c.diameter) "Ø" else "R") + (c.expression ?: format(c.value)), c)
+                val usual = rim + along(centre, rim) * (20 * dp)
+                out += Annotation(item, placed(c, s, proj) ?: usual, (if (c.diameter) "Ø" else "R") + (c.expression ?: format(c.value)), c)
             }
             is Constraint.Angle -> {
-                val a = mid(c.l1); val b = mid(c.l2)
-                out += Annotation(item, (a + b) / 2f, (c.expression ?: format(abs(c.value) * 180 / PI)) + "°", c)
+                val at = angleLayout(c, s, proj.mmPerPixel(), dp)?.let { proj.toScreen(it.labelU, it.labelV) }
+                    ?: placed(c, s, proj) ?: (mid(c.l1) + mid(c.l2)) / 2f
+                out += Annotation(item, at, (c.expression ?: format(abs(c.value) * 180 / PI)) + "°", c)
             }
             else -> {
                 // Glyphs sit beside the first line they're about, or beside the point.
@@ -746,5 +765,293 @@ private fun DrawScope.drawSnapMarker(kind: SnapKind, c: Offset, r: Float, colour
             drawLine(colour, Offset(c.x, c.y - r), Offset(c.x, c.y + r), w)
         }
         SnapKind.None -> {}
+    }
+}
+
+// Dimensions drawn as dimensions. Line weights and arrow sizes are in screen pixels, so they stay the same at any zoom.
+
+/** The tools where a tap on a dimension's number or a constraint's glyph takes it. */
+private val noteTools = setOf(SketchTool.Select, SketchTool.Dimension)
+
+private fun dot(a: Offset, b: Offset) = a.x * b.x + a.y * b.y
+
+private fun unit(d: Offset): Offset {
+    val len = d.getDistance()
+    return if (len < 1e-4f) Offset.Zero else d / len
+}
+
+/**
+ * The dimension number or glyph at [at] on screen: inside a number's pill (a
+ * little wider for a finger), or near a glyph. With [numbersOnly], dimensions only.
+ */
+private fun noteAt(notes: List<Annotation>, at: Offset, dp: Float, numbersOnly: Boolean = false): Annotation? = notes
+    .filter { !numbersOnly || it.text != null }
+    .filter { a ->
+        val d = at - a.centre
+        if (a.text == null) d.getDistance() < 18 * dp
+        // The pill's width from the monospace font: about 7.8 dp a character at 13 sp, plus its padding.
+        else abs(d.x) <= (a.text.length * 7.8f + 16) * dp / 2 + 4 * dp && abs(d.y) <= 16 * dp
+    }
+    .minByOrNull { (it.centre - at).getDistance() }
+
+/** The points a dimension measures, lit with it; its lines and circles are lit through its curves. */
+private fun measuredPoints(d: Constraint.Dimension): List<Point> = when (d) {
+    is Constraint.Angle -> emptyList()
+    is Constraint.Radius -> listOf(centreOf(d.curve))
+    is Constraint.PointLineDistance -> listOf(d.p)
+    else -> d.points()
+}
+
+private fun sizeOf(c: Curve, s: com.rm.parrotmetric.sketch.Sketch) = when (c) {
+    is Circle -> s.radius(c)
+    is Arc -> s.radius(c)
+    is Line -> s.length(c)
+    is Spline -> 0.0
+}
+
+/** The foot of the square from a point to the line through [l], on the sketch plane. */
+private fun footOn(px: Double, py: Double, l: Line, s: com.rm.parrotmetric.sketch.Sketch): Pair<Double, Double> {
+    val ax = s.x(l.a); val ay = s.y(l.a)
+    val dx = s.x(l.b) - ax; val dy = s.y(l.b) - ay
+    val len2 = (dx * dx + dy * dy).coerceAtLeast(1e-18)
+    val t = ((px - ax) * dx + (py - ay) * dy) / len2
+    return ax + dx * t to ay + dy * t
+}
+
+/**
+ * Where a dimension's number is measured from, on the sketch plane: the
+ * middle of what it measures, a circle's centre or an angle's corner.
+ * A dragged number is kept as an offset from here.
+ */
+internal fun dimensionAnchor(d: Constraint.Dimension, s: com.rm.parrotmetric.sketch.Sketch): Pair<Double, Double>? = when (d) {
+    is Constraint.Length -> (s.x(d.line.a) + s.x(d.line.b)) / 2 to (s.y(d.line.a) + s.y(d.line.b)) / 2
+    is Constraint.Distance -> (s.x(d.p) + s.x(d.q)) / 2 to (s.y(d.p) + s.y(d.q)) / 2
+    is Constraint.AxisDistance -> (s.x(d.p) + s.x(d.q)) / 2 to (s.y(d.p) + s.y(d.q)) / 2
+    is Constraint.PointLineDistance -> {
+        val f = footOn(s.x(d.p), s.y(d.p), d.line, s)
+        (s.x(d.p) + f.first) / 2 to (s.y(d.p) + f.second) / 2
+    }
+    is Constraint.Radius -> centreOf(d.curve).let { s.x(it) to s.y(it) }
+    is Constraint.Angle -> corner(d, s) ?: run {
+        val l1 = d.l1; val l2 = d.l2
+        (s.x(l1.a) + s.x(l1.b) + s.x(l2.a) + s.x(l2.b)) / 4 to (s.y(l1.a) + s.y(l1.b) + s.y(l2.a) + s.y(l2.b)) / 4
+    }
+}
+
+/** A dragged number's place on screen; null when it hasn't been dragged. */
+private fun placed(d: Constraint.Dimension, s: com.rm.parrotmetric.sketch.Sketch, proj: PlaneProjection): Offset? {
+    val o = d.labelOffset ?: return null
+    val a = dimensionAnchor(d, s) ?: return null
+    return proj.toScreen(a.first + o.first, a.second + o.second)
+}
+
+/** A straight dimension on screen: the two points it measures, the direction it measures along and where each extension line starts. */
+private class LinearParts(val a: Offset, val b: Offset, val u: Offset, val baseA: Offset, val baseB: Offset)
+
+private fun linearParts(d: Constraint.Dimension, editor: SketchEditor, proj: PlaneProjection, dp: Float): LinearParts? {
+    val s = editor.sketch
+    return when (d) {
+        is Constraint.Length -> {
+            val a = screen(d.line.a, editor, proj); val b = screen(d.line.b, editor, proj)
+            LinearParts(a, b, unit(b - a), a, b)
+        }
+        is Constraint.Distance -> {
+            val a = screen(d.p, editor, proj); val b = screen(d.q, editor, proj)
+            LinearParts(a, b, unit(b - a), a, b)
+        }
+        is Constraint.AxisDistance -> {
+            val a = screen(d.p, editor, proj); val b = screen(d.q, editor, proj)
+            val mx = (s.x(d.p) + s.x(d.q)) / 2; val my = (s.y(d.p) + s.y(d.q)) / 2
+            val u = unit(if (d.vertical) proj.toScreen(mx, my + 1) - proj.toScreen(mx, my) else proj.toScreen(mx + 1, my) - proj.toScreen(mx, my))
+            LinearParts(a, b, u, a, b)
+        }
+        is Constraint.PointLineDistance -> {
+            val px = s.x(d.p); val py = s.y(d.p)
+            val f = footOn(px, py, d.line, s)
+            val a = proj.toScreen(px, py); val b = proj.toScreen(f.first, f.second)
+            // The extension at the line starts from the line itself, when the foot is out past its end.
+            val ax = s.x(d.line.a); val ay = s.y(d.line.a); val lx = s.x(d.line.b) - ax; val ly = s.y(d.line.b) - ay
+            val t = (((f.first - ax) * lx + (f.second - ay) * ly) / (lx * lx + ly * ly).coerceAtLeast(1e-18)).coerceIn(0.0, 1.0)
+            val base = proj.toScreen(ax + lx * t, ay + ly * t)
+            val u = if ((b - a).getDistance() > 1f) unit(b - a) else unit(screen(d.line.b, editor, proj) - screen(d.line.a, editor, proj)).let { Offset(-it.y, it.x) }
+            if (u == Offset.Zero) null else LinearParts(a, b, u, a, base)
+        }
+        else -> null
+    }?.takeIf { it.u != Offset.Zero }
+}
+
+/** A point-to-line distance's usual place: halfway when short; when long, near the point, out past a circle there. */
+private fun pointLineLabel(c: Constraint.PointLineDistance, lin: LinearParts, s: com.rm.parrotmetric.sketch.Sketch, proj: PlaneProjection, dp: Float): Offset {
+    val p = lin.a; val foot = lin.b
+    val gap = foot - p
+    val len = gap.getDistance()
+    val clear = s.curves.filterIsInstance<Circle>().filter { it.centre === c.p }.maxOfOrNull { s.radius(it) / proj.mmPerPixel() }?.toFloat() ?: 0f
+    return if (len < 90 * dp + clear) (p + foot) / 2f else p + gap * ((34 * dp + clear) / len)
+}
+
+/** Which way from the centre a radius or diameter points: towards its dragged number, the middle of an arc, or up and right. */
+private fun radiusAngle(d: Constraint.Radius, s: com.rm.parrotmetric.sketch.Sketch): Double {
+    d.labelOffset?.let { (x, y) -> if (hypot(x, y) > 1e-9) return atan2(y, x) }
+    val curve = d.curve
+    if (curve !is Arc) return PI / 4
+    val cx = s.x(curve.centre); val cy = s.y(curve.centre)
+    val a0 = atan2(s.y(curve.start) - cy, s.x(curve.start) - cx)
+    var a1 = atan2(s.y(curve.end) - cy, s.x(curve.end) - cx)
+    while (a1 <= a0) a1 += 2 * PI
+    return (a0 + a1) / 2
+}
+
+/** Where the lines through an angle's two lines cross; null if they're parallel. */
+private fun corner(d: Constraint.Angle, s: com.rm.parrotmetric.sketch.Sketch): Pair<Double, Double>? {
+    val ax = s.x(d.l1.a); val ay = s.y(d.l1.a); val dx1 = s.x(d.l1.b) - ax; val dy1 = s.y(d.l1.b) - ay
+    val bx = s.x(d.l2.a); val by = s.y(d.l2.a); val dx2 = s.x(d.l2.b) - bx; val dy2 = s.y(d.l2.b) - by
+    val den = dx1 * dy2 - dy1 * dx2
+    if (abs(den) < 1e-6 * hypot(dx1, dy1) * hypot(dx2, dy2) || den == 0.0) return null
+    val t = ((bx - ax) * dy2 - (by - ay) * dx2) / den
+    return ax + dx1 * t to ay + dy1 * t
+}
+
+/**
+ * An angle's arc on the sketch plane: round its corner at radius [r], from
+ * direction [from] turning by [sweep] (radians), with its number at
+ * (labelU, labelV). [rays] are the two lines with the direction the arc meets each along.
+ */
+private class AngleLayout(
+    val cx: Double, val cy: Double, val r: Double, val from: Double, val sweep: Double,
+    val labelU: Double, val labelV: Double, val rays: List<Pair<Line, Pair<Double, Double>>>,
+)
+
+private fun angleLayout(d: Constraint.Angle, s: com.rm.parrotmetric.sketch.Sketch, mmPerPixel: Double, dp: Float): AngleLayout? {
+    val (vx, vy) = corner(d, s) ?: return null
+    // Each line's direction away from the corner, towards its middle.
+    fun ray(l: Line): Pair<Double, Double> {
+        var x = (s.x(l.a) + s.x(l.b)) / 2 - vx; var y = (s.y(l.a) + s.y(l.b)) / 2 - vy
+        if (hypot(x, y) < 1e-9) { x = s.x(l.b) - s.x(l.a); y = s.y(l.b) - s.y(l.a) }
+        val len = hypot(x, y).coerceAtLeast(1e-12)
+        return x / len to y / len
+    }
+    fun reach(l: Line, e: Pair<Double, Double>) = maxOf((s.x(l.a) - vx) * e.first + (s.y(l.a) - vy) * e.second, (s.x(l.b) - vx) * e.first + (s.y(l.b) - vy) * e.second)
+    fun cross(a: Pair<Double, Double>, b: Pair<Double, Double>) = a.first * b.second - a.second * b.first
+    val r1 = ray(d.l1); val r2 = ray(d.l2)
+    var e1 = r1; var e2 = r2
+    val r: Double
+    val label: Pair<Double, Double>
+    val off = d.labelOffset
+    if (off == null) {
+        // Inside the lines, half as far out as the shorter reaches, kept to a readable size on screen.
+        val lo = 30 * dp * mmPerPixel; val hi = 70 * dp * mmPerPixel
+        r = (0.5 * minOf(reach(d.l1, r1), reach(d.l2, r2))).coerceIn(lo, hi)
+        var bx = r1.first + r2.first; var by = r1.second + r2.second
+        if (hypot(bx, by) < 1e-9) { bx = -r1.second; by = r1.first }
+        val bl = hypot(bx, by)
+        label = vx + bx / bl * r to vy + by / bl * r
+    } else {
+        // Dragged: the arc goes through the number, between whichever two of the four line directions it's between.
+        r = hypot(off.first, off.second).coerceAtLeast(1e-9)
+        val w = off.first / r to off.second / r
+        loop@ for (s1 in listOf(1.0, -1.0)) for (s2 in listOf(1.0, -1.0)) {
+            val a = r1.first * s1 to r1.second * s1; val b = r2.first * s2 to r2.second * s2
+            val c = cross(a, b)
+            if (cross(a, w) * c >= 0 && cross(w, b) * c >= 0) { e1 = a; e2 = b; break@loop }
+        }
+        label = vx + off.first to vy + off.second
+    }
+    val from = atan2(e1.second, e1.first)
+    var sweep = atan2(e2.second, e2.first) - from
+    while (sweep > PI) sweep -= 2 * PI
+    while (sweep <= -PI) sweep += 2 * PI
+    return AngleLayout(vx, vy, r, from, sweep, label.first, label.second, listOf(d.l1 to e1, d.l2 to e2))
+}
+
+/** A filled arrowhead with its tip at [tip], pointing along [dir]. */
+private fun DrawScope.drawArrow(tip: Offset, dir: Offset, colour: Color, dp: Float) {
+    val d = unit(dir)
+    if (d == Offset.Zero) return
+    val n = Offset(-d.y, d.x)
+    val back = tip - d * (9 * dp)
+    val path = Path().apply {
+        moveTo(tip.x, tip.y)
+        lineTo(back.x + n.x * 3.2f * dp, back.y + n.y * 3.2f * dp)
+        lineTo(back.x - n.x * 3.2f * dp, back.y - n.y * 3.2f * dp)
+        close()
+    }
+    drawPath(path, colour)
+}
+
+/** A thin line from [from] out to [to] and a little past it, with a small gap at the start. */
+private fun DrawScope.drawExtension(from: Offset, to: Offset, colour: Color, dp: Float) {
+    val d = to - from
+    val len = d.getDistance()
+    if (len < 2 * dp) return
+    val u = d / len
+    drawLine(colour, from + u * minOf(3 * dp, len / 2), to + u * (5 * dp), 1f * dp)
+}
+
+/** A dimension's lines and arrows, with its number at [label] on screen. The number's pill is drawn over them afterwards. */
+private fun DrawScope.drawDimension(d: Constraint.Dimension, label: Offset, editor: SketchEditor, proj: PlaneProjection, dp: Float, colour: Color) {
+    val s = editor.sketch
+    val w = 1.2f * dp
+    val arrow = 9 * dp
+    when (d) {
+        is Constraint.Length, is Constraint.Distance, is Constraint.AxisDistance, is Constraint.PointLineDistance -> {
+            val lin = linearParts(d, editor, proj, dp) ?: return
+            val u = lin.u
+            // The dimension line runs through the number, along what's measured.
+            val a = label + u * dot(lin.a - label, u)
+            val b = label + u * dot(lin.b - label, u)
+            drawExtension(lin.baseA, a, colour, dp)
+            drawExtension(lin.baseB, b, colour, dp)
+            val ta = dot(a - label, u); val tb = dot(b - label, u)
+            val span = abs(tb - ta)
+            if (span < 1f) return
+            // Too short for arrows between the extension lines: they go outside, pointing in.
+            val inside = span > 2 * arrow + 6 * dp
+            val lo = minOf(0f, ta, tb) - (if (inside) 0f else 2 * arrow)
+            val hi = maxOf(0f, ta, tb) + (if (inside) 0f else 2 * arrow)
+            drawLine(colour, label + u * lo, label + u * hi, w)
+            drawArrow(a, if (inside) a - b else b - a, colour, dp)
+            drawArrow(b, if (inside) b - a else a - b, colour, dp)
+        }
+        is Constraint.Radius -> {
+            val c = centreOf(d.curve)
+            val cx = s.x(c); val cy = s.y(c)
+            val r = sizeOf(d.curve, s)
+            val angle = radiusAngle(d, s)
+            val centre = proj.toScreen(cx, cy)
+            val rim = proj.toScreen(cx + r * cos(angle), cy + r * sin(angle))
+            val outside = (label - centre).getDistance() > (rim - centre).getDistance()
+            if (d.diameter) {
+                // Across the circle with an arrow at each side, and a leader out to the number.
+                val rim2 = proj.toScreen(cx - r * cos(angle), cy - r * sin(angle))
+                drawLine(colour, rim2, rim, w)
+                drawArrow(rim, rim - centre, colour, dp)
+                drawArrow(rim2, rim2 - centre, colour, dp)
+                if (outside) drawLine(colour, rim, label, w)
+            } else if (outside) {
+                // A leader from the number to the edge, its arrow pointing in.
+                drawLine(colour, label, rim, w)
+                drawArrow(rim, rim - label, colour, dp)
+            } else {
+                drawLine(colour, centre, rim, w)
+                drawArrow(rim, rim - centre, colour, dp)
+            }
+        }
+        is Constraint.Angle -> {
+            val g = angleLayout(d, s, proj.mmPerPixel(), dp) ?: return
+            val pts = arcPoints(g.cx, g.cy, g.r, g.from, g.from + g.sweep).map { proj.toScreen(it.first, it.second) }
+            drawPolyline(pts, colour, w)
+            if (pts.size >= 2) {
+                drawArrow(pts.first(), pts[0] - pts[1], colour, dp)
+                drawArrow(pts.last(), pts[pts.size - 1] - pts[pts.size - 2], colour, dp)
+            }
+            // Out from a line's end to the arc, when the arc is past the line or short of it.
+            for ((l, e) in g.rays) {
+                val ts = listOf(l.a, l.b).map { (s.x(it) - g.cx) * e.first + (s.y(it) - g.cy) * e.second }
+                val near = ts.min(); val far = ts.max()
+                fun at(t: Double) = proj.toScreen(g.cx + e.first * t, g.cy + e.second * t)
+                if (g.r > far) drawExtension(at(far), at(g.r), colour, dp)
+                else if (g.r < near) drawExtension(at(near), at(g.r), colour, dp)
+            }
+        }
     }
 }

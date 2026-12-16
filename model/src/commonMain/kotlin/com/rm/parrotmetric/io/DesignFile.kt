@@ -515,7 +515,12 @@ object DesignFile {
         },
     )
 
-    private fun constraint(c: Constraint): Map<String, Any?>? = when (c) {
+    private fun constraint(c: Constraint): Map<String, Any?>? = constraintFields(c)?.let { m ->
+        val at = (c as? Constraint.Dimension)?.labelOffset ?: return@let m
+        m + ("label" to listOf(at.first, at.second))
+    }
+
+    private fun constraintFields(c: Constraint): Map<String, Any?>? = when (c) {
         is Constraint.ArcRadius -> null
         is Constraint.EllipseAxes -> null
         is Constraint.Coincident -> mapOf("type" to "coincident", "p" to c.p.id, "q" to c.q.id)
@@ -606,7 +611,11 @@ object DesignFile {
                 "angle" -> Constraint.Angle(line(c, "l1"), line(c, "l2"), c.num("value"))
                 else -> continue
             }
-            if (k is Constraint.Dimension) k.expression = (c["expression"] as? Json.Str)?.value
+            if (k is Constraint.Dimension) {
+                k.expression = (c["expression"] as? Json.Str)?.value
+                k.labelOffset = (c["label"] as? Json.Arr)?.items?.mapNotNull { (it as? Json.Num)?.value }
+                    ?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+            }
             s.loadConstraint(k)
         }
         for (j in o.arr("links")) {

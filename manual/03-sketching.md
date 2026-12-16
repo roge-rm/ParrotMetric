@@ -50,6 +50,8 @@ Type the size and tap **Set**. A size can use your parameters, like `width/2`. T
 
 You can also pick first and then tap **Dimension**: what can be measured goes straight to typing the size, and a point waits for you to tap what to measure it to.
 
+A distance is drawn with arrows between short lines out from what it measures, a diameter or radius with an arrow at the edge of the circle, and an angle with an arc between the two lines. Drag a dimension's number to move it somewhere clearer; the lines follow it, and it stays there when you save. Picking a dimension, or with a mouse pointing at it, lights up what it measures.
+
 ## Constraints
 
 Constraints keep things in place relative to each other. Pick the things it's about and **Constrain**, in the row above the tools, lists what fits them.

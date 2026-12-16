@@ -390,6 +390,7 @@ class Sketch {
         internal val texts: Map<Int, SketchText> = emptyMap(),
         internal val links: List<ProjectionLink> = emptyList(),
         internal val rhos: Map<Spline, Double> = emptyMap(),
+        internal val labels: Map<Constraint.Dimension, Pair<Double, Double>?> = emptyMap(),
     )
 
     fun snapshot() = Snapshot(
@@ -400,6 +401,7 @@ class Sketch {
         LinkedHashMap(textMap),
         links.toList(),
         curveMap.values.filterIsInstance<Spline>().associateWith { it.rho },
+        constraintList.filterIsInstance<Constraint.Dimension>().associateWith { it.labelOffset },
     )
 
     fun restore(s: Snapshot) {
@@ -410,6 +412,7 @@ class Sketch {
         for ((d, v) in s.dimensions) d.value = v
         for ((c, b) in s.construction) c.construction = b
         for ((c, r) in s.rhos) c.rho = r
+        for ((d, o) in s.labels) d.labelOffset = o
         textMap.clear(); textMap.putAll(s.texts)
         links.clear(); links += s.links
         nextId = s.nextId

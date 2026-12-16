@@ -201,6 +201,41 @@ class DesignFileTest {
     }
 
     @Test
+    fun aDimensionsDraggedNumberComesBackAndOlderFilesStillRead() {
+        val d = Design()
+        val s = Sketch()
+        val l = s.addLine(s.addPoint(0.0, 0.0), s.addPoint(30.0, 0.0))
+        val moved = Constraint.Length(l, 30.0).also { it.labelOffset = 4.5 to -12.0 }
+        s.add(moved)
+        s.add(Constraint.Radius(s.addCircle(s.addPoint(50.0, 0.0), 5.0), true, 10.0))
+        d.add(SketchFeature(d.newId(), "Sketch 1", PlaneRef.Fixed(SketchPlane.Top), s))
+        val text = DesignFile.write(d, "x")
+        val back = Design()
+        DesignFile.read(text, back)
+        val dims = (back.features[0] as SketchFeature).sketch.constraints.filterIsInstance<Constraint.Dimension>()
+        assertEquals(4.5 to -12.0, dims.filterIsInstance<Constraint.Length>().single().labelOffset)
+        assertEquals(null, dims.filterIsInstance<Constraint.Radius>().single().labelOffset)
+        val older = Regex(",\\s*\"label\"\\s*:\\s*\\[[^\\]]*\\]").replace(text, "")
+        assertTrue(older != text)
+        val again = Design()
+        DesignFile.read(older, again)
+        val l2 = (again.features[0] as SketchFeature).sketch.constraints.filterIsInstance<Constraint.Length>().single()
+        assertEquals(null, l2.labelOffset)
+        assertEquals(30.0, l2.value)
+    }
+
+    @Test
+    fun aDraggedNumberGoesBackWithUndo() {
+        val s = Sketch()
+        val k = Constraint.Length(s.addLine(s.addPoint(0.0, 0.0), s.addPoint(30.0, 0.0)), 30.0)
+        s.add(k)
+        val before = s.snapshot()
+        k.labelOffset = 1.0 to 2.0
+        s.restore(before)
+        assertEquals(null, k.labelOffset)
+    }
+
+    @Test
     fun otherFilesAreTurnedAway() {
         assertFailsWith<IllegalArgumentException> { DesignFile.read("{\"format\":\"something\"}", Design()) }
         assertFailsWith<IllegalArgumentException> { DesignFile.read("not json", Design()) }

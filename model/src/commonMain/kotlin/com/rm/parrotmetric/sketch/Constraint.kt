@@ -29,6 +29,12 @@ sealed class Constraint {
         abstract var value: Double
         /** What was typed, when it uses parameters; the value is worked out from it before each rebuild. */
         var expression: String? = null
+        /**
+         * Where its number was dragged to, in mm on the sketch plane from the
+         * middle of what it measures (a circle's centre, an angle's corner).
+         * Null puts it in the usual place.
+         */
+        var labelOffset: Pair<Double, Double>? = null
     }
 
     // Shorthands for reading positions.
