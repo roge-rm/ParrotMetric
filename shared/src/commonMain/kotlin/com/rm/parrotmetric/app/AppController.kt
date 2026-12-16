@@ -959,7 +959,7 @@ class AppController(
                 design.checkpoint()
                 newSketch = null
                 // A sketch opened again starts with Select, to change what's there.
-                openSketch(SketchEditor(plane, f.name, f.sketch, regionFinder, outlineFor(f.plane, plane), design::names, design::constructionPoints, files::open, ::textOutline, design::shownNames, bodyOutlineFor(plane), ::fontNames, ::keepFont, { design.edgesToSnap(f.plane, plane) }).also { it.selectTool(SketchTool.Select) })
+                openSketch(SketchEditor(plane, f.name, f.sketch, regionFinder, outlineFor(f.plane, plane, f.id), design::names, design::constructionPoints, files::open, ::textOutline, design::shownNames, bodyOutlineFor(plane, f.id), ::fontNames, ::keepFont, { design.edgesToSnap(f.plane, plane, f.id) }).also { it.selectTool(SketchTool.Select) })
             } else if (f is com.rm.parrotmetric.design.SculptFeature) {
                 beginSculpt(f.id, f.body, 0, f.mesh, 0)
             } else {
@@ -1064,14 +1064,14 @@ class AppController(
         }
     }
 
-    /** For Project: a face's edges for a sketch on a face, else where the bodies cross the sketch's plane. */
-    private fun bodyOutlineFor(plane: SketchPlane): (String) -> com.rm.parrotmetric.sketch.ProjectedOutline? = { label ->
-        design.bodyOutline(label, plane)?.let { com.rm.parrotmetric.sketch.ProjectedOutline(it, true, listOf(label), middle = true) }
+    /** For Project: a face's edges for a sketch on a face, else where the bodies cross the sketch's plane. [sketch] is the id of one opened again. */
+    private fun bodyOutlineFor(plane: SketchPlane, sketch: Int? = null): (String) -> com.rm.parrotmetric.sketch.ProjectedOutline? = { label ->
+        design.bodyOutline(label, plane, sketch)?.let { com.rm.parrotmetric.sketch.ProjectedOutline(it, true, listOf(label), middle = true) }
     }
 
-    private fun outlineFor(ref: PlaneRef, plane: SketchPlane): (() -> com.rm.parrotmetric.sketch.ProjectedOutline?) =
-        if (ref is PlaneRef.OnFace) ({ design.outlineOf(ref, plane)?.let { com.rm.parrotmetric.sketch.ProjectedOutline(it, false, emptyList()) } })
-        else ({ design.sectionThrough(plane)?.let { com.rm.parrotmetric.sketch.ProjectedOutline(it, true, design.shownLabels()) } })
+    private fun outlineFor(ref: PlaneRef, plane: SketchPlane, sketch: Int? = null): (() -> com.rm.parrotmetric.sketch.ProjectedOutline?) =
+        if (ref is PlaneRef.OnFace) ({ design.outlineOf(ref, plane, sketch)?.let { com.rm.parrotmetric.sketch.ProjectedOutline(it, false, emptyList()) } })
+        else ({ design.sectionThrough(plane, sketch)?.let { com.rm.parrotmetric.sketch.ProjectedOutline(it, true, design.shownLabels(sketch)) } })
 
     /** The camera as it was when the sketch opened (see NativeCore.currentView). */
     private var viewBeforeSketch: FloatArray? = null

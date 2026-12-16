@@ -351,9 +351,34 @@ class SketchOpsTest {
         assertEquals(5, link.of)
         assertTrue(SketchOps.reproject(s, link, board(67.0)))
         assertTrue(link.points.all { abs(s.x(it) - 67.0) < 1e-9 })
-        // With an edge more or less, which one it was isn't known.
-        assertTrue(!SketchOps.reproject(s, link, board(69.0).dropLast(1)))
+        // With an edge fewer, it's still found by where it is.
+        assertTrue(SketchOps.reproject(s, link, board(69.0).dropLast(1)))
+        assertTrue(link.points.all { abs(s.x(it) - 69.0) < 1e-9 })
+        // With no line near it, it's left where it was.
+        assertTrue(!SketchOps.reproject(s, link, board(169.0)))
+        assertTrue(link.points.all { abs(s.x(it) - 69.0) < 1e-9 })
+    }
+
+    @Test
+    fun oneProjectedEdgeIsFoundWhenTheOutlineStartsElsewhere() {
+        val s = Sketch()
+        val link = SketchOps.project(s, board(65.0), true, listOf("Body 1"), pick = 1)
+        s.links += link
+        val bottom = link.points.first { abs(s.y(it)) < 1e-9 }
+        // The same outline started at its top edge and run the other way, as after a boolean.
+        val b = board(67.0)
+        val turned = listOf(b[2], b[1], b[0], b[3], b[4]).map {
+            if (it.kind == ProfileCurve.Kind.Line) it.copy(x1 = it.x2, y1 = it.y2, x2 = it.x1, y2 = it.y1) else it
+        }
+        assertTrue(SketchOps.reproject(s, link, turned))
         assertTrue(link.points.all { abs(s.x(it) - 67.0) < 1e-9 })
+        // Each end stays the same end, and the link now knows the edge by its new place.
+        assertEquals(0.0, s.y(bottom), 1e-9)
+        assertEquals(1, link.pick)
+        // Moved to the front of the list, it's still the right side, not the line now in its place.
+        assertTrue(SketchOps.reproject(s, link, listOf(b[1], b[0], b[2], b[3], b[4])))
+        assertTrue(link.points.all { abs(s.x(it) - 67.0) < 1e-9 })
+        assertEquals(0, link.pick)
     }
 
     /** A square corner at the origin: one line along x and one up y, 10 long. */

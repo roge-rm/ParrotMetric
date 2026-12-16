@@ -994,9 +994,36 @@ class DesignEditor(
     /** The bodies shown now, by label and the name they're shown by. */
     fun shownNames(): List<Pair<String, String>> = shownBodies.map { it.label to design.nameOf(it.label) }
 
-    /** A shown body's outline flattened onto a plane: where its middle, along the plane's normal, crosses it. */
-    fun bodyOutline(label: String, plane: SketchPlane): List<ProfileCurve>? = try {
-        val b = shownBodies.firstOrNull { it.label == label }
+    /**
+     * The bodies a sketch is built against, as rebuilding follows its
+     * projections: those just before its step in the last rebuild, or all of
+     * them now for a new sketch ([sketch] null). Null if its step wasn't
+     * built, or a rebuild is running.
+     */
+    private fun bodiesAt(sketch: Int?): List<com.rm.parrotmetric.design.BodyState>? {
+        if (sketch == null) return built?.bodies
+        if (!lock.tryLock()) return null
+        return try {
+            rebuilder.bodiesBefore(sketch)
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    /** [bodiesAt], only those shown now. */
+    private fun shownAt(sketch: Int?): List<com.rm.parrotmetric.design.BodyState> {
+        if (sketch == null) return shownBodies
+        val all = bodiesAt(sketch) ?: return emptyList()
+        val shown = design.shown(all.map { it.label }).toSet()
+        return all.filter { it.label in shown }
+    }
+
+    /**
+     * A shown body's outline flattened onto a plane: where its middle, along
+     * the plane's normal, crosses it. The body as it was at the sketch's step, see [bodiesAt].
+     */
+    fun bodyOutline(label: String, plane: SketchPlane, sketch: Int? = null): List<ProfileCurve>? = try {
+        val b = shownAt(sketch).firstOrNull { it.label == label }
         b?.let {
             val box = kernel.bounds(it.handle)
             val centre = com.rm.parrotmetric.sketch.Vec3((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2)
@@ -1006,23 +1033,23 @@ class DesignEditor(
         null
     }
 
-    /** The labels of the bodies shown now, as a projection through them remembers them. */
-    fun shownLabels(): List<String> = shownBodies.map { it.label }
+    /** The labels of the bodies shown, at the sketch's step, as a projection through them remembers them. */
+    fun shownLabels(sketch: Int? = null): List<String> = shownAt(sketch).map { it.label }
 
-    /** For projecting into a sketch on a plane: where the shown bodies cross it. */
-    fun sectionThrough(plane: SketchPlane): List<ProfileCurve>? = try {
+    /** For projecting into a sketch on a plane: where the shown bodies cross it, at the sketch's step. */
+    fun sectionThrough(plane: SketchPlane, sketch: Int? = null): List<ProfileCurve>? = try {
         // Each body a hair behind the plane, so a sketch on a body's flat top still finds its
         // outline; else a hair in front, for a body standing on the plane.
         fun at(body: Long, offset: Double) = viewport.section(listOf(body), plane.copy(origin = plane.origin + plane.normal * offset))
-        shownBodies.flatMap { b -> at(b.handle, -0.01).ifEmpty { at(b.handle, 0.01) } }.ifEmpty { null }
+        shownAt(sketch).flatMap { b -> at(b.handle, -0.01).ifEmpty { at(b.handle, 0.01) } }.ifEmpty { null }
     } catch (e: RuntimeException) {
         null
     }
 
-    /** For projecting into a sketch on a face: that face's edges as curves on the sketch's plane. */
-    fun outlineOf(ref: PlaneRef, plane: SketchPlane): List<ProfileCurve>? {
+    /** For projecting into a sketch on a face: that face's edges as curves on the sketch's plane, at the sketch's step. */
+    fun outlineOf(ref: PlaneRef, plane: SketchPlane, sketch: Int? = null): List<ProfileCurve>? {
         val face = (ref as? PlaneRef.OnFace)?.face ?: return null
-        val body = built?.bodies?.firstOrNull { face in kernel.faceNames(it.handle) } ?: return null
+        val body = bodiesAt(sketch)?.firstOrNull { face in kernel.faceNames(it.handle) } ?: return null
         return try {
             viewport.faceOutline(body.handle, face, plane)
         } catch (e: RuntimeException) {
@@ -1032,28 +1059,31 @@ class DesignEditor(
 
     /**
      * For snapping in a sketch on a face: the face's edges, then each other
-     * shown body whose top or bottom lies on the sketch's plane, by its
-     * outline there. Found as Project and rebuilding find them, so one
-     * snapped edge can follow its body. Empty for a sketch not on a face.
+     * shown body lying on the sketch's plane, by its outline there. Found as
+     * Project and rebuilding find them, from the bodies at the sketch's step
+     * (see [bodiesAt]), so one snapped edge can follow its body. Empty for a
+     * sketch not on a face.
      */
-    fun edgesToSnap(ref: PlaneRef, plane: SketchPlane): List<com.rm.parrotmetric.sketch.ProjectedOutline> {
+    fun edgesToSnap(ref: PlaneRef, plane: SketchPlane, sketch: Int? = null): List<com.rm.parrotmetric.sketch.ProjectedOutline> {
         val face = (ref as? PlaneRef.OnFace)?.face ?: return emptyList()
-        val own = built?.bodies?.firstOrNull { face in kernel.faceNames(it.handle) }
+        val own = bodiesAt(sketch)?.firstOrNull { face in kernel.faceNames(it.handle) } ?: return emptyList()
         val out = mutableListOf<com.rm.parrotmetric.sketch.ProjectedOutline>()
-        outlineOf(ref, plane)?.let { out += com.rm.parrotmetric.sketch.ProjectedOutline(it, false, emptyList()) }
-        for (b in shownBodies) {
-            if (b.label == own?.label) continue
+        outlineOf(ref, plane, sketch)?.let { out += com.rm.parrotmetric.sketch.ProjectedOutline(it, false, emptyList()) }
+        for (b in shownAt(sketch)) {
+            if (b.label == own.label) continue
             try {
                 val box = kernel.bounds(b.handle)
-                // How far the box's corners reach along the normal, from the plane.
+                // How far the box's corners reach along the normal, from the plane; a body away from it is skipped.
                 val along = (0..7).map { i ->
                     (Vec3(box[if (i and 1 == 0) 0 else 3], box[if (i and 2 == 0) 1 else 4], box[if (i and 4 == 0) 2 else 5]) - plane.origin).dot(plane.normal)
                 }
-                if (kotlin.math.abs(along.min()) > 1e-3 && kotlin.math.abs(along.max()) > 1e-3) continue
-                // As sectionThrough: a hair behind the plane, else a hair in front.
+                if (along.min() > 1e-3 || along.max() < -1e-3) continue
+                // As sectionThrough, a hair either side: lying on the plane, it's met on one side only.
                 fun at(offset: Double) = viewport.section(listOf(b.handle), plane.copy(origin = plane.origin + plane.normal * offset))
-                val curves = at(-0.01).ifEmpty { at(0.01) }
-                if (curves.isNotEmpty()) out += com.rm.parrotmetric.sketch.ProjectedOutline(curves, true, listOf(b.label))
+                val behind = at(-0.01)
+                val front = at(0.01)
+                if (behind.isNotEmpty() == front.isNotEmpty()) continue
+                out += com.rm.parrotmetric.sketch.ProjectedOutline(behind.ifEmpty { front }, true, listOf(b.label))
             } catch (e: RuntimeException) {
                 continue
             }

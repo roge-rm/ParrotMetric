@@ -1917,13 +1917,39 @@ class SketchEditor(
             return
         }
         checkpoint()
-        if (found != null && found.curves.isNotEmpty()) sketch.links += SketchOps.project(sketch, found.curves, found.section, found.bodies)
+        if (found != null && found.curves.isNotEmpty()) projectOver(found)
         for ((u, v) in lone) {
             if (sketch.points.none { it !== sketch.origin && hypot(sketch.x(it) - u, sketch.y(it) - v) < 1e-6 }) {
                 sketch.addPoint(u, v).also { addQuietly(Constraint.Fixed(it, u, v)) }
             }
         }
         changed()
+    }
+
+    /**
+     * Projects [found], without doubling an edge already there on the same
+     * points, as a snap to a body edge leaves it. The new link takes over
+     * such an edge, and a one-edge link it covers is dropped.
+     */
+    private fun projectOver(found: com.rm.parrotmetric.sketch.ProjectedOutline) {
+        val before = sketch.curves.toSet()
+        val link = SketchOps.project(sketch, found.curves, found.section, found.bodies)
+        val kept = HashMap<Circle, Circle>()
+        for (c in sketch.curves.filter { it !in before }) {
+            val old = before.firstOrNull { o ->
+                when {
+                    o is Line && c is Line -> setOf(o.a, o.b) == setOf(c.a, c.b)
+                    o is Circle && c is Circle -> o.centre === c.centre && abs(sketch.radius(o) - sketch.radius(c)) < 1e-6
+                    o is Arc && c is Arc -> o.centre === c.centre && o.start === c.start && o.end === c.end
+                    else -> false
+                }
+            } ?: continue
+            if (old is Circle && c is Circle) kept[c] = old
+            sketch.removeCurveOnly(c)
+        }
+        val whole = com.rm.parrotmetric.sketch.ProjectionLink(link.section, link.bodies, link.points, link.circles.map { kept[it] ?: it }, link.middle)
+        sketch.links.removeAll { it.pick >= 0 && whole.points.containsAll(it.points) && whole.circles.containsAll(it.circles) }
+        sketch.links += whole
     }
 
     /** Brings a body's outline, by label, into the sketch as fixed curves that follow it. */

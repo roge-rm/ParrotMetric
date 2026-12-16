@@ -97,19 +97,61 @@ object SketchOps {
         return ProjectionLink(section, bodies, points, circles, middle, pick, if (pick >= 0) curves.size else 0)
     }
 
-    /**
-     * Moves what [link] brought in to where its edges are now, given the same
-     * projection made again. False when the edges changed shape (more or
-     * fewer of them), and nothing is moved.
-     */
-    fun reproject(s: Sketch, link: ProjectionLink, all: List<ProfileCurve>): Boolean {
-        if (link.pick >= 0 && (all.size != link.of || link.pick >= all.size)) return false
-        val curves = if (link.pick >= 0) listOf(all[link.pick]) else all
+    /** The places and radii [walk] finds in [curves], each place once, in the order a projection makes its points. */
+    private fun placesOf(curves: List<ProfileCurve>): Pair<List<Pair<Double, Double>>, List<Double>> {
         val places = mutableListOf<Pair<Double, Double>>()
         val radii = mutableListOf<Double>()
         fun place(u: Double, v: Double): Int =
             places.indexOfFirst { hypot(it.first - u, it.second - v) < 1e-6 }.takeIf { it >= 0 } ?: places.size.also { places += u to v }
         walk(curves, ::place, line = { _, _ -> }, circle = { _, r -> radii += r }, arc = { _, _, _ -> }, spline = {})
+        return places to radii
+    }
+
+    /**
+     * For a link to one edge: the edge in [all] that is the one it brought in,
+     * with its places in the link's order. That's the edge of the same kind
+     * nearest where the link's points are fixed now, no further off than the
+     * edge's own size; [ProjectionLink.pick] only settles a tie. Null if none is near enough.
+     */
+    private fun pickedEdge(s: Sketch, link: ProjectionLink, all: List<ProfileCurve>): Pair<Int, Pair<List<Pair<Double, Double>>, List<Double>>>? {
+        val fixed = s.constraints.filterIsInstance<Constraint.Fixed>()
+        val was = link.points.map { p -> fixed.firstOrNull { it.p === p }?.let { it.atX to it.atY } ?: return null }
+        if (was.isEmpty()) return null
+        val radiiWere = link.circles.map { c -> s.constraints.filterIsInstance<Constraint.Radius>().firstOrNull { it.curve === c }?.let { if (it.diameter) it.value / 2 else it.value } ?: s.radius(c) }
+        // The edge's size: its longest span between points, or a circle's diameter.
+        val size = maxOf(was.maxOf { a -> was.maxOf { b -> hypot(a.first - b.first, a.second - b.second) } }, radiiWere.maxOfOrNull { 2 * it } ?: 0.0)
+        var best: Pair<Int, Pair<List<Pair<Double, Double>>, List<Double>>>? = null
+        var bestD = Double.MAX_VALUE
+        for ((i, c) in all.withIndex()) {
+            if (c.kind == ProfileCurve.Kind.Bezier) continue
+            val (places, radii) = placesOf(listOf(c))
+            if (places.size != was.size || radii.size != radiiWere.size) continue
+            // A line may come the other way round; its ends are matched to the nearest.
+            val orders = if (c.kind == ProfileCurve.Kind.Line) listOf(places, places.reversed()) else listOf(places)
+            for (o in orders) {
+                val d = maxOf(o.indices.maxOf { k -> hypot(o[k].first - was[k].first, o[k].second - was[k].second) }, radii.indices.maxOfOrNull { k -> abs(radii[k] - radiiWere[k]) } ?: 0.0)
+                val tie = best != null && abs(d - bestD) < 1e-9
+                if (d < bestD - 1e-9 || tie && i == link.pick) {
+                    best = i to (o to radii)
+                    bestD = d
+                }
+            }
+        }
+        return best?.takeIf { bestD <= size + 1e-6 }
+    }
+
+    /**
+     * Moves what [link] brought in to where its edges are now, given the same
+     * projection made again. False when the edges changed shape (more or
+     * fewer of them, or for one edge, none of its kind near it), and nothing is moved.
+     */
+    fun reproject(s: Sketch, link: ProjectionLink, all: List<ProfileCurve>): Boolean {
+        val (places, radii) = if (link.pick >= 0) {
+            val (i, found) = pickedEdge(s, link, all) ?: return false
+            link.pick = i
+            link.of = all.size
+            found
+        } else placesOf(all)
         if (places.size != link.points.size || radii.size != link.circles.size) return false
         var moved = false
         for ((i, p) in link.points.withIndex()) {

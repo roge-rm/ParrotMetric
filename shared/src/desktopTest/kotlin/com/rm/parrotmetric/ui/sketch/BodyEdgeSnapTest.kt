@@ -123,6 +123,23 @@ class BodyEdgeSnapTest {
     }
 
     @Test
+    fun projectAfterASnapDoesNotDoubleTheEdge() {
+        val e = SketchEditor(SketchPlane.Top, "Sketch", Sketch(), RegionFinder { emptyList() }, outline = { face }, snapEdges = { listOf(face, board) })
+        e.selectTool(SketchTool.Point)
+        e.tap(5.0, 0.3)
+        e.tap(10.2, 12.9)
+        val onEdge = e.sketch.constraints.filterIsInstance<Constraint.OnLine>().single().line
+        e.projectOutline()
+        // The face's four sides and hole once each, the snapped ones kept with what's on them.
+        assertEquals(5, e.sketch.curves.size)
+        assertTrue(onEdge in e.sketch.curves)
+        val link = e.sketch.links.single()
+        assertEquals(-1, link.pick)
+        assertEquals(1, link.circles.size)
+        assertTrue(link.circles.single() in e.sketch.curves)
+    }
+
+    @Test
     fun withNoBodiesNothingChanges() {
         val e = editor(emptyList())
         e.selectTool(SketchTool.Line)

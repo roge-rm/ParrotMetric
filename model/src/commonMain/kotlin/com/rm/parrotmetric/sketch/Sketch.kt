@@ -479,12 +479,19 @@ class Spline internal constructor(id: Int, val through: List<Point>, constructio
  * [middle], each body is cut through its own middle, along the sketch's
  * normal, so a board above or below the sketch comes in by its outline.
  * With [pick] 0 or more, only that one of the [of] edges the projection
- * finds was brought in, as when a snap to a body's edge projects it.
+ * finds was brought in, as when a snap to a body's edge projects it. Made
+ * again, it's found by where it is, not its place in the list.
  */
 class ProjectionLink(
     val section: Boolean, val bodies: List<String>, val points: List<Point>, val circles: List<Circle>, val middle: Boolean = false,
-    val pick: Int = -1, val of: Int = 0,
-)
+    pick: Int = -1, of: Int = 0,
+) {
+    /** Which edge it was last found as, to settle a tie when it's found again. */
+    var pick = pick
+        internal set
+    var of = of
+        internal set
+}
 
 /** Edges ready to project into a sketch: flattened onto it, and where they came from, as for [ProjectionLink]. */
 class ProjectedOutline(val curves: List<ProfileCurve>, val section: Boolean, val bodies: List<String>, val middle: Boolean = false)
