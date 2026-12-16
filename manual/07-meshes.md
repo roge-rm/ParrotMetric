@@ -40,4 +40,4 @@ The panel shows how many triangles there are.
 
 Combine and the join, cut and intersect choices work between a mesh and a solid. The result is a mesh.
 
-To sketch on a mesh, pick a flat area of it and tap **On selected**. Then extrude, cut and so on as usual.
+To sketch on a mesh, pick a flat area of it and tap **Sketch**. Then extrude, cut and so on as usual.

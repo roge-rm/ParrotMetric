@@ -152,6 +152,8 @@ class DesignEditor(
     fun panelNote(): String? = panelMessage.takeIf { panelMessageFor === panel }
     /** The tool last started, by its id in Tools, for Repeat. */
     var lastTool by mutableStateOf<String?>(null)
+    /** Asks the toolbar's Sketch button to drop down its planes (the N key with no face or plane picked). */
+    var sketchMenu by mutableStateOf(false)
     var panel by mutableStateOf<FeatureDraft?>(null)
         private set
 

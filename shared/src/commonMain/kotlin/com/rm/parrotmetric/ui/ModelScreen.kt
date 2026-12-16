@@ -962,7 +962,9 @@ private fun GroupBar(open: ToolGroup?, onGroup: (ToolGroup) -> Unit) {
 private fun ToolSheet(group: ToolGroup, state: ModelState, design: DesignEditor, actions: ModelActions, onSheet: (String) -> Unit, close: () -> Unit) {
     var meshTools by remember(group) { mutableStateOf(false) }
     val context = ToolContext(state, design, actions, onSheet)
-    val tools = Tools.inGroup(group, meshTools) + if (group == ToolGroup.Sketch) Tools.planes(design) else emptyList()
+    // Sketch on the picked face only shows while one is picked; the planes are listed after it.
+    val tools = Tools.inGroup(group, meshTools).filter { it.id != "sketch.selected" || context.oneFace } +
+        if (group == ToolGroup.Sketch) Tools.planes(design) else emptyList()
     Surface(color = Palette.surface, shape = RoundedCornerShape(26.dp)) {
         // Four across on a phone; more on a wide screen, so a tablet on its side keeps the model in view.
         BoxWithConstraints {
@@ -1138,24 +1140,54 @@ private fun Toolbar(context: ToolContext) {
                     Row {
                         // Clustered tools share a button where the first of them is.
                         // The common tools get their own buttons here; phones keep them in menus.
-                        val tools = Tools.all.filter { it.group == group } + if (group == ToolGroup.Sketch) Tools.planes(context.design) else emptyList()
+                        val tools = Tools.all.filter { it.group == group && !(group == ToolGroup.Sketch) }
+                        if (group == ToolGroup.Sketch) SketchButton(context)
                         fun clusterOf(t: ToolDef) = if (t.id in Tools.ownButton) null else t.cluster
                         for ((i, t) in tools.withIndex()) {
                             val cluster = clusterOf(t)
                             if (cluster == null) ToolbarButton(t, context)
                             else if (tools.indexOfFirst { clusterOf(it) == cluster } == i) {
-                                val members = tools.filter { clusterOf(it) == cluster }
-                                // Sketching on the picked face is offered in the plane menu while one is picked.
-                                val onSelected = Tools.byId("sketch.selected")?.takeIf { cluster == "Sketch on a plane" && it.enabled(context) }
-                                ToolbarMenu(cluster, listOfNotNull(onSelected) + members, context)
+                                ToolbarMenu(cluster, tools.filter { clusterOf(it) == cluster }, context)
                             }
-                        }
-                        if (group == ToolGroup.Sketch && tools.none { clusterOf(it) == "Sketch on a plane" }) {
-                            Tools.byId("sketch.selected")?.takeIf { it.enabled(context) }?.let { ToolbarMenu("Sketch on a plane", listOf(it), context) }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The one Sketch button. With a flat face or a plane picked it starts a sketch on it;
+ * otherwise it drops down Top, Front, Right and the design's construction planes. N does the same.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SketchButton(context: ToolContext) {
+    val design = context.design
+    val t = Tools.byId("sketch.selected") ?: return
+    val planes = Tools.all.filter { it.cluster == "Sketch on a plane" } + Tools.planes(design)
+    Box {
+        androidx.compose.material3.TooltipBox(
+            positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(
+                androidx.compose.material3.TooltipAnchorPosition.Below,
+            ),
+            tooltip = { PlainTooltip { Text(t.label + "   N") } },
+            state = androidx.compose.material3.rememberTooltipState(),
+        ) {
+            Surface(onClick = { Tools.run(t, context) }, modifier = Modifier.size(48.dp, 40.dp), shape = RoundedCornerShape(12.dp), color = Color.Transparent) {
+                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(t.icon, t.label, Modifier.size(22.dp), tint = t.group.colour)
+                    if (!context.oneFace) Icon(Icons.more, null, Modifier.size(12.dp), tint = Palette.muted)
+                }
+            }
+        }
+        DropdownMenu(design.sketchMenu && !context.oneFace, onDismissRequest = { design.sketchMenu = false }, containerColor = Palette.raised) {
+            for (p in planes) MenuRow(
+                { Text(p.label) },
+                onClick = { design.sketchMenu = false; Tools.run(p, context) },
+                leadingIcon = { Icon(p.icon, null, tint = p.group.colour) },
+            )
         }
     }
 }

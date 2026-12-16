@@ -92,7 +92,7 @@ object Manual {
             ManualBlock(ManualKind.Para, "A sketch is a flat drawing on a plane. The closed areas in it are what Extrude, Revolve and the other tools turn into solids."),
             ManualBlock(ManualKind.Heading, "Starting a sketch"),
             ManualBlock(ManualKind.Bullet, "**Sketch** then **Top**, **Front** or **Right** draws on one of the three main planes."),
-            ManualBlock(ManualKind.Bullet, "To draw on a flat face of a body, pick the face and tap **On selected** (the pencil). It works the same on a construction plane, and on a flat area of a mesh. Construction planes are also listed under Sketch, after Top, Front and Right. With a plane or flat face picked, the **N** key does the same."),
+            ManualBlock(ManualKind.Bullet, "To draw on a flat face of a body, pick the face and tap **Sketch** (the pencil). It works the same on a construction plane, and on a flat area of a mesh. With nothing picked, **Sketch** drops down Top, Front, Right and the design's construction planes. The **N** key does the same as the button."),
             ManualBlock(ManualKind.Para, "The view turns to look straight at the plane, with x running to the right. A sketch opened again from the history starts with **Select**. The fit button at the top brings the whole sketch into view, and undo and redo there work inside the sketch. **Finish** ends the sketch."),
             ManualBlock(ManualKind.Heading, "Drawing"),
             ManualBlock(ManualKind.Para, "On a phone the tools are along the bottom; with a mouse on a large screen they're in a bar along the top, with their keys, and a dimension is typed in a small field beside it. The tools are: **Select**, **Line**, **Rectangle**, **Circle** and **Arc**, and **More** has **Point**, **Spline**, **Polygon**, **Slot**, **Ellipse**, **Conic** and **Text**. On a large screen they're all in one row."),
@@ -261,7 +261,7 @@ object Manual {
             ManualBlock(ManualKind.Para, "The panel shows how many triangles there are."),
             ManualBlock(ManualKind.Heading, "Meshes and solids together"),
             ManualBlock(ManualKind.Para, "Combine and the join, cut and intersect choices work between a mesh and a solid. The result is a mesh."),
-            ManualBlock(ManualKind.Para, "To sketch on a mesh, pick a flat area of it and tap **On selected**. Then extrude, cut and so on as usual."),
+            ManualBlock(ManualKind.Para, "To sketch on a mesh, pick a flat area of it and tap **Sketch**. Then extrude, cut and so on as usual."),
         )),
         ManualSection("Sculpting", "Pushing, pulling and smoothing a shape like clay, with brushes.", listOf(
             ManualBlock(ManualKind.Para, "Sculpting works on a mesh the way you'd work clay: push it in, pull it out, smooth it, pinch a crease. It suits figures, faces, creatures and anything organic that's hard to draw with sketches."),

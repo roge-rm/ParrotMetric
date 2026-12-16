@@ -44,9 +44,9 @@ object Tools {
         ToolDef("sketch.front", "Front", Icons.plane, ToolGroup.Sketch, cluster = "Sketch on a plane") { it.actions.startSketch(SketchPlane.Front) },
         ToolDef("sketch.right", "Right", Icons.plane, ToolGroup.Sketch, cluster = "Sketch on a plane") { it.actions.startSketch(SketchPlane.Right) },
         ToolDef(
-            "sketch.selected", "On selected", Icons.sketch, ToolGroup.Sketch, key = "N",
-            enabled = { it.oneFace }, suggest = { s -> s.selectedFaces == 1 && s.selectedEdges == 0 || s.selectedPlanes == 1 },
-        ) { it.actions.startSketch(null) },
+            "sketch.selected", "Sketch", Icons.sketch, ToolGroup.Sketch, key = "N",
+            suggest = { s -> s.selectedFaces == 1 && s.selectedEdges == 0 || s.selectedPlanes == 1 },
+        ) { if (it.oneFace) it.actions.startSketch(null) else it.design.sketchMenu = true },
 
         ToolDef("extrude", "Extrude", Icons.extrude, ToolGroup.Create, key = "E", suggest = ::areas) { it.design.startExtrude() },
         ToolDef("revolve", "Revolve", Icons.revolve, ToolGroup.Create, key = "Shift+E", suggest = ::areas) { it.design.startRevolve() },
@@ -145,7 +145,7 @@ object Tools {
     )
 
     /** Tools that have a toolbar button of their own on the large layout, out of their menus. */
-    val ownButton = setOf("sketch.top", "sketch.front", "sketch.right", "shell", "hole", "mirror", "pattern", "box", "cylinder")
+    val ownButton = setOf("shell", "hole", "mirror", "pattern", "box", "cylinder")
 
     fun byId(id: String) = all.firstOrNull { it.id == id }
 
