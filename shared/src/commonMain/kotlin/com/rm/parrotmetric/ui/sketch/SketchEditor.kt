@@ -182,17 +182,130 @@ class SketchEditor(
     val canUndo get() = version >= 0 && undoStack.isNotEmpty()
     val canRedo get() = version >= 0 && redoStack.isNotEmpty()
 
+    /** Where each thing in the selection was clicked, for tools that act where a curve was picked. */
+    private val pickedAt = mutableMapOf<SketchItem, Pair<Double, Double>>()
+
+    var waiting by mutableStateOf<SketchEditor.Waiting?>(null)
+        private set
+
     init {
         changed()
     }
 
+    /**
+     * Takes up a tool. Things picked first are used where they suit it:
+     * Dimension measures them or keeps a point as its first pick, and Trim,
+     * Extend and Break act on one curve at once. Otherwise the picks go.
+     */
     fun selectTool(t: SketchTool) {
+        val picks = selection.toList()
+        val at = picks.singleOrNull()?.let { pickedAt[it] }
+        pickedAt.clear()
         endDrawing()
         placed = null
         dimensionPicks.clear()
         editing = null
+        waiting = null
         if (t != SketchTool.Select) selection.clear()
         tool = t
+        version++
+        if (picks.isEmpty()) return
+        when (t) {
+            SketchTool.Dimension -> if (dimensionPicks(picks) != DimensionPicks.None) {
+                val k = (picks.single() as? SketchItem.K)?.constraint as? Constraint.Dimension
+                if (k != null) editing = DimensionEdit(k, null, shownValue(k), k is Constraint.Angle, labelOf(k))
+                else {
+                    dimensionPicks += picks
+                    selection += picks
+                    editing = dimensionFor(dimensionPicks)
+                }
+            }
+            SketchTool.Trim, SketchTool.Extend, SketchTool.Break -> editPick(t, sketch, picks, at)?.let { (c, uv) -> tap(SketchItem.C(c), uv.first, uv.second) }
+            else -> {}
+        }
+    }
+
+    /** An action waiting for its last pick: the other line of a corner, the line to mirror across, or a constraint's second item. */
+    sealed class Waiting {
+        class Corner(val line: Line, val cut: Boolean) : Waiting()
+        class Mirror(val shapes: List<Curve>) : Waiting()
+        class Constrain(val labels: List<String>) : Waiting()
+    }
+
+    /** What to pick next while an action waits. */
+    val waitingPrompt: String?
+        get() = when (val w = waiting) {
+            null -> null
+            is Waiting.Corner -> "Pick the line it meets at the corner"
+            is Waiting.Mirror -> "Pick the line to mirror across"
+            is Waiting.Constrain -> "Pick the next item for ${w.labels.joinToString(" or ")}"
+        }
+
+    fun cancelWaiting() {
+        waiting = null
+        version++
+    }
+
+    /** A tap while an action waits for its last pick. */
+    private fun tapWhileWaiting(w: Waiting, item: SketchItem?) {
+        if (item == null) {
+            waiting = null
+            selection.clear()
+            version++
+            return
+        }
+        when (w) {
+            is Waiting.Corner -> {
+                val p = cornerWith(sketch, w.line, item)
+                if (p == null) {
+                    message = "Pick a line that meets it at a corner"
+                    return
+                }
+                waiting = null
+                selection.clear()
+                selection += SketchItem.C(w.line)
+                if (item is SketchItem.C) selection += item
+                startCorners(listOf(p), w.cut)
+            }
+            is Waiting.Mirror -> {
+                val axis = (item as? SketchItem.C)?.curve as? Line
+                if (axis == null) {
+                    message = "Pick a line to mirror across"
+                    return
+                }
+                waiting = null
+                val shapes = w.shapes.filter { it in sketch.curves }
+                if (shapes.isEmpty() || axis !in sketch.curves) return
+                mirror(shapes, axis)
+            }
+            is Waiting.Constrain -> {
+                val added = item !in selection
+                if (added) selection += item
+                val fits = constraintChoices().firstOrNull { it.label in w.labels }
+                when {
+                    fits != null -> {
+                        waiting = null
+                        apply(fits)
+                    }
+                    constraintCanWait(w.labels, selection) -> version++
+                    else -> {
+                        if (added) selection.remove(item)
+                        waiting = null
+                        message = "That doesn't fit ${w.labels.joinToString(" or ")}"
+                        version++
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether one of the constraints [labels] could be made by picking more after what's picked. */
+    fun canWaitFor(labels: List<String>) = constraintCanWait(labels, selection)
+
+    /** A constraint's key pressed with only part of what it takes picked: the next taps pick the rest. */
+    fun waitForConstraint(labels: List<String>) {
+        if (!canWaitFor(labels)) return
+        waiting = Waiting.Constrain(labels)
         version++
     }
 
@@ -343,6 +456,7 @@ class SketchEditor(
      * A tap adds to the selection or takes out; with [replace] (a plain mouse click) it takes the selection's place.
      */
     fun tap(item: SketchItem?, u: Double = 0.0, v: Double = 0.0, replace: Boolean = false) {
+        waiting?.let { return tapWhileWaiting(it, item) }
         if (tool == SketchTool.Trim || tool == SketchTool.Extend || tool == SketchTool.Break) {
             val c = (item as? SketchItem.C)?.curve ?: return
             checkpoint()
@@ -395,6 +509,8 @@ class SketchEditor(
             item in selection -> selection.remove(item)
             else -> selection += item
         }
+        if (item != null && item in selection) pickedAt[item] = u to v
+        pickedAt.keys.retainAll(selection.toSet())
         version++
     }
 
@@ -404,6 +520,7 @@ class SketchEditor(
         val item = hitTest(u, v, tol) ?: return
         if (item in selection) return
         selection.clear()
+        pickedAt.clear()
         selection += item
         version++
     }
@@ -437,7 +554,10 @@ class SketchEditor(
         }
         val lone = sketch.points.filter { p -> p !== sketch.origin && sketch.curves.none { p in it.points() } && inside(sketch.x(p) to sketch.y(p)) }
         if (!add) selection.clear()
-        for (item in curves.map { SketchItem.C(it) } + lone.map { SketchItem.P(it) }) if (item !in selection) selection += item
+        for (item in curves.map { SketchItem.C(it) } + lone.map { SketchItem.P(it) }) if (item !in selection) {
+            selection += item
+            pickedAt.remove(item)
+        }
         version++
     }
 
@@ -1679,21 +1799,8 @@ class SketchEditor(
 
     /** Curves selected, for offset. */
     val selectedCurves get() = selection.filterIsInstance<SketchItem.C>().map { it.curve }
-    /** The one point selected, for a corner fillet. */
-    val selectedCorner get() = selectedCorners.firstOrNull()
-
-    /**
-     * Corners to round or cut: the picked points where two lines meet, or
-     * with only curves picked, where two of the picked lines meet.
-     */
-    val selectedCorners: List<Point>
-        get() {
-            fun corner(p: Point) = SketchOps.cornerLines(sketch, p) != null
-            val points = selection.filterIsInstance<SketchItem.P>().map { it.point }
-            if (points.isNotEmpty()) return if (points.size == selection.size) points.filter(::corner) else emptyList()
-            val lines = selectedCurves.filterIsInstance<Line>()
-            return lines.flatMap { it.points() }.groupingBy { it }.eachCount().filter { it.value == 2 }.keys.filter(::corner)
-        }
+    /** Whether Round corner and Cut corner can use what's picked: corners, or one line of a corner. */
+    val canDoCorners get() = cornerPicks(sketch, selection) != null
 
     /** Rounds or cuts every corner in [corners] with [op]; all or none, with the first reason one fails. */
     private fun eachCorner(corners: List<Point>, op: (Point) -> String?): String? {
@@ -1715,20 +1822,41 @@ class SketchEditor(
         editing = DimensionEdit(null, null, 2.0, false, "Offset", action = { d -> SketchOps.offset(sketch, curves, d, typedExpression).also { if (it == null) selection.clear() } }, signed = true)
     }
 
-    fun startCornerChamfer() {
-        val corners = selectedCorners.ifEmpty { return }
-        editing = DimensionEdit(null, null, 1.0, false, "Distance", action = { d -> eachCorner(corners) { SketchOps.chamferCorner(sketch, it, d) } })
+    fun startCornerChamfer() = startCorners(true)
+
+    /** Rounds or cuts the picked corners, asking for the size; with one line of a corner picked, waits for the other. */
+    private fun startCorners(cut: Boolean) {
+        when (val c = cornerPicks(sketch, selection)) {
+            null -> {}
+            is CornerPicks.Ready -> startCorners(c.corners, cut)
+            is CornerPicks.Waiting -> {
+                waiting = Waiting.Corner(c.line, cut)
+                version++
+            }
+        }
     }
 
-    /** Mirrors the selected curves across the line selected last. */
+    private fun startCorners(corners: List<Point>, cut: Boolean) {
+        editing = if (cut) DimensionEdit(null, null, 1.0, false, "Distance", action = { d -> eachCorner(corners) { SketchOps.chamferCorner(sketch, it, d) } })
+        else DimensionEdit(null, null, 2.0, false, "Radius", action = { r -> eachCorner(corners) { SketchOps.filletCorner(sketch, it, r) } })
+        version++
+    }
+
+    /** Mirrors the selected curves across a construction line picked with them, or waits for the line to mirror across. */
     fun mirrorSelection() {
-        val axis = selection.lastOrNull { it is SketchItem.C && it.curve is Line }?.let { (it as SketchItem.C).curve as Line }
-        if (axis == null) {
-            message = "Select what to mirror, then the line to mirror it across"
-            return
+        when (val m = mirrorPicks(selection)) {
+            null -> message = "Select what to mirror, then the line to mirror it across"
+            is MirrorPicks.Ready -> mirror(m.shapes, m.axis)
+            is MirrorPicks.Waiting -> {
+                waiting = Waiting.Mirror(m.shapes)
+                version++
+            }
         }
+    }
+
+    private fun mirror(shapes: List<Curve>, axis: Line) {
         checkpoint()
-        val why = SketchOps.mirror(sketch, selectedCurves.filter { it !== axis }, axis)
+        val why = SketchOps.mirror(sketch, shapes.filter { it !== axis }, axis)
         if (why != null) {
             undoStack.removeLastOrNull()
             message = why
@@ -1815,10 +1943,7 @@ class SketchEditor(
         })
     }
 
-    fun startCornerFillet() {
-        val corners = selectedCorners.ifEmpty { return }
-        editing = DimensionEdit(null, null, 2.0, false, "Radius", action = { r -> eachCorner(corners) { SketchOps.filletCorner(sketch, it, r) } })
-    }
+    fun startCornerFillet() = startCorners(false)
 
     // Constraints and the selection.
 
@@ -1895,6 +2020,8 @@ class SketchEditor(
 
     fun clearSelection() {
         selection.clear()
+        pickedAt.clear()
+        waiting = null
         dimensionPicks.clear()
         version++
     }
@@ -1930,6 +2057,7 @@ class SketchEditor(
     fun selectAll() {
         if (tool != SketchTool.Select) selectTool(SketchTool.Select)
         selection.clear()
+        pickedAt.clear()
         for (c in sketch.curves) selection += SketchItem.C(c)
         for (p in sketch.points) if (p !== sketch.origin && sketch.curves.none { p in it.points() }) selection += SketchItem.P(p)
         version++
@@ -2040,11 +2168,15 @@ class SketchEditor(
         placedForPending.clear()
         selection.clear()
         editing = null
+        waiting = null
         dimensionPicks.clear()
         changed()
     }
 
     private fun changed() {
+        // Anything waiting for a pick, and where curves were clicked, may no longer match the sketch.
+        waiting = null
+        pickedAt.clear()
         freedom = sketch.freedom()
         regions = finder.find(sketch.profileCurves())
         version++

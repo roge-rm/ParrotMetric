@@ -48,6 +48,8 @@ Tap **Dimension**, then tap what to measure:
 
 Type the size and tap **Set**. A size can use your parameters, like `width/2`. Tap a dimension later to change it.
 
+You can also pick first and then tap **Dimension**: what can be measured goes straight to typing the size, and a point waits for you to tap what to measure it to.
+
 ## Constraints
 
 Constraints keep things in place relative to each other. Pick the things it's about and **Constrain**, in the row above the tools, lists what fits them.
@@ -64,14 +66,14 @@ Constraints show as small marks beside what they hold. Tap one to pick it, and *
 
 ## Changing what's drawn
 
-With **Select** in hand, drag points or curves to move them. Each tap adds to what's picked or takes away; with a mouse a click picks in place of what was picked, and Shift or Ctrl and a click adds (see Mouse and keyboard). Tap a curve twice quickly to pick the whole outline it's part of. The row above the tools has these, some only once the right things are picked. Where there's room they're each a button, with their names on a wide screen; on a narrow one they're grouped under **Change**, **Copy and move** and **Bring in**, which open above the row. Hover over an icon, or press and hold it, to see its name and key. A right-click opens a menu with the constraints that fit what's picked, **Construction** and **Delete**, and a middle drag moves the view along, as does a right drag unless the mouse style turns the view with the middle button.
+With **Select** in hand, drag points or curves to move them. Each tap adds to what's picked or takes away; with a mouse a click picks in place of what was picked, and Shift or Ctrl and a click adds (see Mouse and keyboard). Tap a curve twice quickly to pick the whole outline it's part of. The row above the tools has these, some only once the right things are picked. Picking first and then the tool works for all of them: Trim, Extend and Break act on one picked curve at once, and the others use what's picked and then ask for anything still missing, such as the other line of a corner. Where there's room they're each a button, with their names on a wide screen; on a narrow one they're grouped under **Change**, **Copy and move** and **Bring in**, which open above the row. Hover over an icon, or press and hold it, to see its name and key. A right-click opens a menu with the constraints that fit what's picked, **Construction** and **Delete**, and a middle drag moves the view along, as does a right drag unless the mouse style turns the view with the middle button.
 
 - **Trim** takes away the piece of a curve you tap, up to where it crosses other curves.
 - **Extend** stretches the line end you tap to the next curve it would meet.
 - **Break** cuts a curve in two where you tap.
 - **Offset** makes a copy of the picked curves a set distance away. The copy keeps that distance as a size, typed as a parameter if you like, such as `gap+wall`, so changing the parameter moves the copy. A distance below 0 goes inwards, such as `-wall`. Round an outline with rounded corners, one size holds all of it.
 - **Round corner** and **Cut corner** round off or cut corners: pick the corner points, or the lines that meet there, or tap an outline twice to do all its corners. Sizes measured to a corner still measure to where the lines would meet.
-- **Mirror** copies the picked curves across a line. Pick the line last. They stay mirrored when you change them.
+- **Mirror** copies the picked curves across a line: tap the line after **Mirror**, or pick a construction line along with the curves. They stay mirrored when you change them.
 - **Move** and **Scale** move or resize the picked curves.
 - **Pattern** copies them in a row, **X apart** and **Y apart**, and with **Rows** more than 1, repeats the row **Rows apart**, square to it. **Stagger the rows** puts every other row half a step along, for a honeycomb. The copies stay tied to what was copied: move it and they follow, and the first step across and up are sizes you can change to respace them all. With circles picked, **Grow by** makes each circle that much bigger across than the one before, for a tolerance test. **Pattern round** copies them round a point.
 - **Delete** takes away what's picked.

@@ -103,6 +103,12 @@ fun SketchStatus(editor: SketchEditor, modifier: Modifier = Modifier) {
                 Text(if (free == 0) "Fully set" else "$free free", fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
+        // An action waiting for its last pick says what to pick.
+        editor.waitingPrompt?.let { prompt ->
+            Surface(color = Palette.surface.copy(alpha = 0.85f), contentColor = Palette.sketch, shape = RoundedCornerShape(15.dp)) {
+                Text(prompt, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), fontSize = 13.sp)
+            }
+        }
         val message = editor.message
         AnimatedVisibility(message != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(300))) {
             Surface(color = Color(0xFF3A2C24), contentColor = Color(0xFFFFB48C), shape = RoundedCornerShape(15.dp)) {
@@ -176,7 +182,7 @@ private fun ActionBar(editor: SketchEditor) {
     fun tool(label: String, icon: ImageVector, t: SketchTool) =
         SketchAction(label, icon, { editor.selectTool(if (editor.tool == t) SketchTool.Select else t) }, editor.tool == t, com.rm.parrotmetric.ui.sketchToolKeys[t])
     fun withCurves(label: String, icon: ImageVector, key: String? = null, run: () -> Unit) = SketchAction(label, icon, if (curves.isNotEmpty()) run else null, key = key)
-    val corners = editor.selectedCorner != null
+    val corners = editor.canDoCorners
     val change = listOfNotNull(
         tool("Trim", Icons.trim, SketchTool.Trim),
         tool("Extend", Icons.extend, SketchTool.Extend),
@@ -188,7 +194,7 @@ private fun ActionBar(editor: SketchEditor) {
         (editor.selection.singleOrNull() as? SketchItem.T)?.let { t -> SketchAction("Change text", Icons.text, { editor.editText(t.text) }) },
         (editor.selection.singleOrNull() as? SketchItem.T)?.let { t -> SketchAction("Into lines", Icons.spline, { editor.explodeText(t.text) }) },
     )
-    val mirror = curves.size >= 2 && curves.any { it is com.rm.parrotmetric.sketch.Line }
+    val mirror = curves.isNotEmpty()
     val copy = listOf(
         withCurves("Move", Icons.move, "M") { editor.startTransform(SketchTransform.Kind.Move) },
         withCurves("Scale", Icons.scale) { editor.startTransform(SketchTransform.Kind.Scale) },

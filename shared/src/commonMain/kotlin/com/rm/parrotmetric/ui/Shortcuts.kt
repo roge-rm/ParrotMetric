@@ -174,10 +174,10 @@ fun sketchShortcuts(e: SketchEditor, actions: ModelActions, openFinder: () -> Un
         Shortcut("Extend", keys("E"), "Edit") { e.selectTool(if (e.tool == SketchTool.Extend) SketchTool.Select else SketchTool.Extend) },
         Shortcut("Offset", keys("O"), "Edit", e.selectedCurves.isNotEmpty()) { e.startOffset() },
         Shortcut("Project", keys("P"), "Edit", e.outline != null) { e.projectOutline() },
-        Shortcut("Round corner", keys("F"), "Edit", e.selectedCorner != null) { e.startCornerFillet() },
-        Shortcut("Cut corner", keys("Shift+F"), "Edit", e.selectedCorner != null) { e.startCornerChamfer() },
+        Shortcut("Round corner", keys("F"), "Edit", e.canDoCorners) { e.startCornerFillet() },
+        Shortcut("Cut corner", keys("Shift+F"), "Edit", e.canDoCorners) { e.startCornerChamfer() },
         Shortcut("Break", keys("B"), "Edit") { e.selectTool(if (e.tool == SketchTool.Break) SketchTool.Select else SketchTool.Break) },
-        Shortcut("Mirror", keys("Shift+M"), "Edit", e.selectedCurves.size >= 2) { e.mirrorSelection() },
+        Shortcut("Mirror", keys("Shift+M"), "Edit", e.selectedCurves.isNotEmpty()) { e.mirrorSelection() },
         Shortcut("Move", keys("M"), "Edit", e.selectedCurves.isNotEmpty()) { e.startTransform(SketchTransform.Kind.Move) },
         Shortcut("Scale", keys(), "Edit", e.selectedCurves.isNotEmpty()) { e.startTransform(SketchTransform.Kind.Scale) },
         Shortcut("Pattern", keys(), "Edit", e.selectedCurves.isNotEmpty()) { e.startTransform(SketchTransform.Kind.Row) },
@@ -194,8 +194,9 @@ fun sketchShortcuts(e: SketchEditor, actions: ModelActions, openFinder: () -> Un
     ) + choices.map { ch ->
         Shortcut(ch.label, keys(*listOfNotNull(constraintKeys[ch.label]).toTypedArray()), "Constrain") { e.apply(ch) }
     } + constraintKeys.filter { (label, _) -> choices.none { it.label == label } }.map { (label, key) ->
-        // Listed in the key list even while the selection doesn't fit.
-        Shortcut(label, keys(key), "Constrain", false) {}
+        // Listed in the key list even while the selection doesn't fit. With part of what it takes picked, the next taps pick the rest.
+        val same = constraintKeys.filter { it.value == key && choices.none { c -> c.label == it.key } }.keys.toList()
+        Shortcut(label, keys(key), "Constrain", e.canWaitFor(same)) { e.waitForConstraint(same) }
     } + listOf(
         Shortcut("Fit the view", keys(fitKey, "F6"), "Sketch") { actions.fit() },
         Shortcut("Finish the sketch", keys("Ctrl+Enter"), "Sketch") { actions.finishSketch() },

@@ -312,6 +312,7 @@ fun ModelScreen(
                 sketch.textEdit != null -> sketch.cancelText()
                 sketch.dropTyped() -> {}
                 sketch.pending.isNotEmpty() -> sketch.endDrawing()
+                sketch.waiting != null -> sketch.cancelWaiting()
                 sketch.selection.isNotEmpty() -> sketch.clearSelection()
                 sketch.tool != SketchTool.Select -> sketch.selectTool(SketchTool.Select)
                 else -> return false
