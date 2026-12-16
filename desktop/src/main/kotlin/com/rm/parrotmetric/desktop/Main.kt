@@ -312,7 +312,7 @@ fun main(args: Array<String>) {
             val scope = rememberCoroutineScope()
             lateinit var app: AppController
             val view = remember { DesktopView(onCamera = { app.cameraChanged(it) }, onSelection = { app.selectionChanged(it) }) }
-            app = remember { AppController(Core, files, scope, { work -> view.gl(work) }, close) }
+            app = remember { AppController(Core, files, scope, { work -> view.gl(work) }, quitKey = true, quit = close) }
             running = app
             frame = this@Window.window
             LaunchedEffect(app) { snapshotFlow { app.windowTitle }.collect { title = it } }

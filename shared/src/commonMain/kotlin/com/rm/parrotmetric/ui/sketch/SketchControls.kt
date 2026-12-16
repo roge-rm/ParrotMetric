@@ -221,12 +221,11 @@ private fun ActionBar(editor: SketchEditor) {
             val named = flat.sumOf { 46 + badge + it.label.length * 7 } + 2 * 110
             val icons = flat.size * 42 + 2 * 54
             val width = maxWidth.value
-            // Not compact: names whenever the icons fit, wrapping onto another line as the tool row above does.
-            val wrapNamed = !LocalSizes.current.compact && width >= icons && width < named
+            val layout = actionLayout(width, named.toFloat(), icons.toFloat(), mouse = LocalSizes.current.compact)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 when {
-                    width >= named || wrapNamed -> {
+                    layout == ActionLayout.Named -> {
                         BarButton(dimension, showName = true)
                         BarGroup("Constrain", Icons.constrain, constrain, showName = true)
                         for (a in change + copy) BarButton(a, showName = true)
@@ -234,7 +233,7 @@ private fun ActionBar(editor: SketchEditor) {
                         BarButton(construction, showName = true)
                         BarButton(delete, showName = true, tint = Palette.orange)
                     }
-                    width >= icons -> {
+                    layout == ActionLayout.Icons -> {
                         BarButton(dimension)
                         BarGroup("Constrain", Icons.constrain, constrain)
                         for (a in change + copy) BarButton(a)
@@ -255,6 +254,19 @@ private fun ActionBar(editor: SketchEditor) {
             }
         }
     }
+}
+
+internal enum class ActionLayout { Named, Icons, Groups }
+
+/**
+ * How the sketch's action row is laid out at [width] dp, given how wide it is with names ([named]) and as icons ([icons]).
+ * With a [mouse], a row 1200 dp or wider (a window of about 1280) gets names, wrapping onto a second row when they don't fit on one.
+ * On touch, names only when they fit on one row, so the row doesn't cover the sketch.
+ */
+internal fun actionLayout(width: Float, named: Float, icons: Float, mouse: Boolean): ActionLayout = when {
+    width >= named || mouse && width >= 1200f && width >= icons -> ActionLayout.Named
+    width >= icons -> ActionLayout.Icons
+    else -> ActionLayout.Groups
 }
 
 /** An icon with its name in a tooltip on hover or a long press. */

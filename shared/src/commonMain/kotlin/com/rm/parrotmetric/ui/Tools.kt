@@ -10,7 +10,7 @@ import com.rm.parrotmetric.ui.design.DesignEditor
 class ToolContext(val state: ModelState, val design: DesignEditor, val actions: ModelActions, val openSheet: (String) -> Unit) {
     /** One flat face or one plane picked, and nothing else: something to sketch on. */
     val oneFace get() = (state.selectedFaces == 1 && state.selectedPlanes == 0 || state.selectedPlanes == 1 && state.selectedFaces == 0) &&
-        state.selectedEdges == 0
+        state.selectedEdges == 0 && design.flatPick
 }
 
 /**

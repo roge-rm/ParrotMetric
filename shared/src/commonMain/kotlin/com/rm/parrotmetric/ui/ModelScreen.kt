@@ -123,6 +123,8 @@ data class ModelState(
     /** What Automatic picks on this device, once it's been measured. */
     val autoDetail: DisplayDetail? = null,
     val canQuit: Boolean = false,
+    /** Ctrl+Q quits; the desktop app only. */
+    val quitKey: Boolean = false,
     /** The projects folder's name, if one is chosen, and the designs in it. */
     val folderName: String? = null,
     val projects: List<com.rm.parrotmetric.app.ProjectFile> = emptyList(),
@@ -355,7 +357,7 @@ fun ModelScreen(
                 actions.showScreen(AppScreen.Help)
                 return@onPreviewKeyEvent true
             }
-            if (name == "Ctrl+Q" && state.canQuit) {
+            if (name == "Ctrl+Q" && state.quitKey) {
                 actions.quit()
                 return@onPreviewKeyEvent true
             }
@@ -549,6 +551,11 @@ fun ModelScreen(
             } else if (expanded) {
                 ExpandedModel(logo, state, design, actions, sheet) { sheet = it }
             } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                // No Sketch button here to drop down: its planes are in the Sketch sheet.
+                if (design.sketchMenu) LaunchedEffect(Unit) {
+                    design.sketchMenu = false
+                    openGroup = ToolGroup.Sketch
+                }
                 TopBar(logo, state, design, actions, onParts = { sheet = if (sheet == "parts") null else "parts" }, onExport = { sheet = "export" }, onVersions = { sheet = "versions" })
                 Box(Modifier.weight(1f).fillMaxWidth().openArea(actions)) {
                     NavigationHint(state, Modifier.align(Alignment.BottomCenter).padding(8.dp))

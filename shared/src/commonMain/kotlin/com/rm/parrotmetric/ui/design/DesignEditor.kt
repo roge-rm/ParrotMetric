@@ -154,6 +154,9 @@ class DesignEditor(
     var lastTool by mutableStateOf<String?>(null)
     /** Asks the toolbar's Sketch button to drop down its planes (the N key with no face or plane picked). */
     var sketchMenu by mutableStateOf(false)
+    /** The pick is one construction plane or one flat face, the same test as sketchPlaneUnderSelection. Kept on each selection change. */
+    var flatPick by mutableStateOf(false)
+        private set
     var panel by mutableStateOf<FeatureDraft?>(null)
         private set
 
@@ -1106,6 +1109,22 @@ class DesignEditor(
         return PlaneRef.OnFace(faces[0].second, x)
     }
 
+    private fun pickIsFlat(): Boolean {
+        val planes = viewport.selectedPlanes()
+        if (planes.isNotEmpty()) return planes.size == 1 && viewport.selectedFaces().isEmpty()
+        val faces = viewport.selectedFaces().filter { it.second.isNotEmpty() }
+        // No named face: a flat part of a mesh, if one is picked.
+        if (faces.isEmpty()) return viewport.selectedMeshPlane() != null
+        if (faces.size != 1) return false
+        val (bodyIndex, face) = faces[0]
+        val body = shownBodies.getOrNull(bodyIndex) ?: return false
+        return try {
+            kernel.facePlane(body.handle, face) != null
+        } catch (e: com.rm.parrotmetric.design.KernelException) {
+            false
+        }
+    }
+
     /** A plane or flat face is picked, that a sketch could be moved onto. */
     fun hasPickedPlane(): Boolean =
         viewport.selectedPlanes().size == 1 || viewport.selectedFaces().count { it.second.isNotEmpty() } == 1
@@ -1993,6 +2012,7 @@ class DesignEditor(
     /** The selection in the view changed. */
     fun selectionChanged() {
         if (measuring) measureLines = viewport.measure()
+        flatPick = pickIsFlat()
         val d = panel
         // A tap that changes the panel's picks is a step in its undo. Undo puts them back and rebuilds, and the
         // rebuild shows them with viewport.select, which doesn't come back here.

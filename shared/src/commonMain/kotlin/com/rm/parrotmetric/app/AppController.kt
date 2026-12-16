@@ -82,6 +82,8 @@ class AppController(
     private val files: PlatformFiles,
     private val scope: CoroutineScope,
     private val gl: (() -> Unit) -> Unit,
+    /** Ctrl+Q quits too, for the desktop app. */
+    quitKey: Boolean = false,
     /** Closes the app, where the platform can; null hides Quit. */
     private val quit: (() -> Unit)? = null,
 ) {
@@ -133,6 +135,7 @@ class AppController(
             wheelAtPointer = settings["wheelAtPointer"]?.toBooleanStrictOrNull() ?: true,
             autoDetail = settings["speed"]?.toDoubleOrNull()?.let(::detailFor),
             canQuit = quit != null,
+            quitKey = quitKey && quit != null,
             lastDesign = files.readAutosave()?.let { DesignFile.summary(it) },
         )
         scope.launch {

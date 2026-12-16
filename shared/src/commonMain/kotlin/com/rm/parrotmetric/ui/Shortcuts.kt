@@ -99,7 +99,7 @@ fun modelShortcuts(c: ToolContext, openFinder: () -> Unit, openKeys: () -> Unit,
         Shortcut("Export", keys("Ctrl+E"), "File") { c.openSheet("export") },
         Shortcut("Settings", keys(), "File") { actions.showScreen(AppScreen.Settings) },
         Shortcut("Help", keys("F1"), "File") { actions.showScreen(AppScreen.Help) },  // F1 itself is handled before shortcuts, on every screen
-        Shortcut("Quit", keys("Ctrl+Q"), "File", c.state.canQuit) { actions.quit() },
+        Shortcut("Quit", keys("Ctrl+Q"), "File", c.state.quitKey) { actions.quit() },
         Shortcut("Main menu", keys(), "File") { actions.showScreen(AppScreen.Start) },
         Shortcut("Undo", keys("Ctrl+Z"), "Edit", design.canUndo) { design.undo() },
         Shortcut("Redo", keys("Ctrl+Shift+Z", "Ctrl+Y"), "Edit", design.canRedo) { design.redo() },
