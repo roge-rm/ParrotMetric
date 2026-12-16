@@ -221,9 +221,12 @@ private fun ActionBar(editor: SketchEditor) {
             val named = flat.sumOf { 46 + badge + it.label.length * 7 } + 2 * 110
             val icons = flat.size * 42 + 2 * 54
             val width = maxWidth.value
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            // Not compact: names whenever the icons fit, wrapping onto another line as the tool row above does.
+            val wrapNamed = !LocalSizes.current.compact && width >= icons && width < named
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 when {
-                    width >= named -> {
+                    width >= named || wrapNamed -> {
                         BarButton(dimension, showName = true)
                         BarGroup("Constrain", Icons.constrain, constrain, showName = true)
                         for (a in change + copy) BarButton(a, showName = true)
