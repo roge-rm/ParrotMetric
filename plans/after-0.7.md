@@ -1,0 +1,28 @@
+# After 0.7.0
+
+Dan's requests from using 0.7.0 on his Debian desktop, 2026-12-15. Same way of working as `plans/desktop-ux.md`: one builder per item, compile plus focused tests, then a review per finished item. Rules and building are at the top of `plans/missing-features.md`.
+
+Done: middle and right drag pan in a sketch, and setting a size doesn't move the view (68ae6e7).
+
+1. Sketch tools start from what's picked: Dimension, Round corner, Cut corner, Offset, Move, Mirror, Trim, Extend, Break. Pick first, then the tool, then the rest if more is needed. With nothing picked, a tool works as before. In progress.
+2. Dimensions drawn as dimensions:
+   - distances get a dimension line with arrows and short extension lines
+   - diameters and radii get a leader with an arrow at the edge
+   - angles get an arc with arrows
+   - the number can be dragged to a clearer spot
+   - hovering or picking a dimension lights up what it measures
+3. A new shape doesn't snap to the sketch's own rectangle edges (seen on Top, no bodies). Reproduce and fix. Waiting on Dan: which tool, first click or later clicks, and whether any snap marker shows.
+4. Snap to body edges without Project. In a sketch on a face, snap to the face's edges, their ends and middles, and circle centres, plus other body edges on the sketch's plane. Snapping to one projects it into the sketch so the constraint holds.
+5. The second sketch row (constraints, trim and the rest) shows icons only on a wide screen. It should show names beside them as the manual says.
+6. One Sketch button in place of the four (Top, Front, Right, On selected):
+   - with a flat face or plane picked, it starts a sketch on it at once
+   - otherwise it drops down with Top, Front, Right and the construction planes
+   - N stays the key
+7. Ctrl+Q should quit the desktop app.
+8. The F-Droid publish job's browser build for ParrotMetric looks in `web/app/build/dist/...`. The output is now under `/mnt/scratch`. Fix its path in `~/Projects/fdroid/web-builds.json` (ask Dan first, since that file is the F-Droid setup's).
+9. Move ParrotMetric to the new build and evidence layout, as the dan-34 session asked:
+   - big build output goes in `/mnt/scratch/parrotmetric/`
+   - kept evidence goes in `/mnt/store/parrotmetric/evidence/`
+   - fix the project docs to match
+   - update the `resources.md` rows
+   - reply to dan-34
