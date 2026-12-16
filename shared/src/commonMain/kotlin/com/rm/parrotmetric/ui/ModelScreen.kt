@@ -355,6 +355,10 @@ fun ModelScreen(
                 actions.showScreen(AppScreen.Help)
                 return@onPreviewKeyEvent true
             }
+            if (name == "Ctrl+Q" && state.canQuit) {
+                actions.quit()
+                return@onPreviewKeyEvent true
+            }
             if (state.screen == AppScreen.Start && !finder && !keyList) {
                 when (name) {
                     "Ctrl+N" -> { actions.newDesign(); return@onPreviewKeyEvent true }

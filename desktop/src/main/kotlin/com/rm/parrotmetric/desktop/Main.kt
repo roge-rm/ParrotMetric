@@ -337,7 +337,7 @@ fun main(args: Array<String>) {
                     Item("Export…\u2003\u2003Ctrl+E", enabled = inModel) { menu.openSheet("export") }
                     Item("Versions…", enabled = inModel) { menu.openSheet("versions") }
                     Separator()
-                    Item("Quit", onClick = actions::quit)
+                    Item("Quit\u2003\u2003Ctrl+Q", onClick = actions::quit)
                 }
                 Menu("Edit") {
                     Item("Undo\u2003\u2003Ctrl+Z", enabled = inModel) { menu.run("Undo") }
