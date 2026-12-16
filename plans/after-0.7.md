@@ -24,3 +24,10 @@ Done: middle and right drag pan in a sketch, and setting a size doesn't move the
    Done in 02f99cc. Ctrl+Q works on every screen when the app can quit, goes through the close handling (save ask), and is in the File menu, the key list and the manual. Cmd+Q on macOS not added, as the code doesn't tell them apart. After review, Ctrl+Q and its key list entry are desktop only; Android keeps its Quit button.
 8. The F-Droid publish job's browser build for ParrotMetric looked in `web/app/build/dist/...`. Done: `~/Projects/fdroid/web-builds.json` now points at `/mnt/scratch/parrotmetric/webbuild-parrotmetric/webApp/dist/wasmJs/productionExecutable`, where the publisher's worktree builds with `parrotmetric.buildRoot`. Checked on the next release.
 9. New build and evidence layout. Done: build output was already on scratch; `web/core/build.sh` now builds there too, the stale `m4check` to `m7check` folders are gone, and the gap findings, release checks and old release files (0.3.3 to 0.6.2) moved to `/mnt/store/parrotmetric/`, linked from the debug folder. README, the rules in `plans/missing-features.md` and `resources.md` are updated. dan-34 wasn't running to reply to.
+
+## Before the next release
+
+- `./gradlew :model:jvmTest :shared:desktopTest` in full (SketchPicksTest wasn't run after item 2), `pmcore_tests`, `web/core/build.sh` and the web build.
+- The F-Droid publisher's browser build finds the page at the new scratch path (item 8).
+- By hand on desktop: dimension lines, arrows, leaders and angle arcs at a few zooms; dragging a number, undo, save and reopen; hover lighting what a dimension measures; snapping to a face's edges, ends, middles and centres, then editing the body upstream and checking the sketch follows; Project after a snap; the action row with names at 1280 and 1920 wide; the Sketch button with a flat face, a curved face, a plane and nothing picked, and N; Ctrl+Q with unsaved work.
+- On the emulator or Fire HD 8: dragging a dimension number by touch, the sketch action row on a phone held both ways and on a tablet (unchanged), the Sketch sheet on a phone, Ctrl+Q doing nothing on Android.
