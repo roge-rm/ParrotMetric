@@ -72,9 +72,10 @@ object SketchOps {
      * Brings edges flattened onto the sketch in as fixed curves to draw
      * against, and returns the link that ties them to where they came from
      * (see [ProjectionLink]), which the caller keeps in [Sketch.links] if it
-     * should follow. A point already at a place is used, not doubled.
+     * should follow. A point already at a place is used, not doubled. With
+     * [pick] 0 or more, only that one of [curves] comes in.
      */
-    fun project(s: Sketch, curves: List<ProfileCurve>, section: Boolean, bodies: List<String>, middle: Boolean = false): ProjectionLink {
+    fun project(s: Sketch, curves: List<ProfileCurve>, section: Boolean, bodies: List<String>, middle: Boolean = false, pick: Int = -1): ProjectionLink {
         val points = mutableListOf<Point>()
         val circles = mutableListOf<Circle>()
         fun fixedPoint(u: Double, v: Double): Point {
@@ -84,7 +85,7 @@ object SketchOps {
             return p
         }
         walk(
-            curves, ::fixedPoint,
+            if (pick >= 0) listOf(curves[pick]) else curves, ::fixedPoint,
             line = { a, b -> s.addLine(a, b) },
             circle = { c, r -> s.addCircle(c, r).also { circles += it; s.loadConstraint(Constraint.Radius(it, true, 2 * r)) } },
             arc = { c, a, b -> s.addArc(c, a, b) },
@@ -93,7 +94,7 @@ object SketchOps {
                 if (ps.distinct().size >= 2) s.addSpline(if (closed) ps else ps.distinct(), construction = false)
             },
         )
-        return ProjectionLink(section, bodies, points, circles, middle)
+        return ProjectionLink(section, bodies, points, circles, middle, pick, if (pick >= 0) curves.size else 0)
     }
 
     /**
@@ -101,7 +102,9 @@ object SketchOps {
      * projection made again. False when the edges changed shape (more or
      * fewer of them), and nothing is moved.
      */
-    fun reproject(s: Sketch, link: ProjectionLink, curves: List<ProfileCurve>): Boolean {
+    fun reproject(s: Sketch, link: ProjectionLink, all: List<ProfileCurve>): Boolean {
+        if (link.pick >= 0 && (all.size != link.of || link.pick >= all.size)) return false
+        val curves = if (link.pick >= 0) listOf(all[link.pick]) else all
         val places = mutableListOf<Pair<Double, Double>>()
         val radii = mutableListOf<Double>()
         fun place(u: Double, v: Double): Int =

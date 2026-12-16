@@ -83,9 +83,13 @@ class Snap(
     /** On [curve], a line, where a line from the last point meets it square. */
     val perpendicular: Boolean = false,
     val grid: Boolean = false,
+    /** A body's edge it caught, brought into the sketch only when clicked; [edgeAt] says where on it. */
+    val edge: BodyEdge? = null,
+    val edgeAt: SnapKind = SnapKind.None,
 ) {
     val kind: SnapKind
         get() = when {
+            edge != null -> edgeAt
             point != null -> if (centre) SnapKind.Centre else SnapKind.End
             midpointOf != null -> SnapKind.Middle
             tangent -> SnapKind.Tangent
@@ -146,6 +150,8 @@ class SketchEditor(
     val fonts: () -> List<String> = { com.rm.parrotmetric.sketch.builtInFonts },
     /** Keeps a font file with the design, by name. */
     private val keepFont: ((String, ByteArray) -> Unit)? = null,
+    /** Body edges to snap to, as Project would find them: the face's edges, and bodies lying on the sketch's plane. */
+    private val snapEdges: () -> List<com.rm.parrotmetric.sketch.ProjectedOutline> = { emptyList() },
 ) {
     /** Goes up whenever anything changes, so the overlay redraws. */
     var version by mutableIntStateOf(0)
@@ -170,6 +176,8 @@ class SketchEditor(
     /** Points placed so far by the drawing tool. */
     val pending = mutableStateListOf<Point>()
     private val placedForPending = mutableListOf<Point>()
+    /** The sketch before a snap brought a body's edge in for the shape being drawn, to go back to if the shape is left. */
+    private var abandonTo: Sketch.Snapshot? = null
 
     private val dimensionPicks = mutableListOf<SketchItem>()
     private var dragging: List<Point> = emptyList()
@@ -316,6 +324,9 @@ class SketchEditor(
             sketch.addSpline(pending.toList(), construction, splineShape())
             placedForPending.clear()
         }
+        // A shape left half drawn takes back the edges its snaps brought in.
+        abandonTo?.let { if (placedForPending.isNotEmpty()) sketch.restore(it) }
+        abandonTo = null
         for (p in placedForPending) if (sketch.curves.none { p in it.points() } && sketch.constraints.none { p in it.points() }) sketch.removePoint(p)
         placedForPending.clear()
         pending.clear()
@@ -919,6 +930,7 @@ class SketchEditor(
                 checkpoint()
                 place(s)
                 placedForPending.clear()
+                abandonTo = null
             }
             SketchTool.Line -> {
                 val start = pending.lastOrNull()
@@ -940,6 +952,7 @@ class SketchEditor(
                     if (s.tangent && on != null) addQuietly(Constraint.TangentJoin(line, on, p))
                     if (s.perpendicular && on is Line) addQuietly(Constraint.Perpendicular(line, on))
                     placedForPending.clear()
+                    abandonTo = null
                     // Closing the chain on its first point ends it.
                     if (p === chainStart) { pending.clear(); chainStart = null } else {
                         pending.clear()
@@ -1210,6 +1223,7 @@ class SketchEditor(
     /** A shape is done: the points placed for it stay, and the next starts afresh. */
     private fun finishShape() {
         placedForPending.clear()
+        abandonTo = null
         pending.clear()
     }
 
@@ -1386,6 +1400,7 @@ class SketchEditor(
     private var chainStart: Point? = null
 
     private fun placeForPending(s: Snap): Point {
+        if (s.edge != null && abandonTo == null) abandonTo = sketch.snapshot()
         val p = place(s)
         if (s.point == null) placedForPending += p
         return p
@@ -1394,6 +1409,7 @@ class SketchEditor(
     /** A point where the snap says, held there by what it snapped to. */
     private fun place(s: Snap): Point {
         s.point?.let { return it }
+        s.edge?.let { return placeOnEdge(s, it) }
         val p = sketch.addPoint(s.u, s.v)
         s.curve?.let { addQuietly(if (it is Line) Constraint.OnLine(p, it) else Constraint.OnCircle(p, it)) }
         s.midpointOf?.let { addQuietly(Constraint.Midpoint(p, it)) }
@@ -1402,6 +1418,102 @@ class SketchEditor(
         s.levelWith?.let { if (it !== start) addQuietly(Constraint.HorizontalPoints(p, it)) }
         s.uprightWith?.let { if (it !== start) addQuietly(Constraint.VerticalPoints(p, it)) }
         return p
+    }
+
+    /** Brings [e] into the sketch, unless it's there already, and gives the point on it where [s] is. */
+    private fun placeOnEdge(s: Snap, e: BodyEdge): Point {
+        val curve = alreadyProjected(e) ?: run {
+            val before = sketch.curves.toSet()
+            sketch.links += SketchOps.project(sketch, e.from.curves, e.from.section, e.from.bodies, e.from.middle, pick = e.index)
+            sketch.curves.first { it !in before }
+        }
+        return when (s.edgeAt) {
+            SnapKind.End, SnapKind.Centre ->
+                curve.points().minBy { hypot(sketch.x(it) - s.u, sketch.y(it) - s.v) }
+            SnapKind.Middle -> sketch.addPoint(s.u, s.v).also { addQuietly(Constraint.Midpoint(it, curve as Line)) }
+            else -> sketch.addPoint(s.u, s.v).also { addQuietly(if (curve is Line) Constraint.OnLine(it, curve) else Constraint.OnCircle(it, curve)) }
+        }
+    }
+
+    /** A fixed curve already in the sketch where [e] is, as Project or an earlier snap left it. */
+    private fun alreadyProjected(e: BodyEdge): Curve? {
+        val c = e.curve
+        fun at(p: Point, u: Double, v: Double) = hypot(sketch.x(p) - u, sketch.y(p) - v) < 1e-6
+        val fixed = sketch.constraints.filterIsInstance<Constraint.Fixed>().map { it.p }.toSet()
+        return sketch.curves.firstOrNull { k ->
+            k.points().all { it in fixed } && when (k) {
+                is Line -> c.kind == ProfileCurve.Kind.Line &&
+                    (at(k.a, c.x1, c.y1) && at(k.b, c.x2, c.y2) || at(k.a, c.x2, c.y2) && at(k.b, c.x1, c.y1))
+                is Circle -> c.kind == ProfileCurve.Kind.Circle && at(k.centre, c.x1, c.y1) && abs(sketch.radius(k) - c.r) < 1e-6
+                is Arc -> c.kind == ProfileCurve.Kind.Arc && at(k.centre, c.x1, c.y1) &&
+                    at(k.start, c.x1 + c.r * cos(c.a0), c.y1 + c.r * sin(c.a0)) && at(k.end, c.x1 + c.r * cos(c.a1), c.y1 + c.r * sin(c.a1))
+                is Spline -> false
+            }
+        }
+    }
+
+    /** The body edges to snap to, gathered on the first snap; bodies don't change while a sketch is open. */
+    private val bodyEdges: List<BodyEdge> by lazy {
+        try {
+            snapEdges().flatMap { o -> o.curves.withIndex().filter { it.value.kind != ProfileCurve.Kind.Bezier }.map { BodyEdge(it.value, o, it.index) } }
+        } catch (e: RuntimeException) {
+            emptyList()
+        }
+    }
+
+    /** A body edge's end, middle or centre within tol of (u, v), or null. */
+    private fun bodyPointSnap(u: Double, v: Double, tol: Double): Snap? {
+        var best: Snap? = null
+        var bestD = tol
+        fun consider(x: Double, y: Double, e: BodyEdge, kind: SnapKind) {
+            val d = hypot(x - u, y - v)
+            if (d < bestD) { bestD = d; best = Snap(x, y, edge = e, edgeAt = kind) }
+        }
+        for (e in bodyEdges) {
+            val c = e.curve
+            when (c.kind) {
+                ProfileCurve.Kind.Line -> {
+                    consider(c.x1, c.y1, e, SnapKind.End)
+                    consider(c.x2, c.y2, e, SnapKind.End)
+                    consider((c.x1 + c.x2) / 2, (c.y1 + c.y2) / 2, e, SnapKind.Middle)
+                }
+                ProfileCurve.Kind.Circle -> consider(c.x1, c.y1, e, SnapKind.Centre)
+                ProfileCurve.Kind.Arc -> {
+                    consider(c.x1 + c.r * cos(c.a0), c.y1 + c.r * sin(c.a0), e, SnapKind.End)
+                    consider(c.x1 + c.r * cos(c.a1), c.y1 + c.r * sin(c.a1), e, SnapKind.End)
+                    consider(c.x1, c.y1, e, SnapKind.Centre)
+                }
+                ProfileCurve.Kind.Bezier -> {}
+            }
+        }
+        return best
+    }
+
+    /** The nearest point on a body edge within tol of (u, v), or null. */
+    private fun bodyCurveSnap(u: Double, v: Double, tol: Double): Snap? {
+        var best: Snap? = null
+        var bestD = tol
+        for (e in bodyEdges) {
+            val c = e.curve
+            val q = when (c.kind) {
+                ProfileCurve.Kind.Line -> {
+                    val t = footOnLine(u, v, c.x1, c.y1, c.x2, c.y2)
+                    if (t < 0 || t > 1) null else c.x1 + t * (c.x2 - c.x1) to c.y1 + t * (c.y2 - c.y1)
+                }
+                ProfileCurve.Kind.Circle -> onCircle(c.x1, c.y1, c.r, u, v)
+                ProfileCurve.Kind.Arc -> {
+                    var t = atan2(v - c.y1, u - c.x1) - c.a0
+                    var span = c.a1 - c.a0
+                    while (t < 0) t += 2 * PI
+                    while (span <= 0) span += 2 * PI
+                    if (t > span) null else onCircle(c.x1, c.y1, c.r, u, v)
+                }
+                ProfileCurve.Kind.Bezier -> null
+            } ?: continue
+            val d = hypot(q.first - u, q.second - v)
+            if (d < bestD) { bestD = d; best = Snap(q.first, q.second, edge = e, edgeAt = SnapKind.OnCurve) }
+        }
+        return best
     }
 
     private fun addQuietly(c: Constraint) {
@@ -1418,8 +1530,9 @@ class SketchEditor(
 
     /**
      * Snaps a touch to what's near it, within tol mm. In order: points, line
-     * middles, tangent and square to a curve from the last point, on a curve,
-     * level or upright with a point, then the grid. One pass over the sketch for each.
+     * middles, body edges' ends, middles and centres, tangent and square to a
+     * curve from the last point, on a curve, on a body edge, level or upright
+     * with a point, then the grid. One pass over the sketch for each.
      */
     fun snap(u: Double, v: Double, tol: Double): Snap {
         val lineTool = tool == SketchTool.Line
@@ -1444,6 +1557,7 @@ class SketchEditor(
             val my = (sketch.y(c.a) + sketch.y(c.b)) / 2
             if (hypot(mx - u, my - v) < tol) return Snap(mx, my, midpointOf = c)
         }
+        bodyPointSnap(u, v, tol)?.let { return it }
 
         var onCurve: Curve? = null
         var cu = 0.0; var cv = 0.0
@@ -1489,6 +1603,7 @@ class SketchEditor(
         }
 
         if (onCurve != null) return Snap(cu, cv, curve = onCurve)
+        bodyCurveSnap(u, v, tol)?.let { return it }
 
         var level: Point? = null
         var upright: Point? = null
@@ -2194,6 +2309,7 @@ class SketchEditor(
         placed = null
         pending.clear()
         placedForPending.clear()
+        abandonTo = null
         selection.clear()
         editing = null
         waiting = null

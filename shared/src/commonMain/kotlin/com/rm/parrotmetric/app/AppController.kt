@@ -909,14 +909,14 @@ class AppController(
             val ref = PlaneRef.Construction(id)
             val plane = p.copy(name = f.name)
             newSketch = ref to name
-            openSketch(SketchEditor(plane, name, Sketch(), regionFinder, outlineFor(ref, plane), design::names, design::constructionPoints, files::open, ::textOutline, design::shownNames, bodyOutlineFor(plane), ::fontNames, ::keepFont))
+            openSketch(SketchEditor(plane, name, Sketch(), regionFinder, outlineFor(ref, plane), design::names, design::constructionPoints, files::open, ::textOutline, design::shownNames, bodyOutlineFor(plane), ::fontNames, ::keepFont, { design.edgesToSnap(ref, plane) }))
         }
 
         override fun startSketch(plane: SketchPlane?) {
             val name = design.nextSketchName()
             val (ref, p) = if (plane != null) PlaneRef.Fixed(plane) to plane else design.sketchPlaneUnderSelection(state.yaw, name) ?: return
             newSketch = ref to name
-            openSketch(SketchEditor(p, name, Sketch(), regionFinder, outlineFor(ref, p), design::names, design::constructionPoints, files::open, ::textOutline, design::shownNames, bodyOutlineFor(p), ::fontNames, ::keepFont))
+            openSketch(SketchEditor(p, name, Sketch(), regionFinder, outlineFor(ref, p), design::names, design::constructionPoints, files::open, ::textOutline, design::shownNames, bodyOutlineFor(p), ::fontNames, ::keepFont, { design.edgesToSnap(ref, p) }))
         }
 
         override fun finishSketch() {
@@ -959,7 +959,7 @@ class AppController(
                 design.checkpoint()
                 newSketch = null
                 // A sketch opened again starts with Select, to change what's there.
-                openSketch(SketchEditor(plane, f.name, f.sketch, regionFinder, outlineFor(f.plane, plane), design::names, design::constructionPoints, files::open, ::textOutline, design::shownNames, bodyOutlineFor(plane), ::fontNames, ::keepFont).also { it.selectTool(SketchTool.Select) })
+                openSketch(SketchEditor(plane, f.name, f.sketch, regionFinder, outlineFor(f.plane, plane), design::names, design::constructionPoints, files::open, ::textOutline, design::shownNames, bodyOutlineFor(plane), ::fontNames, ::keepFont, { design.edgesToSnap(f.plane, plane) }).also { it.selectTool(SketchTool.Select) })
             } else if (f is com.rm.parrotmetric.design.SculptFeature) {
                 beginSculpt(f.id, f.body, 0, f.mesh, 0)
             } else {

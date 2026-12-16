@@ -375,6 +375,16 @@ private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, de
         drawCircle(free, 4.5f * dp * (if (magnified) 0.4f else 1f), end)
         // Guides to the points it lines up with, then the marker for what it caught.
         val guide = Palette.mint.copy(alpha = 0.7f)
+        // A body's edge it caught, which a click brings into the sketch.
+        snap.edge?.curve?.let { c ->
+            val pts = when (c.kind) {
+                com.rm.parrotmetric.sketch.ProfileCurve.Kind.Line -> listOf(c.x1 to c.y1, c.x2 to c.y2)
+                com.rm.parrotmetric.sketch.ProfileCurve.Kind.Circle -> arcPoints(c.x1, c.y1, c.r, 0.0, 2 * PI)
+                com.rm.parrotmetric.sketch.ProfileCurve.Kind.Arc -> arcPoints(c.x1, c.y1, c.r, c.a0, if (c.a1 > c.a0) c.a1 else c.a1 + 2 * PI)
+                com.rm.parrotmetric.sketch.ProfileCurve.Kind.Bezier -> emptyList()
+            }
+            drawPolyline(pts.map { proj.toScreen(it.first, it.second) }, guide, 2f * dp)
+        }
         snap.levelWith?.let { drawLine(guide, screen(it, editor, proj), end, 1.2f * dp, pathEffect = dash) }
         snap.uprightWith?.let { drawLine(guide, screen(it, editor, proj), end, 1.2f * dp, pathEffect = dash) }
         val kind = snap.kind

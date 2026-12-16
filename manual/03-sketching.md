@@ -18,6 +18,8 @@ Tap to place each point. Points snap to the ends and middles of what's already t
 
 A small marker shows what a point snapped to: a square for an end, a triangle for a middle, a circle with a dot for a centre, a cross for a spot on a curve, two flat bars for level, two upright bars for upright, a circle on a line for tangent, a right angle for square to a line, and a plus for the grid. Level and upright show a dashed guide back to the point they line up with. The order is points, middles, tangent and square, curves, lining up, then the grid. Drawing a line from a point, it snaps tangent to a circle or arc and square to a line. Every snap except the grid adds its constraint when you place the point.
 
+In a sketch on a face, points also snap to the face's edges, their ends and middles and the centres of its holes, and to the edges of other bodies whose top or bottom lies on the sketch's plane. The edge lights up while you're on it. Placing a point there brings that one edge into the sketch, as **Project** would, so the constraint holds and follows the body when it changes. Only edges you place a point on come in, each once, and undo takes it back with what you drew.
+
 - **Line** carries on from the last point until you tap the first point again, which closes the shape, or tap **Line** again to stop. A line that ends on a point already there and comes out level or upright is held that way. Closing a shape whose sides all have lengths, the longest side across from the closing line lets its length go, so changing one side moves the sides joined to it.
 - **Rectangle** is corner to corner, from the centre, or three points for one at an angle.
 - **Circle** is a centre and a point on it, two points across it, or three points on it.

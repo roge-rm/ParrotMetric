@@ -1,0 +1,137 @@
+package com.rm.parrotmetric.ui.sketch
+
+import com.rm.parrotmetric.sketch.Constraint
+import com.rm.parrotmetric.sketch.Line
+import com.rm.parrotmetric.sketch.ProfileCurve
+import com.rm.parrotmetric.sketch.ProjectedOutline
+import com.rm.parrotmetric.sketch.RegionFinder
+import com.rm.parrotmetric.sketch.Sketch
+import com.rm.parrotmetric.sketch.SketchPlane
+import kotlin.math.hypot
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class BodyEdgeSnapTest {
+    private val tol = 1.0
+
+    /** A 20 mm square face with a hole of radius 3 in its middle, and a board lying beside it. */
+    private val face = ProjectedOutline(
+        listOf(
+            ProfileCurve(ProfileCurve.Kind.Line, 0, 0.0, 0.0, 20.0, 0.0),
+            ProfileCurve(ProfileCurve.Kind.Line, 0, 20.0, 0.0, 20.0, 20.0),
+            ProfileCurve(ProfileCurve.Kind.Line, 0, 20.0, 20.0, 0.0, 20.0),
+            ProfileCurve(ProfileCurve.Kind.Line, 0, 0.0, 20.0, 0.0, 0.0),
+            ProfileCurve(ProfileCurve.Kind.Circle, 0, 10.0, 10.0, r = 3.0),
+        ),
+        false, emptyList(),
+    )
+    private val board = ProjectedOutline(listOf(ProfileCurve(ProfileCurve.Kind.Line, 0, 40.0, 0.0, 40.0, 20.0)), true, listOf("Body 2"))
+
+    private var gathered = 0
+
+    private fun editor(edges: List<ProjectedOutline> = listOf(face, board)) =
+        SketchEditor(SketchPlane.Top, "Sketch", Sketch(), RegionFinder { emptyList() }, snapEdges = { gathered++; edges })
+
+    private fun SketchEditor.tap(u: Double, v: Double) {
+        press(u, v, tol)
+        release(u, v, tol, moved = false)
+    }
+
+    @Test
+    fun snapsToEndsMiddlesCentresAndAlongWithoutBringingAnythingIn() {
+        val e = editor()
+        e.selectTool(SketchTool.Line)
+        assertEquals(SnapKind.End, e.snap(20.3, 0.2, tol).kind)
+        assertEquals(SnapKind.Middle, e.snap(10.2, 0.3, tol).kind)
+        assertEquals(SnapKind.Centre, e.snap(10.3, 9.8, tol).kind)
+        val along = e.snap(5.0, 0.4, tol)
+        assertEquals(SnapKind.OnCurve, along.kind)
+        assertEquals(0.0, along.v, 1e-12)
+        assertEquals(SnapKind.OnCurve, e.snap(40.3, 7.0, tol).kind)
+        e.hover(20.3, 0.2, tol)
+        // Snapping and hovering bring nothing in, and the edges are gathered once.
+        assertEquals(0, e.sketch.curves.size)
+        assertTrue(e.sketch.links.isEmpty())
+        assertEquals(1, gathered)
+    }
+
+    @Test
+    fun aClickOnAnEdgeBringsInThatEdgeAndHoldsToIt() {
+        val e = editor()
+        e.selectTool(SketchTool.Line)
+        e.tap(20.2, 0.1)
+        e.tap(10.1, 20.2)
+        val links = e.sketch.links
+        assertEquals(2, links.size)
+        assertEquals(listOf(0, 2), links.map { it.pick }.sorted())
+        assertTrue(links.all { it.of == 5 && !it.section })
+        // The two face edges and the line drawn.
+        assertEquals(3, e.sketch.curves.size)
+        // The line starts on the face's corner and ends on the middle of its top edge.
+        val k = e.sketch.constraints.filterIsInstance<Constraint.Midpoint>().single()
+        val drawn = e.sketch.curves.filterIsInstance<Line>().single { it.b === k.p }
+        assertEquals(20.0, e.sketch.x(drawn.a), 1e-9)
+        assertEquals(0.0, e.sketch.y(drawn.a), 1e-9)
+        assertTrue(e.sketch.constraints.any { it is Constraint.Fixed && it.p === drawn.a })
+    }
+
+    @Test
+    fun theSameEdgeComesInOnce() {
+        val e = editor()
+        e.selectTool(SketchTool.Point)
+        e.tap(5.0, 0.3)
+        e.tap(15.0, 0.3)
+        assertEquals(1, e.sketch.links.size)
+        assertEquals(1, e.sketch.curves.size)
+        assertEquals(2, e.sketch.constraints.count { it is Constraint.OnLine })
+    }
+
+    @Test
+    fun anotherBodysEdgeComesInTiedToThatBody() {
+        val e = editor()
+        e.selectTool(SketchTool.Point)
+        e.tap(40.2, 19.9)
+        val link = e.sketch.links.single()
+        assertTrue(link.section)
+        assertEquals(listOf("Body 2"), link.bodies)
+        assertEquals(0, link.pick)
+    }
+
+    @Test
+    fun oneUndoTakesTheEdgeBackWithWhatWasDrawn() {
+        val e = editor()
+        e.selectTool(SketchTool.Point)
+        e.tap(5.0, 0.3)
+        assertEquals(1, e.sketch.curves.size)
+        e.undo()
+        assertEquals(0, e.sketch.curves.size)
+        assertTrue(e.sketch.links.isEmpty())
+        assertEquals(1, e.sketch.points.size)
+    }
+
+    @Test
+    fun aShapeLeftHalfDrawnTakesItsEdgesBack() {
+        val e = editor()
+        e.selectTool(SketchTool.Rectangle)
+        e.tap(10.1, 9.9)
+        assertEquals(1, e.sketch.links.size)
+        e.endDrawing()
+        assertEquals(0, e.sketch.curves.size)
+        assertTrue(e.sketch.links.isEmpty())
+        assertEquals(1, e.sketch.points.size)
+    }
+
+    @Test
+    fun withNoBodiesNothingChanges() {
+        val e = editor(emptyList())
+        e.selectTool(SketchTool.Line)
+        assertEquals(SnapKind.None, e.snap(20.3, 7.2, tol).kind)
+        e.tap(20.0, 7.0); e.tap(30.0, 17.0)
+        assertTrue(e.sketch.links.isEmpty())
+        assertEquals(1, e.sketch.curves.size)
+        val end = e.snap(20.1, 7.1, tol)
+        assertEquals(SnapKind.End, end.kind)
+        assertTrue(hypot(end.u - 20.0, end.v - 7.0) < 1e-9)
+    }
+}

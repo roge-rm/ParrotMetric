@@ -505,7 +505,8 @@ object DesignFile {
         },
         "constraints" to s.constraints.mapNotNull { constraint(it) },
         "links" to s.links.map { l ->
-            mapOf("section" to l.section, "bodies" to l.bodies, "points" to l.points.map { it.id }, "circles" to l.circles.map { it.id }, "middle" to l.middle)
+            mapOf("section" to l.section, "bodies" to l.bodies, "points" to l.points.map { it.id }, "circles" to l.circles.map { it.id }, "middle" to l.middle) +
+                (if (l.pick >= 0) mapOf("pick" to l.pick, "of" to l.of) else emptyMap())
         },
         "texts" to s.texts.map { t ->
             mapOf(
@@ -622,7 +623,9 @@ object DesignFile {
             val l = j as Json.Obj
             val points = ints(l["points"]).mapNotNull { s.point(it) }
             val circles = ints(l["circles"]).mapNotNull { s.curve(it) as? com.rm.parrotmetric.sketch.Circle }
-            s.links += com.rm.parrotmetric.sketch.ProjectionLink(l.bool("section"), strings(l.arr("bodies")), points, circles, l.bool("middle"))
+            s.links += com.rm.parrotmetric.sketch.ProjectionLink(l.bool("section"), strings(l.arr("bodies")), points, circles, l.bool("middle"),
+                (l["pick"] as? Json.Num)?.value?.toInt() ?: -1, (l["of"] as? Json.Num)?.value?.toInt() ?: 0,
+            )
         }
         return s
     }

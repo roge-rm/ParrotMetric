@@ -51,3 +51,6 @@ fun footOnLine(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: D
     val len2 = dx * dx + dy * dy
     return if (len2 == 0.0) 0.0 else ((px - ax) * dx + (py - ay) * dy) / len2
 }
+
+/** A body's edge to snap to: [curve] is the one at [index] of what [from] found, so Project can bring in just that one. */
+class BodyEdge(val curve: com.rm.parrotmetric.sketch.ProfileCurve, val from: com.rm.parrotmetric.sketch.ProjectedOutline, val index: Int)

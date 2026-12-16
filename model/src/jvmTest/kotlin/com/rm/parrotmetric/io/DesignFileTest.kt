@@ -198,6 +198,25 @@ class DesignFileTest {
         assertEquals(listOf("Body 1", "Body 2"), link.bodies)
         assertEquals(sk.links[0].points.map { it.id }, link.points.map { it.id })
         assertEquals(1, link.circles.size)
+        assertEquals(-1, link.pick)
+    }
+
+    @Test
+    fun oneProjectedEdgeKeepsWhichItWas() {
+        val d = Design()
+        val sk = Sketch()
+        val curves = listOf(
+            com.rm.parrotmetric.sketch.ProfileCurve(com.rm.parrotmetric.sketch.ProfileCurve.Kind.Line, 0, 0.0, 0.0, 10.0, 0.0),
+            com.rm.parrotmetric.sketch.ProfileCurve(com.rm.parrotmetric.sketch.ProfileCurve.Kind.Line, 0, 10.0, 0.0, 10.0, 10.0),
+        )
+        sk.links += com.rm.parrotmetric.sketch.SketchOps.project(sk, curves, false, emptyList(), pick = 1)
+        d.add(SketchFeature(d.newId(), "Sketch 1", PlaneRef.Fixed(SketchPlane.Top), sk))
+        val back = Design()
+        DesignFile.read(DesignFile.write(d, "x"), back)
+        val link = (back.features[0] as SketchFeature).sketch.links.single()
+        assertEquals(1, link.pick)
+        assertEquals(2, link.of)
+        assertEquals(2, link.points.size)
     }
 
     @Test

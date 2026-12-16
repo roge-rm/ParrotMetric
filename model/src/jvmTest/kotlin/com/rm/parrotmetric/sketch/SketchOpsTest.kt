@@ -327,6 +327,23 @@ class SketchOpsTest {
         assertTrue(!SketchOps.reproject(s, link, board(67.0) + ProfileCurve(ProfileCurve.Kind.Circle, 0, 3.5, 3.5, r = 1.375)))
     }
 
+    @Test
+    fun oneProjectedEdgeFollowsItsEdgeAlone() {
+        val s = Sketch()
+        // The board's right side only, as a snap to it brings in.
+        val link = SketchOps.project(s, board(65.0), true, listOf("Body 1"), pick = 1)
+        s.links += link
+        assertEquals(1, s.curves.size)
+        assertEquals(2, link.points.size)
+        assertEquals(1, link.pick)
+        assertEquals(5, link.of)
+        assertTrue(SketchOps.reproject(s, link, board(67.0)))
+        assertTrue(link.points.all { abs(s.x(it) - 67.0) < 1e-9 })
+        // With an edge more or less, which one it was isn't known.
+        assertTrue(!SketchOps.reproject(s, link, board(69.0).dropLast(1)))
+        assertTrue(link.points.all { abs(s.x(it) - 67.0) < 1e-9 })
+    }
+
     /** A square corner at the origin: one line along x and one up y, 10 long. */
     private fun corner(s: Sketch): Point {
         val p = s.addPoint(0.0, 0.0)

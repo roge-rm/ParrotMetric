@@ -1031,6 +1031,37 @@ class DesignEditor(
     }
 
     /**
+     * For snapping in a sketch on a face: the face's edges, then each other
+     * shown body whose top or bottom lies on the sketch's plane, by its
+     * outline there. Found as Project and rebuilding find them, so one
+     * snapped edge can follow its body. Empty for a sketch not on a face.
+     */
+    fun edgesToSnap(ref: PlaneRef, plane: SketchPlane): List<com.rm.parrotmetric.sketch.ProjectedOutline> {
+        val face = (ref as? PlaneRef.OnFace)?.face ?: return emptyList()
+        val own = built?.bodies?.firstOrNull { face in kernel.faceNames(it.handle) }
+        val out = mutableListOf<com.rm.parrotmetric.sketch.ProjectedOutline>()
+        outlineOf(ref, plane)?.let { out += com.rm.parrotmetric.sketch.ProjectedOutline(it, false, emptyList()) }
+        for (b in shownBodies) {
+            if (b.label == own?.label) continue
+            try {
+                val box = kernel.bounds(b.handle)
+                // How far the box's corners reach along the normal, from the plane.
+                val along = (0..7).map { i ->
+                    (Vec3(box[if (i and 1 == 0) 0 else 3], box[if (i and 2 == 0) 1 else 4], box[if (i and 4 == 0) 2 else 5]) - plane.origin).dot(plane.normal)
+                }
+                if (kotlin.math.abs(along.min()) > 1e-3 && kotlin.math.abs(along.max()) > 1e-3) continue
+                // As sectionThrough: a hair behind the plane, else a hair in front.
+                fun at(offset: Double) = viewport.section(listOf(b.handle), plane.copy(origin = plane.origin + plane.normal * offset))
+                val curves = at(-0.01).ifEmpty { at(0.01) }
+                if (curves.isNotEmpty()) out += com.rm.parrotmetric.sketch.ProjectedOutline(curves, true, listOf(b.label))
+            } catch (e: RuntimeException) {
+                continue
+            }
+        }
+        return out
+    }
+
+    /**
      * A plane on the selected flat face, with its x along the view's right
      * squared up to the nearest side, or null if one flat face isn't selected.
      */

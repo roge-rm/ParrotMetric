@@ -478,8 +478,13 @@ class Spline internal constructor(id: Int, val through: List<Point>, constructio
  * projection made again can move each to where its edge is now. With
  * [middle], each body is cut through its own middle, along the sketch's
  * normal, so a board above or below the sketch comes in by its outline.
+ * With [pick] 0 or more, only that one of the [of] edges the projection
+ * finds was brought in, as when a snap to a body's edge projects it.
  */
-class ProjectionLink(val section: Boolean, val bodies: List<String>, val points: List<Point>, val circles: List<Circle>, val middle: Boolean = false)
+class ProjectionLink(
+    val section: Boolean, val bodies: List<String>, val points: List<Point>, val circles: List<Circle>, val middle: Boolean = false,
+    val pick: Int = -1, val of: Int = 0,
+)
 
 /** Edges ready to project into a sketch: flattened onto it, and where they came from, as for [ProjectionLink]. */
 class ProjectedOutline(val curves: List<ProfileCurve>, val section: Boolean, val bodies: List<String>, val middle: Boolean = false)
