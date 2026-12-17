@@ -42,3 +42,9 @@ Small things seen, not fixed:
 - Undo was greyed out after one number drag on the phone, enabled after the next.
 - Phone on its side: a dimension number sat over the "12 free" chip.
 - The Ctrl+Q save ask on desktop is a plain Swing dialog, not in the app's style.
+
+Seen while making the F-Droid screenshots (2026-12-17, emulator), not fixed:
+- Sculpted meshes show dark scribbly edge lines along creases in the model view.
+- In Drawing, after closing the Sheet panel the sheet stays small until you leave and reopen Drawing.
+- Save as didn't change the design's title ("part6-bracket" stayed after saving as "Corner bracket").
+- Pinch zoom didn't work in the model view with injected touches (it did in Sculpt); may be the injection.
