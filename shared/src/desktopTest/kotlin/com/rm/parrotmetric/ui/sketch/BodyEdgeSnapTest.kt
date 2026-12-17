@@ -57,6 +57,22 @@ class BodyEdgeSnapTest {
     }
 
     @Test
+    fun edgesNotReadyYetAreAskedForAgain() {
+        var ready = false
+        var asked = 0
+        val e = SketchEditor(SketchPlane.Top, "Sketch", Sketch(), RegionFinder { emptyList() }, snapEdges = { asked++; if (ready) listOf(face, board) else null })
+        e.selectTool(SketchTool.Line)
+        // While the edges aren't ready, nothing of the body snaps.
+        assertTrue(e.snap(20.3, 0.2, tol).edge == null)
+        ready = true
+        assertEquals(SnapKind.End, e.snap(20.3, 0.2, tol).kind)
+        val after = asked
+        assertEquals(SnapKind.Middle, e.snap(10.2, 0.3, tol).kind)
+        // Once got, they're kept.
+        assertEquals(after, asked)
+    }
+
+    @Test
     fun aClickOnAnEdgeBringsInThatEdgeAndHoldsToIt() {
         val e = editor()
         e.selectTool(SketchTool.Line)

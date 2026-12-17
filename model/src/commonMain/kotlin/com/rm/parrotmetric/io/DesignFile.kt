@@ -72,7 +72,10 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  */
 @OptIn(ExperimentalEncodingApi::class)
 object DesignFile {
-    const val VERSION = 1
+    const val VERSION = 2
+
+    /** The version a file without one-edge links (ProjectionLink.pick) is saved as, so 0.7.0 still reads it. */
+    const val PLAIN_VERSION = 1
 
     /** Extra things a feature kind can add to the file, so later milestones don't have to edit this one. */
     interface Codec {
@@ -86,7 +89,7 @@ object DesignFile {
     /** The design as a file; [withVersions] puts its named versions in too, which a version's own copy hasn't. */
     fun write(design: Design, title: String, withVersions: Boolean = true): String = Json.obj(
         "format" to "parrotmetric",
-        "version" to VERSION,
+        "version" to if (design.features.any { f -> f is SketchFeature && f.sketch.links.any { it.pick >= 0 } }) VERSION else PLAIN_VERSION,
         "title" to title,
         "marker" to design.marker,
         "features" to design.features.map { feature(it) },

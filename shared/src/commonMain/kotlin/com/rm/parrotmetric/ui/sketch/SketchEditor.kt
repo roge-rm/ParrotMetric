@@ -150,8 +150,11 @@ class SketchEditor(
     val fonts: () -> List<String> = { com.rm.parrotmetric.sketch.builtInFonts },
     /** Keeps a font file with the design, by name. */
     private val keepFont: ((String, ByteArray) -> Unit)? = null,
-    /** Body edges to snap to, as Project would find them: the face's edges, and bodies lying on the sketch's plane. */
-    private val snapEdges: () -> List<com.rm.parrotmetric.sketch.ProjectedOutline> = { emptyList() },
+    /**
+     * Body edges to snap to, as Project would find them: the face's edges, and bodies lying on the sketch's plane.
+     * Null while they aren't ready yet; asked again on the next snap.
+     */
+    private val snapEdges: () -> List<com.rm.parrotmetric.sketch.ProjectedOutline>? = { emptyList() },
 ) {
     /** Goes up whenever anything changes, so the overlay redraws. */
     var version by mutableIntStateOf(0)
@@ -1494,14 +1497,18 @@ class SketchEditor(
         return bezierAt(c, best)
     }
 
-    /** The body edges to snap to, gathered on the first snap; bodies don't change while a sketch is open. */
-    private val bodyEdges: List<BodyEdge> by lazy {
-        try {
-            snapEdges().flatMap { o -> o.curves.withIndex().map { BodyEdge(it.value, o, it.index) } }
+    private var gotBodyEdges: List<BodyEdge>? = null
+
+    /**
+     * The body edges to snap to, kept once got; bodies don't change while a sketch is open.
+     * Empty while [snapEdges] has none ready.
+     */
+    private val bodyEdges: List<BodyEdge>
+        get() = gotBodyEdges ?: try {
+            snapEdges()?.flatMap { o -> o.curves.withIndex().map { BodyEdge(it.value, o, it.index) } }
         } catch (e: RuntimeException) {
             emptyList()
-        }
-    }
+        }?.also { gotBodyEdges = it } ?: emptyList()
 
     /** A body edge's end, middle or centre within tol of (u, v), or null. */
     private fun bodyPointSnap(u: Double, v: Double, tol: Double): Snap? {

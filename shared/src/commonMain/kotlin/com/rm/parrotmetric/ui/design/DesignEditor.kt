@@ -1002,18 +1002,24 @@ class DesignEditor(
     /**
      * The bodies a sketch is built against, as rebuilding follows its
      * projections: those just before its step in the last rebuild, or all of
-     * them now for a new sketch ([sketch] null). Null if its step wasn't
-     * built, or a rebuild is running.
+     * them now for a new sketch ([sketch] null). Null while a rebuild is running.
      */
     private fun bodiesAt(sketch: Int?): List<com.rm.parrotmetric.design.BodyState>? {
         if (sketch == null) return built?.bodies
         if (!lock.tryLock()) return null
         return try {
-            rebuilder.bodiesBefore(sketch)
+            bodiesBuiltAt(sketch)
         } finally {
             lock.unlock()
         }
     }
+
+    /**
+     * [bodiesAt] for a sketch, with [lock] held. A sketch the last rebuild left
+     * out (the marker moved before it) gets the bodies built so far.
+     */
+    private fun bodiesBuiltAt(sketch: Int): List<com.rm.parrotmetric.design.BodyState>? =
+        rebuilder.bodiesBefore(sketch) ?: current?.bodies
 
     /** [bodiesAt], only those shown now. */
     private fun shownAt(sketch: Int?): List<com.rm.parrotmetric.design.BodyState> {
@@ -1079,13 +1085,39 @@ class DesignEditor(
      * Project and rebuilding find them, from the bodies at the sketch's step
      * (see [bodiesAt]), so one snapped edge can follow its body. Empty for a
      * sketch not on a face.
+     *
+     * Gathered in the background from now, once no rebuild holds the kernel;
+     * what's given back is null until they're ready. Read it on the main thread.
      */
-    fun edgesToSnap(ref: PlaneRef, plane: SketchPlane, sketch: Int? = null): List<com.rm.parrotmetric.sketch.ProjectedOutline> {
-        val face = (ref as? PlaneRef.OnFace)?.face ?: return emptyList()
-        val own = bodiesAt(sketch)?.firstOrNull { face in kernel.faceNames(it.handle) } ?: return emptyList()
+    fun edgesToSnap(ref: PlaneRef, plane: SketchPlane, sketch: Int? = null): () -> List<com.rm.parrotmetric.sketch.ProjectedOutline>? {
+        if (ref !is PlaneRef.OnFace) return { emptyList() }
+        var edges: List<com.rm.parrotmetric.sketch.ProjectedOutline>? = null
+        scope.launch {
+            edges = withContext(Dispatchers.Default) {
+                lock.withLock {
+                    try {
+                        edgesToSnapNow(ref.face, plane, sketch)
+                    } catch (e: RuntimeException) {
+                        emptyList()
+                    }
+                }
+            }
+        }
+        return { edges }
+    }
+
+    /** [edgesToSnap], with [lock] held. */
+    private fun edgesToSnapNow(face: String, plane: SketchPlane, sketch: Int?): List<com.rm.parrotmetric.sketch.ProjectedOutline> {
+        val all = (if (sketch == null) current?.bodies else bodiesBuiltAt(sketch)) ?: return emptyList()
+        val own = all.firstOrNull { face in kernel.faceNames(it.handle) } ?: return emptyList()
+        val shown = if (sketch == null) shownBodies else design.shown(all.map { it.label }).toSet().let { s -> all.filter { it.label in s } }
         val out = mutableListOf<com.rm.parrotmetric.sketch.ProjectedOutline>()
-        outlineOf(ref, plane, sketch)?.let { out += com.rm.parrotmetric.sketch.ProjectedOutline(it, false, emptyList()) }
-        for (b in shownAt(sketch)) {
+        try {
+            viewport.faceOutline(own.handle, face, plane)
+        } catch (e: RuntimeException) {
+            null
+        }?.let { out += com.rm.parrotmetric.sketch.ProjectedOutline(it, false, emptyList()) }
+        for (b in shown) {
             if (b.label == own.label) continue
             try {
                 val box = kernel.bounds(b.handle)
