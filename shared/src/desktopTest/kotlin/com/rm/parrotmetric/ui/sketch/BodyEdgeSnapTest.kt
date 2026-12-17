@@ -185,4 +185,55 @@ class BodyEdgeSnapTest {
         assertTrue(e.sketch.constraints.none { it is Constraint.OnLine || it is Constraint.OnCircle })
         assertEquals(1, e.sketch.points.count { hypot(e.sketch.x(it) - 15.0, e.sketch.y(it) - 45.0) < 1e-6 })
     }
+
+    private val ring = ProjectedOutline(listOf(ProfileCurve(ProfileCurve.Kind.Circle, 0, 50.0, 50.0, r = 5.0)), false, emptyList())
+    private val rail = ProjectedOutline(listOf(ProfileCurve(ProfileCurve.Kind.Line, 0, 0.0, 80.0, 40.0, 80.0)), false, emptyList())
+
+    @Test
+    fun aLineToABodyCircleSnapsTangentAndHoldsIt() {
+        val e = editor(listOf(ring))
+        e.selectTool(SketchTool.Line)
+        e.tap(30.0, 50.0)
+        val a = kotlin.math.acos(5.0 / 20.0)
+        val tx = 50.0 - 5.0 * kotlin.math.cos(a); val ty = 50.0 + 5.0 * kotlin.math.sin(a)
+        val s = e.snap(tx + 0.2, ty - 0.2, tol)
+        assertEquals(SnapKind.Tangent, s.kind)
+        assertEquals(tx, s.u, 1e-9)
+        e.tap(tx + 0.2, ty - 0.2)
+        assertEquals(1, e.sketch.links.size)
+        val circle = e.sketch.curves.filterIsInstance<com.rm.parrotmetric.sketch.Circle>().single()
+        val line = e.sketch.curves.filterIsInstance<Line>().single()
+        assertTrue(e.sketch.constraints.any { it is Constraint.OnCircle && it.p === line.b && it.curve === circle })
+        assertTrue(e.sketch.constraints.any { it is Constraint.TangentJoin })
+    }
+
+    @Test
+    fun aLineToABodyLineSnapsSquareAndHoldsIt() {
+        val e = editor(listOf(rail))
+        e.selectTool(SketchTool.Line)
+        e.tap(10.0, 60.0)
+        val s = e.snap(10.3, 79.8, tol)
+        assertEquals(SnapKind.Perpendicular, s.kind)
+        assertEquals(10.0, s.u, 1e-9)
+        assertEquals(80.0, s.v, 1e-9)
+        e.tap(10.3, 79.8)
+        val bar = e.sketch.curves.filterIsInstance<Line>().single { it.a.let { p -> e.sketch.x(p) } != 0.0 || e.sketch.y(it.a) != 80.0 }
+        assertTrue(e.sketch.constraints.any { it is Constraint.Perpendicular })
+        assertTrue(e.sketch.constraints.any { it is Constraint.OnLine && it.p === bar.b })
+    }
+
+    @Test
+    fun aSecondSquareSnapToTheSameEdgeDoesNotProjectItAgain() {
+        val e = editor(listOf(rail))
+        e.selectTool(SketchTool.Line)
+        e.tap(10.0, 60.0)
+        e.tap(10.3, 79.8)
+        e.endDrawing()
+        e.tap(30.0, 65.0)
+        assertEquals(SnapKind.Perpendicular, e.snap(30.2, 79.9, tol).kind)
+        e.tap(30.2, 79.9)
+        assertEquals(1, e.sketch.links.size)
+        assertEquals(3, e.sketch.curves.size)
+        assertEquals(2, e.sketch.constraints.count { it is Constraint.Perpendicular })
+    }
 }

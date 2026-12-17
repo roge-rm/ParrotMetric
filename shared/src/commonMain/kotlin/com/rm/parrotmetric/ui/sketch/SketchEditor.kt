@@ -954,7 +954,7 @@ class SketchEditor(
                     else if (s.uprightWith === start) addQuietly(Constraint.Vertical(line))
                     // Ended on a point already there, such as closing a run of typed lines: square stays square.
                     else if (s.point != null) squareUp(line)
-                    val on = s.curve
+                    val on = s.curve ?: s.edge?.let { alreadyProjected(it) }
                     if (s.tangent && on != null) addQuietly(Constraint.TangentJoin(line, on, p))
                     if (s.perpendicular && on is Line) addQuietly(Constraint.Perpendicular(line, on))
                     placedForPending.clear()
@@ -1635,7 +1635,41 @@ class SketchEditor(
                     else -> {}
                 }
             }
+            // Body edges too: a circle or arc's tangent point, a line's square foot. Brought in when clicked.
+            var bestEdge: BodyEdge? = null
+            for (e in bodyEdges) {
+                val c = e.curve
+                when (c.kind) {
+                    ProfileCurve.Kind.Circle, ProfileCurve.Kind.Arc -> {
+                        if (!tangentPoints(lx, ly, c.x1, c.y1, c.r, tangentTmp)) continue
+                        var span = c.a1 - c.a0
+                        while (span <= 0) span += 2 * PI
+                        for (i in 0..2 step 2) {
+                            val tx = tangentTmp[i]; val ty = tangentTmp[i + 1]
+                            val d = hypot(tx - u, ty - v)
+                            if (d >= bestD) continue
+                            var t = atan2(ty - c.y1, tx - c.x1) - c.a0
+                            while (t < 0) t += 2 * PI
+                            if (c.kind == ProfileCurve.Kind.Arc && t > span) continue
+                            bestD = d; best = null; bestEdge = e; bu = tx; bv = ty
+                        }
+                    }
+                    ProfileCurve.Kind.Line -> {
+                        val t = footOnLine(lx, ly, c.x1, c.y1, c.x2, c.y2)
+                        if (t <= 0.0 || t >= 1.0) continue
+                        val fx = c.x1 + t * (c.x2 - c.x1); val fy = c.y1 + t * (c.y2 - c.y1)
+                        if (hypot(fx - lx, fy - ly) < 1e-6) continue
+                        val d = hypot(fx - u, fy - v)
+                        if (d < bestD) { bestD = d; best = null; bestEdge = e; bu = fx; bv = fy }
+                    }
+                    ProfileCurve.Kind.Bezier -> {}
+                }
+            }
             // A different curve under the pointer, nearer than the tangent or square point, wins.
+            if (bestEdge != null && (onCurve == null || curveD >= bestD)) {
+                val square = bestEdge.curve.kind == ProfileCurve.Kind.Line
+                return Snap(bu, bv, edge = bestEdge, edgeAt = if (square) SnapKind.Perpendicular else SnapKind.Tangent, tangent = !square, perpendicular = square)
+            }
             if (best != null && (onCurve == null || onCurve === best || curveD >= bestD)) return Snap(bu, bv, curve = best, tangent = best !is Line, perpendicular = best is Line)
         }
 
