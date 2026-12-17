@@ -70,6 +70,16 @@ class SketchPicksTest {
     }
 
     @Test
+    fun dimensionOfTwoPickedLines() {
+        val d = Drawing()
+        val e = d.editor
+        e.tap(c(d.sides[0]), 5.0, 0.0)
+        e.tap(c(d.sides[1]), 20.0, 5.0)
+        e.selectTool(SketchTool.Dimension)
+        assertEquals("Angle", e.editing?.label)
+    }
+
+    @Test
     fun dimensionDropsPicksThatDontSuit() {
         val d = Drawing()
         val e = d.editor

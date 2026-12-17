@@ -223,7 +223,7 @@ class SketchEditor(
         if (picks.isEmpty()) return
         when (t) {
             SketchTool.Dimension -> if (dimensionPicks(picks) != DimensionPicks.None) {
-                val k = (picks.single() as? SketchItem.K)?.constraint as? Constraint.Dimension
+                val k = (picks.singleOrNull() as? SketchItem.K)?.constraint as? Constraint.Dimension
                 if (k != null) editing = DimensionEdit(k, null, shownValue(k), k is Constraint.Angle, labelOf(k))
                 else {
                     dimensionPicks += picks
