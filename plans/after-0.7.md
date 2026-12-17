@@ -31,3 +31,14 @@ Done: middle and right drag pan in a sketch, and setting a size doesn't move the
 - The F-Droid publisher's browser build finds the page at the new scratch path (item 8).
 - By hand on desktop: dimension lines, arrows, leaders and angle arcs at a few zooms; dragging a number, undo, save and reopen; hover lighting what a dimension measures; snapping to a face's edges, ends, middles and centres, then editing the body upstream and checking the sketch follows; Project after a snap; the action row with names at 1280 and 1920 wide; the Sketch button with a flat face, a curved face, a plane and nothing picked, and N; Ctrl+Q with unsaved work.
 - On the emulator or Fire HD 8: one line picked, Parallel from the Constrain list, then a second line; dragging a dimension number by touch, the sketch action row on a phone held both ways and on a tablet (unchanged), the Sketch sheet on a phone, Ctrl+Q doing nothing on Android.
+
+Run 2026-12-17 on 7f705d1, logs in `/mnt/store/parrotmetric/evidence/release-checks/next/`, screenshots in `/srv/downloads/temp/debug/parrotmetric/before-release-next/`. Passed: Kotlin tests (model 140, shared 111), `pmcore_tests` (124 cases), `web/core/build.sh` and the web build, every desktop and emulator check above. The publisher's path matches its worktree name (`webbuild-parrotmetric`) on paper; the real check is the release's publish. Not run: the Fire HD 8 (the emulator stood in), a construction plane in the phone's Sketch sheet, a radius dimension on the phone.
+
+Fixed from the checks: two lines picked, then Dimension, crashed (`picks.single()` in `SketchEditor.selectTool`, 45a6fde, test in `SketchPicksTest`); a radius showed only its number with no leader, and a dragged number aimed the leader off the arc (fc7c556, checked on desktop). Both are Kotlin only, so the web build needs redoing at release but not the browser core.
+
+Small things seen, not fixed:
+- An angle's number starts out over most of its arc and over the Horizontal badge on desktop.
+- Fit can leave an angle number dragged far out cut off at the screen edge (phone).
+- Undo was greyed out after one number drag on the phone, enabled after the next.
+- Phone on its side: a dimension number sat over the "12 free" chip.
+- The Ctrl+Q save ask on desktop is a plain Swing dialog, not in the app's style.
