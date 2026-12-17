@@ -102,15 +102,15 @@ Each release has:
 
 | File | For |
 |---|---|
-| parrotmetric-0.7.0-64bit.apk | Most Android phones and tablets |
-| parrotmetric-0.7.0-32bit.apk | Older 32-bit devices, like the Fire HD 8 |
-| parrotmetric_0.7.0_amd64.deb | Debian, Ubuntu and the like on a PC |
-| parrotmetric_0.7.0_arm64.deb | Raspberry Pi OS (64-bit) and other arm64 Linux |
-| parrotmetric-0.7.0-x86_64.AppImage | Any recent Linux on a PC |
-| parrotmetric-0.7.0-aarch64.AppImage | Any recent arm64 Linux |
-| parrotmetric-0.7.0-setup.exe | 64-bit Windows, installed |
-| parrotmetric-0.7.0-windows-x64.zip | Windows, without installing |
-| parrotmetric-0.7.0-web.tar.gz | The browser version, to put on any web server |
+| parrotmetric-0.7.1-64bit.apk | Most Android phones and tablets |
+| parrotmetric-0.7.1-32bit.apk | Older 32-bit devices, like the Fire HD 8 |
+| parrotmetric_0.7.1_amd64.deb | Debian, Ubuntu and the like on a PC |
+| parrotmetric_0.7.1_arm64.deb | Raspberry Pi OS (64-bit) and other arm64 Linux |
+| parrotmetric-0.7.1-x86_64.AppImage | Any recent Linux on a PC |
+| parrotmetric-0.7.1-aarch64.AppImage | Any recent arm64 Linux |
+| parrotmetric-0.7.1-setup.exe | 64-bit Windows, installed |
+| parrotmetric-0.7.1-windows-x64.zip | Windows, without installing |
+| parrotmetric-0.7.1-web.tar.gz | The browser version, to put on any web server |
 
 The AppImages and the Windows builds bring their own Java. The .deb packages use the system's Java 21, which your package manager pulls in.
 
