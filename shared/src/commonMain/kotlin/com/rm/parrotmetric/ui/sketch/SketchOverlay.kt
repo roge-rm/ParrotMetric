@@ -900,16 +900,25 @@ private fun pointLineLabel(c: Constraint.PointLineDistance, lin: LinearParts, s:
     return if (len < 90 * dp + clear) (p + foot) / 2f else p + gap * ((34 * dp + clear) / len)
 }
 
-/** Which way from the centre a radius or diameter points: towards its dragged number, the middle of an arc, or up and right. */
+/**
+ * Which way from the centre a radius or diameter points: towards its dragged number, the middle of an arc,
+ * or up and right. On an arc it stays within the arc, at the nearer end when the number is dragged past it.
+ */
 private fun radiusAngle(d: Constraint.Radius, s: com.rm.parrotmetric.sketch.Sketch): Double {
-    d.labelOffset?.let { (x, y) -> if (hypot(x, y) > 1e-9) return atan2(y, x) }
+    val dragged = d.labelOffset?.let { (x, y) -> if (hypot(x, y) > 1e-9) atan2(y, x) else null }
     val curve = d.curve
-    if (curve !is Arc) return PI / 4
+    if (curve !is Arc) return dragged ?: (PI / 4)
     val cx = s.x(curve.centre); val cy = s.y(curve.centre)
     val a0 = atan2(s.y(curve.start) - cy, s.x(curve.start) - cx)
     var a1 = atan2(s.y(curve.end) - cy, s.x(curve.end) - cx)
     while (a1 <= a0) a1 += 2 * PI
-    return (a0 + a1) / 2
+    if (dragged == null) return (a0 + a1) / 2
+    var t = dragged
+    while (t < a0) t += 2 * PI
+    while (t >= a0 + 2 * PI) t -= 2 * PI
+    if (t <= a1) return t
+    // Past the arc's end: the nearer end, going round either way.
+    return if (t - a1 < a0 + 2 * PI - t) a1 else a0
 }
 
 /** Where the lines through an angle's two lines cross; null if they're parallel. */
@@ -1057,13 +1066,11 @@ private fun DrawScope.drawDimension(d: Constraint.Dimension, label: Offset, edit
                 drawArrow(rim, rim - centre, colour, dp)
                 drawArrow(rim2, rim2 - centre, colour, dp)
                 if (outside) drawLine(colour, rim, label, w)
-            } else if (outside) {
-                // A leader from the number to the edge, its arrow pointing in.
-                drawLine(colour, label, rim, w)
-                drawArrow(rim, rim - label, colour, dp)
             } else {
+                // From the centre to the edge with the arrow at the edge, and on out to the number.
                 drawLine(colour, centre, rim, w)
                 drawArrow(rim, rim - centre, colour, dp)
+                if (outside) drawLine(colour, rim, label, w)
             }
         }
         is Constraint.Angle -> {
