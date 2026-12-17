@@ -340,6 +340,21 @@ class SketchOpsTest {
     }
 
     @Test
+    fun oneProjectedSplinePieceFollowsItsPiece() {
+        val s = Sketch()
+        fun piece(dy: Double) = listOf(ProfileCurve(ProfileCurve.Kind.Bezier, 0, 0.0, 30.0 + dy, 30.0, 30.0 + dy, cx1 = 10.0, cy1 = 50.0 + dy, cx2 = 20.0, cy2 = 50.0 + dy))
+        val link = SketchOps.project(s, piece(0.0), false, emptyList(), pick = 0)
+        s.links += link
+        val spline = s.curves.filterIsInstance<Spline>().single()
+        assertEquals(4, link.points.size)
+        assertTrue(SketchOps.reproject(s, link, piece(0.0)))
+        near(30.0, s.y(spline.through.first()))
+        assertTrue(SketchOps.reproject(s, link, piece(2.0)))
+        near(32.0, s.y(spline.through.first()))
+        near(32.0, s.y(spline.through.last()))
+    }
+
+    @Test
     fun oneProjectedEdgeFollowsItsEdgeAlone() {
         val s = Sketch()
         // The board's right side only, as a snap to it brings in.

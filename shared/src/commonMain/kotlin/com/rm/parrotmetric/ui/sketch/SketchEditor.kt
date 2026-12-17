@@ -1432,8 +1432,8 @@ class SketchEditor(
         val curve = alreadyProjected(e) ?: run {
             val before = sketch.curves.toSet()
             sketch.links += SketchOps.project(sketch, e.from.curves, e.from.section, e.from.bodies, e.from.middle, pick = e.index)
-            sketch.curves.first { it !in before }
-        }
+            sketch.curves.firstOrNull { it !in before }
+        } ?: return sketch.addPoint(s.u, s.v)
         return when (s.edgeAt) {
             SnapKind.End, SnapKind.Centre ->
                 curve.points().minBy { hypot(sketch.x(it) - s.u, sketch.y(it) - s.v) }
@@ -1455,10 +1455,7 @@ class SketchEditor(
                 is Circle -> c.kind == ProfileCurve.Kind.Circle && at(k.centre, c.x1, c.y1) && abs(sketch.radius(k) - c.r) < 1e-6
                 is Arc -> c.kind == ProfileCurve.Kind.Arc && at(k.centre, c.x1, c.y1) &&
                     at(k.start, c.x1 + c.r * cos(c.a0), c.y1 + c.r * sin(c.a0)) && at(k.end, c.x1 + c.r * cos(c.a1), c.y1 + c.r * sin(c.a1))
-                is Spline -> c.kind == ProfileCurve.Kind.Bezier && k.through.size == 4 && bezierThrough(c).let { w ->
-                    val now = k.through
-                    (0..3).all { at(now[it], w[it].first, w[it].second) } || (0..3).all { at(now[it], w[3 - it].first, w[3 - it].second) }
-                }
+                is Spline -> isProjectedSpline(k, c)
             }
         }
     }
@@ -1471,6 +1468,17 @@ class SketchEditor(
     }
 
     /** The four points along a Bezier piece that Project makes a spline through. */
+    /** Is [k] the spline a projection of the Bezier piece [c] makes: 4 through-points at its samples, either order. */
+    private fun isProjectedSpline(k: Spline, c: ProfileCurve): Boolean =
+        c.kind == ProfileCurve.Kind.Bezier && isThroughPlaces(k, bezierThrough(c))
+
+    /** Does [k] go through exactly the 4 places [w], in either order. */
+    private fun isThroughPlaces(k: Spline, w: List<Pair<Double, Double>>): Boolean {
+        if (k.through.size != 4 || w.size != 4) return false
+        fun at(p: Point, q: Pair<Double, Double>) = hypot(sketch.x(p) - q.first, sketch.y(p) - q.second) < 1e-6
+        return (0..3).all { at(k.through[it], w[it]) } || (0..3).all { at(k.through[it], w[3 - it]) }
+    }
+
     private fun bezierThrough(c: ProfileCurve) = (0..3).map { bezierAt(c, it / 3.0) }
 
     /** The point on a Bezier piece nearest (u, v): the best of a fine sampling, then narrowed in on. */
@@ -2012,6 +2020,7 @@ class SketchEditor(
                     o is Line && c is Line -> setOf(o.a, o.b) == setOf(c.a, c.b)
                     o is Circle && c is Circle -> o.centre === c.centre && abs(sketch.radius(o) - sketch.radius(c)) < 1e-6
                     o is Arc && c is Arc -> o.centre === c.centre && o.start === c.start && o.end === c.end
+                    o is Spline && c is Spline -> isThroughPlaces(o, c.through.map { sketch.x(it) to sketch.y(it) })
                     else -> false
                 }
             } ?: continue

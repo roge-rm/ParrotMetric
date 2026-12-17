@@ -123,11 +123,10 @@ object SketchOps {
         var best: Pair<Int, Pair<List<Pair<Double, Double>>, List<Double>>>? = null
         var bestD = Double.MAX_VALUE
         for ((i, c) in all.withIndex()) {
-            if (c.kind == ProfileCurve.Kind.Bezier) continue
             val (places, radii) = placesOf(listOf(c))
             if (places.size != was.size || radii.size != radiiWere.size) continue
-            // A line may come the other way round; its ends are matched to the nearest.
-            val orders = if (c.kind == ProfileCurve.Kind.Line) listOf(places, places.reversed()) else listOf(places)
+            // A line or spline piece may come the other way round; its ends are matched to the nearest.
+            val orders = if (c.kind == ProfileCurve.Kind.Line || c.kind == ProfileCurve.Kind.Bezier) listOf(places, places.reversed()) else listOf(places)
             for (o in orders) {
                 val d = maxOf(o.indices.maxOf { k -> hypot(o[k].first - was[k].first, o[k].second - was[k].second) }, radii.indices.maxOfOrNull { k -> abs(radii[k] - radiiWere[k]) } ?: 0.0)
                 val tie = best != null && abs(d - bestD) < 1e-9

@@ -236,4 +236,14 @@ class BodyEdgeSnapTest {
         assertEquals(3, e.sketch.curves.size)
         assertEquals(2, e.sketch.constraints.count { it is Constraint.Perpendicular })
     }
+
+    @Test
+    fun projectAfterASplineSnapDoesNotDoubleTheSpline() {
+        val e = SketchEditor(SketchPlane.Top, "Sketch", Sketch(), RegionFinder { emptyList() }, outline = { spline }, snapEdges = { listOf(spline) })
+        e.selectTool(SketchTool.Point)
+        e.tap(0.1, 30.1)
+        e.projectOutline()
+        assertEquals(1, e.sketch.curves.filterIsInstance<com.rm.parrotmetric.sketch.Spline>().size)
+        assertEquals(1, e.sketch.links.size)
+    }
 }

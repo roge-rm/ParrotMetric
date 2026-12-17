@@ -1024,7 +1024,15 @@ class DesignEditor(
     }
 
     /** The shown bodies' labels and names, at the sketch's step: those a Project body can name. */
-    fun shownNamesAt(sketch: Int?): List<Pair<String, String>> = shownAt(sketch).map { it.label to design.nameOf(it.label) }
+    fun shownNamesAt(sketch: Int?): List<Pair<String, String>> {
+        if (sketch == null) return shownAt(null).map { it.label to design.nameOf(it.label) }
+        // While a rebuild holds the lock, the last list got is kept so the rows stay.
+        val all = bodiesAt(sketch) ?: return lastNamesAt[sketch].orEmpty()
+        val shown = design.shown(all.map { it.label }).toSet()
+        return all.filter { it.label in shown }.map { it.label to design.nameOf(it.label) }.also { lastNamesAt[sketch] = it }
+    }
+
+    private val lastNamesAt = HashMap<Int, List<Pair<String, String>>>()
 
     /**
      * A shown body's outline flattened onto a plane: where its middle, along
