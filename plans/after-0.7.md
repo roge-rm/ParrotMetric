@@ -4,7 +4,7 @@ Dan's requests from using 0.7.0 on his Debian desktop, 2026-12-15. Same way of w
 
 Done: middle and right drag pan in a sketch, and setting a size doesn't move the view (68ae6e7).
 
-1. Sketch tools start from what's picked: Dimension, Round corner, Cut corner, Offset, Move, Mirror, Trim, Extend, Break. Pick first, then the tool, then the rest if more is needed. With nothing picked, a tool works as before. Done in 752f9bb. Left: constraints picked by touch can't wait for a second pick yet.
+1. Sketch tools start from what's picked: Dimension, Round corner, Cut corner, Offset, Move, Mirror, Trim, Extend, Break. Pick first, then the tool, then the rest if more is needed. With nothing picked, a tool works as before. Done in 752f9bb. The Constrain list and the right-click menu also list constraints that need one more pick; tapping one waits for it, as the key does. Not tried by hand.
 2. Dimensions drawn as dimensions:
    - distances get a dimension line with arrows and short extension lines
    - diameters and radii get a leader with an arrow at the edge
@@ -12,7 +12,7 @@ Done: middle and right drag pan in a sketch, and setting a size doesn't move the
    - the number can be dragged to a clearer spot
    - hovering or picking a dimension lights up what it measures
    Done in 85e81e6. The dragged number's offset is saved as `label` on the dimension. Not looked at by hand yet, on desktop or touch: how the arrows, extension lines and angle arcs look, dragging a number with a finger, and hover lighting.
-3. A new shape doesn't snap to the sketch's own rectangle edges (seen on Top, no bodies). Reproduce and fix. Waiting on Dan: which tool, first click or later clicks, and whether any snap marker shows.
+3. A new shape doesn't snap to the sketch's own rectangle edges (seen on Top, no bodies). Reproduce and fix. Put aside by Dan 2026-12-16. To pick up: which tool, first click or later clicks, and whether any snap marker shows.
 4. Snap to body edges without Project. In a sketch on a face, snap to the face's edges, their ends and middles, and circle centres, plus other body edges on the sketch's plane. Snapping to one projects it into the sketch so the constraint holds. Done in ffdd74c; after review, a snapped edge is found again by where it is, not its place in the outline, snaps, Project and Project body use the bodies as they were at the sketch's step, Project doesn't double a snapped edge, and other bodies on a slanted plane count. Left: no tangent or square snaps to body edges, splines on faces aren't offered, a sketch opened again while a rebuild runs, or past the timeline's end, gets no body edges, Project body's list still names bodies made after the sketch, 0.7.0 doesn't read pick/of, the first hover pauses once while the edges are gathered, and it's not tried by hand on a real face yet.
 5. The second sketch row (constraints, trim and the rest) shows icons only on a wide screen. It should show names beside them as the manual says. Done in 557fe69. After review, names come with a mouse on a sketch row 1200 dp or wider (a window of about 1280), wrapping onto a second row when they need it; touch is as before. Not seen on screen.
 6. One Sketch button in place of the four (Top, Front, Right, On selected):
@@ -30,4 +30,4 @@ Done: middle and right drag pan in a sketch, and setting a size doesn't move the
 - `./gradlew :model:jvmTest :shared:desktopTest` in full (SketchPicksTest wasn't run after item 2), `pmcore_tests`, `web/core/build.sh` and the web build.
 - The F-Droid publisher's browser build finds the page at the new scratch path (item 8).
 - By hand on desktop: dimension lines, arrows, leaders and angle arcs at a few zooms; dragging a number, undo, save and reopen; hover lighting what a dimension measures; snapping to a face's edges, ends, middles and centres, then editing the body upstream and checking the sketch follows; Project after a snap; the action row with names at 1280 and 1920 wide; the Sketch button with a flat face, a curved face, a plane and nothing picked, and N; Ctrl+Q with unsaved work.
-- On the emulator or Fire HD 8: dragging a dimension number by touch, the sketch action row on a phone held both ways and on a tablet (unchanged), the Sketch sheet on a phone, Ctrl+Q doing nothing on Android.
+- On the emulator or Fire HD 8: one line picked, Parallel from the Constrain list, then a second line; dragging a dimension number by touch, the sketch action row on a phone held both ways and on a tablet (unchanged), the Sketch sheet on a phone, Ctrl+Q doing nothing on Android.

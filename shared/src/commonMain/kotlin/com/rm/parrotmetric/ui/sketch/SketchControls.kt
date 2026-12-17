@@ -207,7 +207,8 @@ private fun ActionBar(editor: SketchEditor) {
         for ((label, name) in editor.bodies()) add(SketchAction("Outline of $name", Icons.project, { editor.projectBody(label) }))
         if (editor.canAddDrawing) add(SketchAction("Add drawing", Icons.open, { editor.addDrawing() }))
     }
-    val constrain = editor.constraintChoices().map { c -> SketchAction(c.label, Icons.constrain, { editor.apply(c) }, key = com.rm.parrotmetric.ui.constraintKeys[c.label]) }
+    val constrain = editor.constraintChoices().map { c -> SketchAction(c.label, Icons.constrain, { editor.apply(c) }, key = com.rm.parrotmetric.ui.constraintKeys[c.label]) } +
+        editor.waitableConstraints().map { l -> SketchAction(l, Icons.constrain, { editor.waitForConstraint(listOf(l)) }, key = com.rm.parrotmetric.ui.constraintKeys[l]) }
     val dimension = tool("Dimension", Icons.dimension, SketchTool.Dimension)
     val construction = SketchAction("Construction", Icons.construction, { editor.toggleConstruction() }, editor.construction && !hasSelection, "X")
     val delete = SketchAction("Delete", Icons.delete, if (hasSelection) ({ editor.deleteSelection() }) else null, key = "Delete")

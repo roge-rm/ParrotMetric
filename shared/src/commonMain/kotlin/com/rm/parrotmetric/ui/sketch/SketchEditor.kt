@@ -310,6 +310,12 @@ class SketchEditor(
     /** Whether one of the constraints [labels] could be made by picking more after what's picked. */
     fun canWaitFor(labels: List<String>) = constraintCanWait(labels, selection)
 
+    /** The constraints that aren't made by the selection yet but could be by picking more, each by its name. */
+    fun waitableConstraints(): List<String> {
+        val fitting = constraintChoices().map { it.label }.toSet()
+        return com.rm.parrotmetric.ui.constraintKeys.keys.filter { it !in fitting && canWaitFor(listOf(it)) }
+    }
+
     /** A constraint's key pressed with only part of what it takes picked: the next taps pick the rest. */
     fun waitForConstraint(labels: List<String>) {
         if (!canWaitFor(labels)) return

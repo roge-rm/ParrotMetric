@@ -276,10 +276,12 @@ fun SketchOverlay(
 private fun SketchMenu(editor: SketchEditor, at: Offset, close: () -> Unit) {
     val px = with(LocalDensity.current) { androidx.compose.ui.unit.DpOffset(at.x.toDp(), at.y.toDp()) }
     val choices = remember(editor.version) { editor.constraintChoices() }
+    val waitable = remember(editor.version) { editor.waitableConstraints() }
     androidx.compose.foundation.layout.Box(Modifier.offset(px.x, px.y)) {
         androidx.compose.material3.DropdownMenu(true, onDismissRequest = close, containerColor = Palette.raised) {
             for (c in choices) MenuRow({ androidx.compose.material3.Text(c.label) }, onClick = { close(); editor.apply(c) })
-            if (choices.isNotEmpty()) androidx.compose.material3.HorizontalDivider(color = Palette.line)
+            for (l in waitable) MenuRow({ androidx.compose.material3.Text(l) }, onClick = { close(); editor.waitForConstraint(listOf(l)) })
+            if (choices.isNotEmpty() || waitable.isNotEmpty()) androidx.compose.material3.HorizontalDivider(color = Palette.line)
             MenuRow({ androidx.compose.material3.Text("Construction") }, onClick = { close(); editor.toggleConstruction() })
             MenuRow({ androidx.compose.material3.Text("Delete") }, onClick = { close(); editor.deleteSelection() }, enabled = editor.selection.isNotEmpty())
         }

@@ -123,6 +123,7 @@ object Manual {
             ManualBlock(ManualKind.Para, "A distance is drawn with arrows between short lines out from what it measures, a diameter or radius with an arrow at the edge of the circle, and an angle with an arc between the two lines. Drag a dimension's number to move it somewhere clearer; the lines follow it, and it stays there when you save. Picking a dimension, or with a mouse pointing at it, lights up what it measures."),
             ManualBlock(ManualKind.Heading, "Constraints"),
             ManualBlock(ManualKind.Para, "Constraints keep things in place relative to each other. Pick the things it's about and **Constrain**, in the row above the tools, lists what fits them."),
+            ManualBlock(ManualKind.Para, "With only part of what a constraint needs picked, **Constrain** and the right-click menu also list the ones that could be finished, such as **Parallel** with one line picked. Tap one, then pick the rest. The constraint's key does the same."),
             ManualBlock(ManualKind.Para, "The constraints are:"),
             ManualBlock(ManualKind.Bullet, "**Coincident**, **Horizontal**, **Vertical**, **Parallel**, **Perpendicular**, **Tangent** and **Equal**"),
             ManualBlock(ManualKind.Bullet, "**Fix**, which holds a point where it is"),

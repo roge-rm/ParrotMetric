@@ -221,4 +221,23 @@ class SketchPicksTest {
         assertNull(e.waiting)
         assertTrue(d.s.constraints.any { it is Constraint.Equal })
     }
+
+    @Test
+    fun waitableConstraintsByWhatIsPicked() {
+        val d = Drawing()
+        val e = d.editor
+        assertEquals(emptyList(), e.waitableConstraints())
+        e.tap(c(d.sides[0]), 10.0, 0.0)
+        val line = e.waitableConstraints()
+        for (l in listOf("Parallel", "Perpendicular", "Collinear", "Equal", "Tangent", "On line", "Midpoint")) assertTrue(l in line, l)
+        assertTrue("Horizontal" !in line)
+        e.waitForConstraint(listOf("Parallel"))
+        e.tap(c(d.sides[2]), 10.0, 10.0)
+        assertTrue(d.s.constraints.any { it is Constraint.Parallel })
+
+        val f = Drawing()
+        f.editor.tap(pt(f.centre), 40.0, 5.0)
+        val one = f.editor.waitableConstraints()
+        for (l in listOf("Coincident", "Horizontal", "Vertical", "On line", "On circle", "Midpoint", "Symmetric")) assertTrue(l in one, l)
+    }
 }

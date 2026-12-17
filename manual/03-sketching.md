@@ -58,6 +58,8 @@ A distance is drawn with arrows between short lines out from what it measures, a
 
 Constraints keep things in place relative to each other. Pick the things it's about and **Constrain**, in the row above the tools, lists what fits them.
 
+With only part of what a constraint needs picked, **Constrain** and the right-click menu also list the ones that could be finished, such as **Parallel** with one line picked. Tap one, then pick the rest. The constraint's key does the same.
+
 The constraints are:
 
 - **Coincident**, **Horizontal**, **Vertical**, **Parallel**, **Perpendicular**, **Tangent** and **Equal**
