@@ -1023,6 +1023,9 @@ class DesignEditor(
         return all.filter { it.label in shown }
     }
 
+    /** The shown bodies' labels and names, at the sketch's step: those a Project body can name. */
+    fun shownNamesAt(sketch: Int?): List<Pair<String, String>> = shownAt(sketch).map { it.label to design.nameOf(it.label) }
+
     /**
      * A shown body's outline flattened onto a plane: where its middle, along
      * the plane's normal, crosses it. The body as it was at the sketch's step, see [bodiesAt].

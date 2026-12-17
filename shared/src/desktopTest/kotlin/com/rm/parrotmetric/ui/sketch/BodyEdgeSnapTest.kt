@@ -151,4 +151,38 @@ class BodyEdgeSnapTest {
         assertEquals(SnapKind.End, end.kind)
         assertTrue(hypot(end.u - 20.0, end.v - 7.0) < 1e-9)
     }
+
+    /** A cubic piece from (0, 30) to (30, 30), bowed up to y 45 in the middle. */
+    private val bow = ProfileCurve(ProfileCurve.Kind.Bezier, 0, 0.0, 30.0, 30.0, 30.0, cx1 = 10.0, cy1 = 50.0, cx2 = 20.0, cy2 = 50.0)
+    private val spline = ProjectedOutline(listOf(bow), false, emptyList())
+
+    @Test
+    fun aSplineEdgeSnapsAtItsEndsAndAlongIt() {
+        val e = editor(listOf(spline))
+        e.selectTool(SketchTool.Line)
+        val end = e.snap(30.2, 30.3, tol)
+        assertEquals(SnapKind.End, end.kind)
+        assertEquals(30.0, end.u, 1e-9)
+        val along = e.snap(15.0, 45.4, tol)
+        assertEquals(SnapKind.OnCurve, along.kind)
+        assertEquals(15.0, along.u, 1e-6)
+        assertEquals(45.0, along.v, 1e-6)
+        // Nothing else: no middle or centre.
+        assertEquals(SnapKind.None, e.snap(15.0, 30.0, tol).kind)
+        assertEquals(0, e.sketch.curves.size)
+    }
+
+    @Test
+    fun aClickOnASplineEndBringsItInOnceAndStartsOnItsEnd() {
+        val e = editor(listOf(spline))
+        e.selectTool(SketchTool.Point)
+        e.tap(0.1, 30.1)
+        e.tap(30.1, 29.9)
+        e.tap(15.0, 45.2)
+        assertEquals(1, e.sketch.links.size)
+        assertEquals(1, e.sketch.curves.filterIsInstance<com.rm.parrotmetric.sketch.Spline>().size)
+        // The point along it is left free: nothing holds a point on a spline.
+        assertTrue(e.sketch.constraints.none { it is Constraint.OnLine || it is Constraint.OnCircle })
+        assertEquals(1, e.sketch.points.count { hypot(e.sketch.x(it) - 15.0, e.sketch.y(it) - 45.0) < 1e-6 })
+    }
 }

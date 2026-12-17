@@ -1417,7 +1417,8 @@ class SketchEditor(
         s.point?.let { return it }
         s.edge?.let { return placeOnEdge(s, it) }
         val p = sketch.addPoint(s.u, s.v)
-        s.curve?.let { addQuietly(if (it is Line) Constraint.OnLine(p, it) else Constraint.OnCircle(p, it)) }
+        // No constraint holds a point on a spline; OnCircle would pin it to the spline's first point.
+        s.curve?.let { if (it !is Spline) addQuietly(if (it is Line) Constraint.OnLine(p, it) else Constraint.OnCircle(p, it)) }
         s.midpointOf?.let { addQuietly(Constraint.Midpoint(p, it)) }
         // A line drawn level or upright with its own start gets Horizontal or Vertical on the line instead.
         val start = if (tool == SketchTool.Line) pending.lastOrNull() else null
@@ -1437,7 +1438,8 @@ class SketchEditor(
             SnapKind.End, SnapKind.Centre ->
                 curve.points().minBy { hypot(sketch.x(it) - s.u, sketch.y(it) - s.v) }
             SnapKind.Middle -> sketch.addPoint(s.u, s.v).also { addQuietly(Constraint.Midpoint(it, curve as Line)) }
-            else -> sketch.addPoint(s.u, s.v).also { addQuietly(if (curve is Line) Constraint.OnLine(it, curve) else Constraint.OnCircle(it, curve)) }
+            // No constraint holds a point on a spline, so one snapped along it is left free.
+            else -> sketch.addPoint(s.u, s.v).also { if (curve !is Spline) addQuietly(if (curve is Line) Constraint.OnLine(it, curve) else Constraint.OnCircle(it, curve)) }
         }
     }
 
@@ -1453,15 +1455,41 @@ class SketchEditor(
                 is Circle -> c.kind == ProfileCurve.Kind.Circle && at(k.centre, c.x1, c.y1) && abs(sketch.radius(k) - c.r) < 1e-6
                 is Arc -> c.kind == ProfileCurve.Kind.Arc && at(k.centre, c.x1, c.y1) &&
                     at(k.start, c.x1 + c.r * cos(c.a0), c.y1 + c.r * sin(c.a0)) && at(k.end, c.x1 + c.r * cos(c.a1), c.y1 + c.r * sin(c.a1))
-                is Spline -> false
+                is Spline -> c.kind == ProfileCurve.Kind.Bezier && k.through.size == 4 && bezierThrough(c).let { w ->
+                    val now = k.through
+                    (0..3).all { at(now[it], w[it].first, w[it].second) } || (0..3).all { at(now[it], w[3 - it].first, w[3 - it].second) }
+                }
             }
         }
+    }
+
+    /** A Bezier piece's point at t. */
+    private fun bezierAt(c: ProfileCurve, t: Double): Pair<Double, Double> {
+        val w = 1 - t
+        return (w * w * w * c.x1 + 3 * w * w * t * c.cx1 + 3 * w * t * t * c.cx2 + t * t * t * c.x2) to
+            (w * w * w * c.y1 + 3 * w * w * t * c.cy1 + 3 * w * t * t * c.cy2 + t * t * t * c.y2)
+    }
+
+    /** The four points along a Bezier piece that Project makes a spline through. */
+    private fun bezierThrough(c: ProfileCurve) = (0..3).map { bezierAt(c, it / 3.0) }
+
+    /** The point on a Bezier piece nearest (u, v): the best of a fine sampling, then narrowed in on. */
+    private fun nearestOnBezier(c: ProfileCurve, u: Double, v: Double): Pair<Double, Double> {
+        fun d(t: Double) = bezierAt(c, t).let { hypot(it.first - u, it.second - v) }
+        val n = 64
+        var best = (0..n).minBy { d(it / n.toDouble()) } / n.toDouble()
+        var step = 1.0 / n
+        repeat(30) {
+            for (t in listOf(best - step, best + step)) if (t in 0.0..1.0 && d(t) < d(best)) best = t
+            step /= 2
+        }
+        return bezierAt(c, best)
     }
 
     /** The body edges to snap to, gathered on the first snap; bodies don't change while a sketch is open. */
     private val bodyEdges: List<BodyEdge> by lazy {
         try {
-            snapEdges().flatMap { o -> o.curves.withIndex().filter { it.value.kind != ProfileCurve.Kind.Bezier }.map { BodyEdge(it.value, o, it.index) } }
+            snapEdges().flatMap { o -> o.curves.withIndex().map { BodyEdge(it.value, o, it.index) } }
         } catch (e: RuntimeException) {
             emptyList()
         }
@@ -1489,7 +1517,10 @@ class SketchEditor(
                     consider(c.x1 + c.r * cos(c.a1), c.y1 + c.r * sin(c.a1), e, SnapKind.End)
                     consider(c.x1, c.y1, e, SnapKind.Centre)
                 }
-                ProfileCurve.Kind.Bezier -> {}
+                ProfileCurve.Kind.Bezier -> {
+                    consider(c.x1, c.y1, e, SnapKind.End)
+                    consider(c.x2, c.y2, e, SnapKind.End)
+                }
             }
         }
         return best
@@ -1514,7 +1545,7 @@ class SketchEditor(
                     while (span <= 0) span += 2 * PI
                     if (t > span) null else onCircle(c.x1, c.y1, c.r, u, v)
                 }
-                ProfileCurve.Kind.Bezier -> null
+                ProfileCurve.Kind.Bezier -> nearestOnBezier(c, u, v)
             } ?: continue
             val d = hypot(q.first - u, q.second - v)
             if (d < bestD) { bestD = d; best = Snap(q.first, q.second, edge = e, edgeAt = SnapKind.OnCurve) }
