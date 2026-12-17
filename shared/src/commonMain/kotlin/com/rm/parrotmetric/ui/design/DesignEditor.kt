@@ -1016,10 +1016,11 @@ class DesignEditor(
 
     /**
      * [bodiesAt] for a sketch, with [lock] held. A sketch the last rebuild left
-     * out (the marker moved before it) gets the bodies built so far.
+     * out (the marker moved before it) gets the bodies built so far. A turned off
+     * sketch gets none, as what's built so far may come after it.
      */
     private fun bodiesBuiltAt(sketch: Int): List<com.rm.parrotmetric.design.BodyState>? =
-        rebuilder.bodiesBefore(sketch) ?: current?.bodies
+        rebuilder.bodiesBefore(sketch) ?: if (sketch in design.suppressed) null else current?.bodies
 
     /** [bodiesAt], only those shown now. */
     private fun shownAt(sketch: Int?): List<com.rm.parrotmetric.design.BodyState> {
