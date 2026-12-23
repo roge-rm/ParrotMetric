@@ -15,14 +15,14 @@ Dan
 
 <table>
   <tr>
-    <td align="center"><img src="screenshots/box.png" width="250" alt="A project box with a hinged lid"></td>
-    <td align="center"><img src="screenshots/sketch.png" width="250" alt="A sketch with its constraints and dimensions"></td>
-    <td align="center"><img src="screenshots/vase.png" width="250" alt="A lofted vase"></td>
+    <td align="center"><img src="screenshots/box.png" width="250" alt="A project box with vents and a lid"></td>
+    <td align="center"><img src="screenshots/sketch.png" width="250" alt="A sketch with dimensions, angles and diameters"></td>
+    <td align="center"><img src="screenshots/sculpt.png" width="250" alt="A sculpted bunny"></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/zebra.png" width="250" alt="Zebra stripes on the vase"></td>
-    <td align="center"><img src="screenshots/curvature.png" width="250" alt="Curvature on the vase"></td>
-    <td align="center"><img src="screenshots/overhang.png" width="250" alt="Overhangs under the vase that need support"></td>
+    <td align="center"><img src="screenshots/drawing.png" width="250" alt="A drawing sheet with views, dimensions and a hole callout"></td>
+    <td align="center"><img src="screenshots/assembly.png" width="250" alt="An exploded project box with its parts list"></td>
+    <td align="center"><img src="screenshots/section.png" width="250" alt="A section through a threaded jar"></td>
   </tr>
 </table>
 
