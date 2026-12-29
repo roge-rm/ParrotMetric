@@ -1,17 +1,11 @@
 cmake_minimum_required(VERSION 3.22)
 project(parrotmetric_core C CXX)
 
-# The modelling core: no platform code. The app links it into its JNI library,
-# and the host build runs the tests:
-#   cmake -S core -B core/build/host -G Ninja -DPM_TESTS=ON && cmake --build core/build/host && ctest --test-dir core/build/host
-#
 # OCCT comes prebuilt from scripts/build-occt.sh, one install per target.
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-option(PM_TESTS "Build the host tests" OFF)
-option(PM_BENCH "Build the benchmark, to run on a device" OFF)
 # Which OCCT install: the Android ABI, or a name the desktop and browser builds pass in.
 if(ANDROID)
     set(PM_OCCT_TARGET ${ANDROID_ABI})
@@ -118,16 +112,23 @@ target_link_libraries(pmcore PUBLIC manifold ${PM_ZLIB}
         TKOffset TKFillet TKBool TKBO TKPrim TKMesh TKShHealing TKHLR TKTopAlgo TKGeomAlgo
         TKBRep TKGeomBase TKG3d TKG2d TKMath TKernel)
 
-if(PM_TESTS)
-    add_subdirectory(${third_party}/catch2 ${CMAKE_BINARY_DIR}/catch2 EXCLUDE_FROM_ALL)
-    add_executable(pmcore_tests tests/stl_test.cpp tests/mesh_body_test.cpp tests/solid_test.cpp tests/exchange_test.cpp tests/display_test.cpp tests/regions_test.cpp tests/operations_test.cpp tests/mesh_formats_test.cpp tests/repair_test.cpp tests/views_test.cpp tests/sculpt_test.cpp tests/view_fit_test.cpp)
-    target_link_libraries(pmcore_tests PRIVATE pmcore Catch2::Catch2WithMain)
-    target_compile_definitions(pmcore_tests PRIVATE PM_SOURCE_DIR="${CMAKE_CURRENT_LIST_DIR}")
-    include(CTest)
-    add_test(NAME pmcore_tests COMMAND pmcore_tests)
+if(IS_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/tests")
+    option(PM_TESTS "Build the host tests" OFF)
+    if(PM_TESTS)
+        add_subdirectory(${third_party}/catch2 ${CMAKE_BINARY_DIR}/catch2 EXCLUDE_FROM_ALL)
+        file(GLOB pm_tests CONFIGURE_DEPENDS tests/*_test.cpp)
+        add_executable(pmcore_tests ${pm_tests})
+        target_link_libraries(pmcore_tests PRIVATE pmcore Catch2::Catch2WithMain)
+        target_compile_definitions(pmcore_tests PRIVATE PM_SOURCE_DIR="${CMAKE_CURRENT_LIST_DIR}")
+        include(CTest)
+        add_test(NAME pmcore_tests COMMAND pmcore_tests)
+    endif()
 endif()
 
-if(PM_BENCH)
-    add_executable(pmcore_bench bench/bench.cpp)
-    target_link_libraries(pmcore_bench PRIVATE pmcore)
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/bench/bench.cpp")
+    option(PM_BENCH "Build the benchmark, to run on a device" OFF)
+    if(PM_BENCH)
+        add_executable(pmcore_bench bench/bench.cpp)
+        target_link_libraries(pmcore_bench PRIVATE pmcore)
+    endif()
 endif()

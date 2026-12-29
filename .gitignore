@@ -3,7 +3,6 @@
 local.properties
 .DS_Store
 build/
-/captures
 .externalNativeBuild
 .cxx
 /.idea/
@@ -12,3 +11,43 @@ build/
 *.keystore
 __pycache__/
 /web/core/out/
+
+# Local plans, handoffs and release checks
+/plans/
+/HANDOFF.md
+/AGENTS.md
+/.agents/
+/.codex/
+/.claude/
+evidence/
+test-results/
+logs/
+*.log
+/coverage/
+/captures/
+/releases/
+*.apk
+*.aab
+*.AppImage
+*.deb
+*.pmet
+*.pmet.bak
+*.hprof
+*.profraw
+*.profdata
+
+# Local tests and benchmarks
+/core/tests/
+/core/bench/
+/third_party/catch2/
+/tests/
+**/src/test/
+**/src/*Test/
+
+# Spare icon exports
+/branding/parrotmetric-icon-512.png
+/branding/parrotmetric.ico
+/branding/small/parrotmetric-small-20.png
+/branding/small/parrotmetric-small-64.png
+/branding/small/parrotmetric-small-128.png
+/branding/small/parrotmetric-small-256.png

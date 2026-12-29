@@ -1,6 +1,4 @@
-// The design itself: sketches and their constraint solver, and later the
-// feature history. Plain Kotlin with no UI or platform code, so it's tested on
-// the JVM: ./gradlew :model:jvmTest
+// The design and sketch solver are shared by all platforms.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)

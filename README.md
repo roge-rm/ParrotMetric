@@ -157,17 +157,6 @@ The browser build needs Emscripten (emsdk, in ~/.local/share/emsdk or wherever E
 
 The page ends up in web/app/build/dist/wasmJs/productionExecutable, or <buildRoot>/<checkout>/webApp/dist/wasmJs/productionExecutable. If you change NativeCore.kt, run web/core/gen_bridge.py to update the browser's side of the calls.
 
-The core's tests run on the build machine:
-
-    core/scripts/build-occt.sh host
-    cmake -S core -B core/build/host -G Ninja -DPM_TESTS=ON
-    cmake --build core/build/host
-    ctest --test-dir core/build/host
-
-and the rest with:
-
-    ./gradlew :model:jvmTest :shared:desktopTest
-
 ---
 
 ## Thanks
@@ -180,7 +169,6 @@ ParrotMetric uses these libraries and tools for modelling, drawing and the app. 
 - [zlib](https://zlib.net/) 1.3.1 reads and writes 3MF files on desktop and in the browser. zlib licence.
 - [stb_truetype and stb_image](https://github.com/nothings/stb) by Sean Barrett turn fonts into outlines and read pictures for canvases. MIT or public domain.
 - [Noto Sans](https://fonts.google.com/noto/specimen/Noto+Sans), [DejaVu Serif](https://dejavu-fonts.github.io/), [Hack](https://sourcefoundry.org/hack/) and [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) are the fonts for text in sketches, the last three cut down to Latin letters. SIL Open Font License 1.1 (Noto Sans and Quicksand), the Bitstream Vera licence (DejaVu) and MIT with the Bitstream Vera licence (Hack); the licences are in third_party/fonts/licences.
-- [Catch2](https://github.com/catchorg/Catch2) runs the core's tests (not part of the app). Boost Software License.
 - The OpenGL ES and EGL headers are the [Khronos Group](https://www.khronos.org/)'s, under the MIT and Apache 2.0 licences in each file.
 - The app is written in [Kotlin](https://kotlinlang.org/) with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) by JetBrains, and uses AndroidX and kotlinx.coroutines (Apache 2.0).
 - [OkHttp](https://square.github.io/okhttp/) by Square talks to WebDAV servers in the Android app. Apache 2.0.
