@@ -188,10 +188,10 @@ class SketchEditor(
     private var dragStart = 0.0 to 0.0
     private var dragged = false
 
-    private val undoStack = ArrayDeque<Sketch.Snapshot>()
-    private val redoStack = ArrayDeque<Sketch.Snapshot>()
-    val canUndo get() = version >= 0 && undoStack.isNotEmpty()
-    val canRedo get() = version >= 0 && redoStack.isNotEmpty()
+    private val undoStack = mutableStateListOf<Sketch.Snapshot>()
+    private val redoStack = mutableStateListOf<Sketch.Snapshot>()
+    val canUndo get() = undoStack.isNotEmpty()
+    val canRedo get() = redoStack.isNotEmpty()
 
     /** Where each thing in the selection was clicked, for tools that act where a curve was picked. */
     private val pickedAt = mutableMapOf<SketchItem, Pair<Double, Double>>()
@@ -238,6 +238,7 @@ class SketchEditor(
 
     /** An action waiting for its last pick: the other line of a corner, the line to mirror across, or a constraint's second item. */
     sealed class Waiting {
+        class Repair(val link: com.rm.parrotmetric.sketch.ProjectionLink) : Waiting()
         class Corner(val line: Line, val cut: Boolean) : Waiting()
         class Mirror(val shapes: List<Curve>) : Waiting()
         class Constrain(val labels: List<String>) : Waiting()
@@ -247,6 +248,7 @@ class SketchEditor(
     val waitingPrompt: String?
         get() = when (val w = waiting) {
             null -> null
+            is Waiting.Repair -> "Pick the replacement body edge"
             is Waiting.Corner -> "Pick the line it meets at the corner"
             is Waiting.Mirror -> "Pick the line to mirror across"
             is Waiting.Constrain -> "Pick the next item for ${w.labels.joinToString(" or ")}"
@@ -266,6 +268,7 @@ class SketchEditor(
             return
         }
         when (w) {
+            is Waiting.Repair -> return
             is Waiting.Corner -> {
                 val p = cornerWith(sketch, w.line, item)
                 if (p == null) {
@@ -360,6 +363,7 @@ class SketchEditor(
      */
     fun press(u: Double, v: Double, tol: Double): Boolean {
         dragged = false
+        if (waiting is Waiting.Repair) return true
         if (isDrawing()) {
             val s = snap(u, v, tol)
             preview = s
@@ -466,6 +470,19 @@ class SketchEditor(
 
     /** The finger lifted. [moved] if it went further than a tap. [replace]: a plain mouse click, which takes the selection's place. */
     fun release(u: Double, v: Double, tol: Double, moved: Boolean, replace: Boolean = false) {
+        (waiting as? Waiting.Repair)?.let { w ->
+            if (moved) return
+            val edge = bodyCurveSnap(u, v, tol)?.edge ?: bodyPointSnap(u, v, tol)?.edge
+            val before = sketch.snapshot()
+            if (edge == null || !SketchOps.repairEdge(sketch, w.link, edge.from, edge.index)) {
+                message = "Pick an edge that fits the sketch"
+                return
+            }
+            checkpoint(before)
+            selection.clear()
+            changed()
+            return
+        }
         if (isDrawing() && typed != null && pending.isNotEmpty()) {
             // Sizes were typed: the click places the shape at them, towards the pointer.
             aim = u to v
@@ -1985,6 +2002,28 @@ class SketchEditor(
         version++
     }
 
+    fun selectedProjection(): com.rm.parrotmetric.sketch.ProjectionLink? {
+        val curve = selectedCurves.singleOrNull() ?: return null
+        return sketch.links.singleOrNull { it.includes(curve) }
+    }
+
+    fun repairProjection() {
+        val link = selectedProjection() ?: return
+        if (sketch.links.any { other -> other !== link && other.points.any { it in link.points } }) {
+            message = "Detach the other projection sharing this point first"
+            return
+        }
+        selectTool(SketchTool.Select)
+        waiting = Waiting.Repair(link)
+    }
+
+    fun detachProjection() {
+        val link = selectedProjection() ?: return
+        checkpoint()
+        sketch.links.remove(link)
+        changed()
+    }
+
     /**
      * Brings the face's edges, or where bodies cross the sketch's plane, into
      * the sketch as fixed curves to draw against. They stay tied to what they
@@ -2399,20 +2438,20 @@ class SketchEditor(
     // Undo.
 
     private fun checkpoint(snapshot: Sketch.Snapshot = sketch.snapshot()) {
-        undoStack.addLast(snapshot)
-        if (undoStack.size > 200) undoStack.removeFirst()
+        undoStack.add(snapshot)
+        if (undoStack.size > 200) undoStack.removeAt(0)
         redoStack.clear()
     }
 
     fun undo() {
         val s = undoStack.removeLastOrNull() ?: return
-        redoStack.addLast(sketch.snapshot())
+        redoStack.add(sketch.snapshot())
         restore(s)
     }
 
     fun redo() {
         val s = redoStack.removeLastOrNull() ?: return
-        undoStack.addLast(sketch.snapshot())
+        undoStack.add(sketch.snapshot())
         restore(s)
     }
 

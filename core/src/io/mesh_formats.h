@@ -9,6 +9,9 @@
 
 namespace pm {
 
+std::vector<uint8_t> zipFiles(const std::vector<std::pair<std::string, std::string>>& files);
+std::vector<std::string> documentShapes(const std::vector<uint8_t>& data);
+
 /** A named mesh, one object in a file. */
 struct NamedMesh {
     std::string name;

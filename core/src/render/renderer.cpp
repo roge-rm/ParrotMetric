@@ -62,7 +62,7 @@ uniform int analysis;
 uniform float limit;
 uniform float bedZ;
 uniform vec4 pull;  // xyz used
-// 0 plain, 1 matte, 2 glossy, 3 metal.
+uniform int studio;
 uniform int finish;
 uniform bool analysed;
 // A sculpted mesh: the shade is how masked it is, shown darker.
@@ -70,6 +70,7 @@ uniform bool masking;
 out vec4 colour;
 void main() {
     if (clipping && dot(vec4(world, 1.0), clip) < 0.0) discard;
+    if (studio == -1) { colour = vec4(0.0, 0.0, 0.0, 0.18); return; }
     // With a section cut, the inside shows through the cut: flat and warm, like a cut face.
     if (clipping && !gl_FrontFacing && faceColour.a >= 1.0) {
         colour = vec4(0.85, 0.55, 0.38, 1.0);
@@ -80,7 +81,10 @@ void main() {
     // Sky above and warm floor below, a key light from the upper left and a soft rim.
     float up = n.y * 0.5 + 0.5;
     vec3 ambient = mix(vec3(0.20, 0.19, 0.18), vec3(0.34, 0.40, 0.40), up);
-    float key = max(dot(n, normalize(vec3(-0.45, 0.65, 0.62))), 0.0);
+    vec3 lamp = normalize(studio == 2 ? vec3(0.78, 0.4, 0.46) : vec3(-0.45, 0.65, 0.62));
+    if (studio == 1) ambient += vec3(0.18, 0.16, 0.15);
+    if (studio == 2) ambient *= vec3(0.70, 0.80, 1.0);
+    float key = max(dot(n, lamp), 0.0);
     float rim = pow(1.0 - max(n.z, 0.0), 3.0) * 0.18;
     vec3 own = faceColour.rgb;
     if (analysed && analysis == 1) {
@@ -109,23 +113,40 @@ void main() {
     }
     if (masking) own = mix(own, vec3(0.36, 0.42, 0.52), clamp(thick, 0.0, 1.0) * 0.7);
     // Selected is 1, under the pointer about 0.4, lit a lighter colour.
-    float picked = step(0.7, chosen);
-    float under = step(0.2, chosen) - picked;
+    float picked = studio > 0 ? 0.0 : step(0.7, chosen);
+    float under = studio > 0 ? 0.0 : step(0.2, chosen) - picked;
     vec3 base = mix(own, vec3(1.0, 0.48, 0.24), picked * 0.55);
     base = mix(base, vec3(1.0, 0.82, 0.66), under * 0.35);
     float alpha = faceColour.a < 1.0 ? mix(faceColour.a, 0.55, picked) : 1.0;
     colour = vec4(base * (ambient + 0.72 * key) + rim * (1.0 - picked), alpha);
     if (!(analysed && analysis > 0)) {
         // The light's reflection off the face, and what the room round it would show in it.
-        vec3 r = reflect(-normalize(vec3(-0.45, 0.65, 0.62)), n);
+        vec3 r = reflect(-lamp, n);
         float shine = max(r.z, 0.0);
         vec3 seen = reflect(vec3(0.0, 0.0, -1.0), n);
         // A room with a bright top and a dark floor, a horizon between, as polished metal shows it.
         vec3 room = mix(vec3(0.32, 0.30, 0.28), vec3(1.0, 1.0, 0.97), smoothstep(-0.5, 0.3, seen.y));
         float facing = max(n.z, 0.0);
+        if (studio > 0) {
+            float strip = 1.0 - smoothstep(0.04, 0.14, abs(abs(seen.x) - 0.67));
+            room += vec3(0.6) * strip;
+            colour.rgb += vec3(0.13) * strip * pow(1.0 - min(facing, 1.0), 2.0);
+        }
+        if (finish == 4) colour.rgb = base * (ambient + 0.55 * key) * 0.43;
+        if (finish >= 5 && finish <= 7) {
+            vec3 metal = finish == 5 ? vec3(0.94, 0.95, 0.96) :
+                         finish == 6 ? vec3(0.67, 0.71, 0.76) : vec3(1.0, 0.76, 0.37);
+            colour.rgb = metal * (room + 0.12) * mix(vec3(1.0), base, 0.2)
+                       + vec3(0.46) * pow(shine, finish == 5 ? 6.0 : 32.0);
+        }
+        if (finish == 8) colour.rgb += vec3(0.4) * pow(shine, 20.0) + 0.32 * rim;
         if (finish == 1) colour.rgb = base * (ambient * 1.1 + 0.62 * key);
         else if (finish == 2) colour.rgb += vec3(0.40) * pow(shine, 12.0) + vec3(0.10) * pow(facing, 6.0);
         else if (finish == 3) colour.rgb = base * (room * 0.9 + 0.15) + mix(vec3(1.0), base, 0.4) * pow(shine, 16.0) * 0.6;
+        if (finish == 3 || (finish >= 5 && finish <= 7)) {
+            vec3 bright = max(colour.rgb - 0.68, vec3(0.0));
+            colour.rgb = min(colour.rgb, vec3(0.68)) + bright / (1.0 + bright / 0.32);
+        }
     }
     // Clay being sculpted catches the light a little, which shows the shape's small turns.
     if (masking) colour.rgb += vec3(0.16, 0.15, 0.13) * pow(max(reflect(-normalize(vec3(-0.45, 0.65, 0.62)), n).z, 0.0), 16.0) * (1.0 - thick * 0.8);
@@ -146,6 +167,7 @@ uniform mat4 viewProjection;
 uniform vec2 viewport;
 uniform float width;
 uniform float selectedWidth;
+uniform bool studioEdges;
 uniform sampler2D selected;
 flat out float chosen;
 flat out uint id;
@@ -160,7 +182,7 @@ void main() {
     vec2 sb = pb.xy / pb.w * viewport * 0.5;
     vec2 d = sb - sa;
     vec2 dir = length(d) > 1e-4 ? normalize(d) : vec2(1.0, 0.0);
-    chosen = texelFetch(selected, ivec2(int(edge) % 1024, int(edge) / 1024), 0).r;
+    chosen = studioEdges ? 0.0 : texelFetch(selected, ivec2(int(edge) % 1024, int(edge) / 1024), 0).r;
     float w = mix(width, selectedWidth, step(0.7, chosen) + (step(0.2, chosen) - step(0.7, chosen)) * 0.6);
     p.xy += vec2(-dir.y, dir.x) * corner.y * w * 0.5 / (viewport * 0.5) * p.w;
     id = edge;
@@ -178,6 +200,7 @@ uniform bool clipping;
 out vec4 colour;
 void main() {
     if (clipping && dot(vec4(world, 1.0), clip) < 0.0) discard;
+    if (edgeColour.a == 0.0 && chosen < 0.2) discard;
     float picked = step(0.7, chosen);
     colour = mix(edgeColour, vec4(1.0, 0.48, 0.24, 1.0), picked);
     colour = mix(colour, vec4(1.0, 0.82, 0.66, 1.0), step(0.2, chosen) - picked);
@@ -489,6 +512,16 @@ void Renderer::upload() {
         std::copy(b.edgeColour, b.edgeColour + 4, g.edgeColour);
         std::copy(b.faceColour, b.faceColour + 4, g.faceColour);
         g.finish = b.finish;
+        if (g.finish == 8 && !b.positions.empty()) {
+            for (int j = 0; j < 3; ++j) {
+                float lo = b.positions[j], hi = lo;
+                for (size_t n = j; n < b.positions.size(); n += 3) {
+                    lo = std::min(lo, b.positions[n]);
+                    hi = std::max(hi, b.positions[n]);
+                }
+                g.centre[j] = (lo + hi) / 2;
+            }
+        }
         g.behind = b.behind;
         g.body = b.body;
         g.edgeCount = uint32_t(b.edges.size());
@@ -711,7 +744,7 @@ void Renderer::animate() {
     if (t >= 1) moving_ = false;
 }
 
-void Renderer::camera(float* vp, float* normal) const {
+void Renderer::camera(float* vp, float* normal, bool centred) const {
     float t = std::tan(kHalfFov);
     float aspect = float(width_) / float(height_);
     float distance = this->distance();
@@ -734,8 +767,8 @@ void Renderer::camera(float* vp, float* normal) const {
     float proj[16] = {1 / (t * aspect), 0, 0, 0, 0, 1 / t, 0, 0, 0, 0, -(far + near) / (far - near), -1,
                       0, 0, -2 * far * near / (far - near), 0};
     // Shifted so the target shows in the middle of the uncovered part.
-    proj[8] = -(covered_[0] - covered_[2]) / float(width_);
-    proj[9] = -(covered_[3] - covered_[1]) / float(height_);
+    if (!centred) proj[8] = -(covered_[0] - covered_[2]) / float(width_);
+    if (!centred) proj[9] = -(covered_[3] - covered_[1]) / float(height_);
     multiply(proj, view, vp);
     float n[9] = {view[0], view[1], view[2], view[4], view[5], view[6], view[8], view[9], view[10]};
     std::copy(n, n + 9, normal);
@@ -755,11 +788,39 @@ void Renderer::drawScene(bool ids, const float* vp, const float* normal) {
     if (!ids) {
         glUniformMatrix3fv(glGetUniformLocation(faceProgram, "view"), 1, GL_FALSE, normal);
         glUniform1i(glGetUniformLocation(faceProgram, "selected"), 0);
+        glUniform1i(glGetUniformLocation(faceProgram, "studio"), light_);
         glUniform1i(glGetUniformLocation(faceProgram, "analysis"), analysis_);
         glUniform1f(glGetUniformLocation(faceProgram, "limit"), limit_);
         glUniform1f(glGetUniformLocation(faceProgram, "bedZ"), bedZ_);
         const float pull[4] = {pull_[0], pull_[1], pull_[2], 0};
         glUniform4fv(glGetUniformLocation(faceProgram, "pull"), 1, pull);
+    }
+    if (!ids && light_ && pitch_ > 0.01f && bedZ_ < 1e29f) {
+        // Project each triangle onto the ground. Constant depth shades overlaps only once.
+        float shadow[16];
+        const float side = light_ == 2 ? -0.55f : 0.36f;
+        for (int i = 0; i < 4; ++i) {
+            shadow[i] = vp[i];
+            shadow[i + 4] = vp[i + 4];
+            shadow[i + 8] = side * (-std::sin(yaw_) * vp[i] + std::cos(yaw_) * vp[i + 4]);
+            shadow[i + 12] = vp[i + 12] + bedZ_ * (vp[i + 8] - shadow[i + 8]);
+        }
+        shadow[2] = shadow[6] = shadow[10] = shadow[14] = 0;
+        glUniformMatrix4fv(glGetUniformLocation(faceProgram, "viewProjection"), 1, GL_FALSE, shadow);
+        glUniform1i(glGetUniformLocation(faceProgram, "studio"), -1);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glActiveTexture(GL_TEXTURE0);
+        for (const Gpu& g : gpu_) {
+            if (!g.body || !g.faceIndices) continue;
+            glBindTexture(GL_TEXTURE_2D, g.faceSelected);
+            glBindVertexArray(g.faceVao);
+            glDrawElements(GL_TRIANGLES, g.faceIndices, GL_UNSIGNED_INT, nullptr);
+        }
+        glDisable(GL_BLEND);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glUniformMatrix4fv(glGetUniformLocation(faceProgram, "viewProjection"), 1, GL_FALSE, vp);
+        glUniform1i(glGetUniformLocation(faceProgram, "studio"), light_);
     }
     // For picking, what's drawn behind (construction planes) goes first and
     // leaves no depth, so bodies and sketch areas anywhere in front of or
@@ -790,8 +851,20 @@ void Renderer::drawScene(bool ids, const float* vp, const float* normal) {
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             glDepthMask(GL_FALSE);
         }
-        for (uint32_t i = 0; i < gpu_.size(); ++i) {
+        // Draw translucent plastic after sketch areas and other see-through faces.
+        // The nearest skin writes depth, so draw the farthest bodies first.
+        std::vector<std::pair<float, uint32_t>> skins;
+        for (uint32_t n = 0; n < gpu_.size() + skins.size(); ++n) {
+            bool skin = n >= gpu_.size();
+            uint32_t i = skin ? skins[n - gpu_.size()].second : n;
             const Gpu& g = gpu_[i];
+            if (!skin && !ids && seeThrough && g.finish == 8 && g.faceColour[3] == 0.55f) {
+                float depth = vp[3] * g.centre[0] + vp[7] * g.centre[1] + vp[11] * g.centre[2];
+                auto pos = std::lower_bound(skins.begin(), skins.end(), std::make_pair(-depth, i));
+                skins.emplace(pos, -depth, i);
+                continue;
+            }
+            if (!ids && light_ && !g.body) continue;
             if ((g.faceColour[3] < 1.0f) != seeThrough || g.faceIndices == 0) continue;
             if (ids && g.behind && seeThrough) continue;
             if (seeThrough) glPolygonOffset(g.behind ? 2.0f : 0.0f, g.behind ? 4.0f : 0.0f);
@@ -805,9 +878,18 @@ void Renderer::drawScene(bool ids, const float* vp, const float* normal) {
             glBindTexture(GL_TEXTURE_2D, g.faceSelected);
             glBindVertexArray(g.faceVao);
             bool onTop = ids && seeThrough && areasFirst_;
+            // Blend only the nearest skin of translucent plastic, regardless of triangle order.
+            if (skin) {
+                glBlendFunc(GL_ZERO, GL_ONE);
+                glDepthMask(GL_TRUE);
+                glDrawElements(GL_TRIANGLES, g.faceIndices, GL_UNSIGNED_INT, nullptr);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                glDepthMask(GL_FALSE);
+                glDepthFunc(GL_EQUAL);
+            }
             if (onTop) glDepthFunc(GL_ALWAYS);
             glDrawElements(GL_TRIANGLES, g.faceIndices, GL_UNSIGNED_INT, nullptr);
-            if (onTop) glDepthFunc(GL_LESS);
+            if (onTop || skin) glDepthFunc(GL_LESS);
         }
         if (seeThrough && !ids) {
             glDepthMask(GL_TRUE);
@@ -821,7 +903,7 @@ void Renderer::drawScene(bool ids, const float* vp, const float* normal) {
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
-    if (!ids) drawCanvases(vp);
+    if (!ids && !light_) drawCanvases(vp);
     glUseProgram(edgeProgram);
     glUniformMatrix4fv(glGetUniformLocation(edgeProgram, "viewProjection"), 1, GL_FALSE, vp);
     glUniform4fv(glGetUniformLocation(edgeProgram, "clip"), 1, clip_);
@@ -831,8 +913,10 @@ void Renderer::drawScene(bool ids, const float* vp, const float* normal) {
     glUniform1f(glGetUniformLocation(edgeProgram, "width"), (ids ? 4.0f : 1.6f) * density_);
     glUniform1f(glGetUniformLocation(edgeProgram, "selectedWidth"), (ids ? 4.0f : 3.5f) * density_);
     glUniform1i(glGetUniformLocation(edgeProgram, "selected"), 0);
+    if (!ids) glUniform1i(glGetUniformLocation(edgeProgram, "studioEdges"), light_ ? 1 : 0);
     for (uint32_t i = 0; i < gpu_.size(); ++i) {
         const Gpu& g = gpu_[i];
+        if (!ids && light_ && (!outlines_ || !g.body || g.edgeColour[3] == 0)) continue;
         if (ids) glUniform1ui(glGetUniformLocation(edgeProgram, "base"), (i << 20) | kEdgeBit);
         else glUniform4fv(glGetUniformLocation(edgeProgram, "edgeColour"), 1, g.edgeColour);
         glActiveTexture(GL_TEXTURE0);
@@ -851,7 +935,7 @@ void Renderer::drawScene(bool ids, const float* vp, const float* normal) {
     glDepthFunc(GL_LEQUAL);
     for (uint32_t i = 0; i < gpu_.size(); ++i) {
         const Gpu& g = gpu_[i];
-        if (g.cornerCount == 0) continue;
+        if (g.cornerCount == 0 || (!ids && light_)) continue;
         glBindVertexArray(g.cornerVao);
         if (ids) {
             glUniform1ui(glGetUniformLocation(cornerProgram, "base"), (i << 20) | kEdgeBit | kCornerBit);
@@ -863,7 +947,7 @@ void Renderer::drawScene(bool ids, const float* vp, const float* normal) {
         const float dot[4] = {0.55f, 0.62f, 0.60f, 0.95f};
         glUniform4fv(glGetUniformLocation(cornerProgram, "cornerColour"), 1, dot);
         glUniform1f(glGetUniformLocation(cornerProgram, "size"), 5.0f * density_);
-        glDrawArrays(GL_POINTS, 0, g.cornerCount);
+        if (g.edgeColour[3] != 0) glDrawArrays(GL_POINTS, 0, g.cornerCount);
         const float picked[4] = {1.0f, 0.48f, 0.24f, 1.0f};
         glUniform4fv(glGetUniformLocation(cornerProgram, "cornerColour"), 1, picked);
         glUniform1f(glGetUniformLocation(cornerProgram, "size"), 10.0f * density_);
@@ -1034,13 +1118,39 @@ bool Renderer::draw() {
     bool easing = easeCovered();
     glBindFramebuffer(GL_FRAMEBUFFER, targetFramebuffer);
     glViewport(0, 0, width_, height_);
-    glClearColor(0.102f, 0.125f, 0.122f, 1);
+    if (light_ && background_ == 1) glClearColor(1, 1, 1, 1);
+    else if (light_ && background_ == 2) glClearColor(0.53f, 0.55f, 0.58f, 1);
+    else glClearColor(0.102f, 0.125f, 0.122f, 1);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     float vp[16], normal[9];
     camera(vp, normal);
     std::copy(vp, vp + 16, lastViewProjection_);
     drawScene(false, vp, normal);
     return moving_ || easing;
+}
+
+void Renderer::capture(bool transparent, std::vector<uint8_t>& pixels, std::vector<uint8_t>& white) {
+    if (width_ <= 0 || height_ <= 0 || size_t(width_) * height_ > 16000000) return;
+    if (bodiesDirty_) upload();
+    if (selectionDirty_) uploadSelection();
+    ensurePickTarget();
+    glBindFramebuffer(GL_FRAMEBUFFER, pickFbo_);
+    glViewport(0, 0, width_, height_);
+    float vp[16], normal[9];
+    camera(vp, normal, true);
+    auto render = [&](std::vector<uint8_t>& out, int bg) {
+        if (bg == 1) glClearColor(1, 1, 1, 1);
+        else if (bg == 2) glClearColor(0.53f, 0.55f, 0.58f, 1);
+        else if (bg == 0) glClearColor(0.102f, 0.125f, 0.122f, 1);
+        else glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        drawScene(false, vp, normal);
+        out.resize(size_t(width_) * height_ * 4);
+        glReadPixels(0, 0, width_, height_, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+    };
+    render(pixels, transparent ? -1 : background_);
+    if (transparent) render(white, 1);
+    glBindFramebuffer(GL_FRAMEBUFFER, targetFramebuffer);
 }
 
 void Renderer::ensurePickTarget() {

@@ -26,7 +26,7 @@ Dan
   </tr>
 </table>
 
-The box has rounded corners, a hollow, vents and a lid on a hinge joint, with its sizes as parameters. The vase is a loft through four rings, hollowed out.
+The box has rounded corners, a hollow, vents and a lid on a hinge joint, with its sizes as parameters.
 
 ---
 
@@ -44,19 +44,25 @@ Extrude, revolve, sweep, loft, pipe and coil sketches, or start with a box, cyli
 
 Move, scale, align, split, mirror and pattern bodies or history steps. Make surfaces from sketches, open profiles or edges, then trim, offset, stitch and thicken them.
 
+Make mounting posts, frame members and bent sheets. Unfold a sheet and export its flat pattern as DXF.
+
 ### Meshes and sculpting
 
 Import STL, 3MF and OBJ meshes, with repairs on the way in. Cut and combine them with solids, sketch on flat areas, reduce, remesh, smooth, hollow, erase, fill and separate them. Small meshes can be turned into solids.
 
-Sculpt from a body, ball or block with draw, clay, crease, smooth, flatten, inflate, pinch, grab, pull, layer and mask brushes. Use symmetry, pen pressure and detail added under the brush. Sculpting stays in the history and is reapplied when an earlier step changes.
+Reshape a mesh with a control cage. Sculpt from a body, ball or block with draw, clay, crease, smooth, flatten, inflate, pinch, grab, pull, layer and mask brushes. Use symmetry, pen pressure and detail added under the brush. Sculpting stays in the history and is reapplied when an earlier step changes.
 
 ### Components and joints
 
 Group bodies into components and insert other designs, kept up to date from their files. Name, colour, hide or isolate components, or make them see-through. Add rigid, turning or sliding joints and move them with sliders. There are exploded views and a bill of materials.
 
+Play a joint through its travel, link a slide to a cam, stop on a collision and save an animated SVG.
+
 ### Checking and drawings
 
 Measure lengths, angles, areas, volume, centre of mass and weight in common print materials. Section views show the inside. Print checks find overhangs and thin walls, surface checks show zebra stripes and curvature, and interference checks find overlapping bodies.
+
+Check the clearance between parts. Pick finishes, lighting and a background and save a PNG.
 
 Make drawing sheets with front, side, top, isometric and section views, dimensions, hole callouts, notes and title blocks. Export PDF at true size, DXF or SVG. Views and dimensions follow changes to the part.
 
@@ -69,7 +75,7 @@ Use named parameters in number fields. Configurations keep sets of values and en
 - Its own design files (.pmet), which keep the whole history
 - Export to STL, 3MF (with colours), OBJ, STEP and IGES, per body or all together, at coarse, medium or fine detail
 - Open the part straight in Bambu Studio, OrcaSlicer, PrusaSlicer or Cura on a computer, or share it on Android
-- Import STEP and IGES as solids you can keep working on
+- Import STEP and IGES as solids you can keep working on, or bring in the visible solids saved in an FCStd file
 - A projects folder, so your designs are the same on every device: a folder a sync app looks after (Nextcloud, Syncthing and the like), or a folder on a WebDAV server such as Nextcloud. If a design was changed in two places at once, both versions are kept
 - Autosave every 30 seconds, and whenever it goes to the background or closes, so a crash or a phone call doesn't lose your work
 - Named versions kept in the design's file, to go back to
@@ -102,15 +108,15 @@ Each release has:
 
 | File | For |
 |---|---|
-| parrotmetric-0.7.1-64bit.apk | Most Android phones and tablets |
-| parrotmetric-0.7.1-32bit.apk | Older 32-bit devices, like the Fire HD 8 |
-| parrotmetric_0.7.1_amd64.deb | Debian, Ubuntu and the like on a PC |
-| parrotmetric_0.7.1_arm64.deb | Raspberry Pi OS (64-bit) and other arm64 Linux |
-| parrotmetric-0.7.1-x86_64.AppImage | Any recent Linux on a PC |
-| parrotmetric-0.7.1-aarch64.AppImage | Any recent arm64 Linux |
-| parrotmetric-0.7.1-setup.exe | 64-bit Windows, installed |
-| parrotmetric-0.7.1-windows-x64.zip | Windows, without installing |
-| parrotmetric-0.7.1-web.tar.gz | The browser version, to put on any web server |
+| parrotmetric-0.8.0-64bit.apk | Most Android phones and tablets |
+| parrotmetric-0.8.0-32bit.apk | Older 32-bit devices, like the Fire HD 8 |
+| parrotmetric_0.8.0_amd64.deb | Debian, Ubuntu and the like on a PC |
+| parrotmetric_0.8.0_arm64.deb | Raspberry Pi OS (64-bit) and other arm64 Linux |
+| parrotmetric-0.8.0-x86_64.AppImage | Any recent Linux on a PC |
+| parrotmetric-0.8.0-aarch64.AppImage | Any recent arm64 Linux |
+| parrotmetric-0.8.0-setup.exe | 64-bit Windows, installed |
+| parrotmetric-0.8.0-windows-x64.zip | Windows, without installing |
+| parrotmetric-0.8.0-web.tar.gz | The browser version, to put on any web server |
 
 The AppImages and the Windows builds bring their own Java. The .deb packages use the system's Java 21, which your package manager pulls in.
 

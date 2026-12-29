@@ -1,6 +1,7 @@
 #include "render/picture.h"
 
 #include <algorithm>
+#include <zlib.h>
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
@@ -9,6 +10,44 @@
 #include "stb_image.h"
 
 namespace pm {
+
+std::vector<uint8_t> encodePicture(int width, int height, const std::vector<uint8_t>& pixels,
+                                   const std::vector<uint8_t>& white) {
+    if (width <= 0 || height <= 0 || width > 16384 || height > 16384 ||
+        pixels.size() != size_t(width) * height * 4 || (!white.empty() && white.size() != pixels.size())) return {};
+    std::vector<uint8_t> raw(pixels.size() + height);
+    size_t out = 0;
+    for (int y = height - 1; y >= 0; --y) {
+        raw[out++] = 0;
+        for (int x = 0; x < width; ++x) {
+            size_t i = (size_t(y) * width + x) * 4;
+            // White adds the fraction of background visible through all the layers.
+            int alpha = white.empty() ? 255 : std::min(255, 255 + pixels[i] - white[i]);
+            for (int c = 0; c < 3; ++c)
+                raw[out++] = alpha ? uint8_t(std::min(255, (pixels[i + c] * 255 + alpha / 2) / alpha)) : 0;
+            raw[out++] = uint8_t(alpha);
+        }
+    }
+    uLongf size = compressBound(raw.size());
+    std::vector<uint8_t> packed(size);
+    if (compress2(packed.data(), &size, raw.data(), raw.size(), Z_BEST_SPEED) != Z_OK) return {};
+    packed.resize(size);
+    std::vector<uint8_t> png{137, 80, 78, 71, 13, 10, 26, 10};
+    auto word = [&](uint32_t v) {
+        for (int shift = 24; shift >= 0; shift -= 8) png.push_back(uint8_t(v >> shift));
+    };
+    auto chunk = [&](const char* name, const std::vector<uint8_t>& data) {
+        word(uint32_t(data.size()));
+        size_t start = png.size();
+        png.insert(png.end(), name, name + 4);
+        png.insert(png.end(), data.begin(), data.end());
+        word(uint32_t(crc32(0, png.data() + start, uInt(data.size() + 4))));
+    };
+    chunk("IHDR", {0, 0, uint8_t(width >> 8), uint8_t(width), 0, 0, uint8_t(height >> 8), uint8_t(height), 8, 6, 0, 0, 0});
+    chunk("IDAT", packed);
+    chunk("IEND", {});
+    return png;
+}
 
 Picture decodePicture(const std::vector<uint8_t>& file) {
     int w = 0, h = 0, channels = 0;

@@ -320,6 +320,7 @@ private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, de
     val hovered = editor.hovered
     // What a picked or hovered dimension measures is lit with it.
     fun measured(items: Collection<SketchItem?>) = items.mapNotNull { ((it as? SketchItem.K)?.constraint as? Constraint.Dimension) }
+    val missing = sketch.links.filter { it.missing }
     val pickedDims = measured(selected)
     val litDims = if (magnified) emptyList() else measured(listOf(hovered))
     val pickedCurves = pickedDims.flatMap { it.curves() }.toSet()
@@ -330,6 +331,7 @@ private fun DrawScope.drawSketch(editor: SketchEditor, proj: PlaneProjection, de
         val colour = when {
             SketchItem.C(c) in selected || c in pickedCurves -> chosen
             SketchItem.C(c) == hovered || c in litCurves -> lit
+            missing.any { it.includes(c) } -> Color(0xFFFF5967)
             c.construction -> constructionColour
             c in freedom.freeCurves -> free
             else -> pinned
@@ -689,7 +691,28 @@ private fun annotations(editor: SketchEditor, proj: PlaneProjection, dp: Float):
             }
         }
     }
-    return out
+    // Keep the constraint marks clear of dimension numbers, including dragged ones.
+    val labels = out.filter { it.text != null }
+    if (labels.isEmpty()) return out
+    return out.map { mark ->
+        if (mark.text != null) return@map mark
+        val at = clearOfLabels(mark.centre, dp, labels)
+        if (at == mark.centre) mark else Annotation(mark.item, at, null, mark.kind)
+    }
+}
+
+private fun clearOfLabels(origin: Offset, dp: Float, labels: List<Annotation>): Offset {
+    fun clear(p: Offset) = labels.none {
+        abs(it.centre.x - p.x) < (20f + 3.9f * it.text!!.length) * dp && abs(it.centre.y - p.y) < 25f * dp
+    }
+    if (clear(origin)) return origin
+    for (step in 1..4) {
+        val d = step * 12f * dp
+        for (shift in listOf(Offset(0f, d), Offset(0f, -d), Offset(d, 0f), Offset(-d, 0f))) {
+            if (clear(origin + shift)) return origin + shift
+        }
+    }
+    return origin
 }
 
 /** A small tile with a drawing of the constraint. */
@@ -849,7 +872,7 @@ internal fun dimensionAnchor(d: Constraint.Dimension, s: com.rm.parrotmetric.ske
 }
 
 /** A dragged number's place on screen; null when it hasn't been dragged. */
-private fun placed(d: Constraint.Dimension, s: com.rm.parrotmetric.sketch.Sketch, proj: PlaneProjection): Offset? {
+internal fun placed(d: Constraint.Dimension, s: com.rm.parrotmetric.sketch.Sketch, proj: PlaneProjection): Offset? {
     val o = d.labelOffset ?: return null
     val a = dimensionAnchor(d, s) ?: return null
     return proj.toScreen(a.first + o.first, a.second + o.second)

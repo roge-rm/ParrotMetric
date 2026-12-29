@@ -113,7 +113,7 @@ object SketchOps {
      * nearest where the link's points are fixed now, no further off than the
      * edge's own size; [ProjectionLink.pick] only settles a tie. Null if none is near enough.
      */
-    private fun pickedEdge(s: Sketch, link: ProjectionLink, all: List<ProfileCurve>): Pair<Int, Pair<List<Pair<Double, Double>>, List<Double>>>? {
+    private fun pickedEdge(s: Sketch, link: ProjectionLink, all: List<ProfileCurve>, explicit: Boolean = false): Pair<Int, Pair<List<Pair<Double, Double>>, List<Double>>>? {
         val fixed = s.constraints.filterIsInstance<Constraint.Fixed>()
         val was = link.points.map { p -> fixed.firstOrNull { it.p === p }?.let { it.atX to it.atY } ?: return null }
         if (was.isEmpty()) return null
@@ -136,7 +136,7 @@ object SketchOps {
                 }
             }
         }
-        return best?.takeIf { bestD <= size + 1e-6 }
+        return best?.takeIf { explicit || bestD <= size + 1e-6 }
     }
 
     /**
@@ -151,6 +151,25 @@ object SketchOps {
             link.of = all.size
             found
         } else placesOf(all)
+        return moveProjection(s, link, places, radii)
+    }
+
+    /** Keep the same points and dimensions when the user picks a new source edge. */
+    fun repairEdge(s: Sketch, link: ProjectionLink, source: ProjectedOutline, index: Int): Boolean {
+        val slot = s.links.indexOf(link)
+        if (slot < 0 || link.pick < 0 || index !in source.curves.indices) return false
+        if (s.links.any { other -> other !== link && other.points.any { it in link.points } }) return false
+        val (places, radii) = pickedEdge(s, link, listOf(source.curves[index]), explicit = true)?.second ?: return false
+        val before = s.snapshot()
+        if (!moveProjection(s, link, places, radii, checkSolve = true)) {
+            s.restore(before)
+            return false
+        }
+        s.links[slot] = ProjectionLink(source.section, source.bodies, link.points, link.circles, source.middle, index, source.curves.size)
+        return true
+    }
+
+    private fun moveProjection(s: Sketch, link: ProjectionLink, places: List<Pair<Double, Double>>, radii: List<Double>, checkSolve: Boolean = false): Boolean {
         if (places.size != link.points.size || radii.size != link.circles.size) return false
         var moved = false
         for ((i, p) in link.points.withIndex()) {
@@ -170,8 +189,7 @@ object SketchOps {
                 moved = true
             }
         }
-        if (moved) s.solve()
-        return true
+        return !moved || s.solve() || !checkSolve
     }
 
     /** Where a curve meets others: a line's or arc's ends, an open spline's first and last points; none for closed shapes. */

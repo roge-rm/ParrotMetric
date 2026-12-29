@@ -49,3 +49,7 @@ The button at the top right saves the sheet:
 - **SVG** for the web or to edit.
 
 The drawing is saved with the design, and undo works on it the same as on the model.
+
+## Repairing a dimension
+
+Select the dimension, choose **Repair** and pick two points or a circle to measure. The dimension keeps its direction and offset where they still fit. Choose **Select** to cancel.

@@ -17,3 +17,22 @@ TEST_CASE("a file that isn't STEP is refused") {
     std::string junk = "not a step file";
     CHECK_THROWS(readSolid(std::vector<uint8_t>(junk.begin(), junk.end()), SolidFormat::Step));
 }
+
+#include "io/mesh_formats.h"
+#include <BRepTools.hxx>
+#include <sstream>
+
+TEST_CASE("FCStd reads embedded solids and skips hidden steps") {
+    std::ostringstream brep;
+    BRepTools::Write(Solid::box(10, 20, 30).shape(), brep);
+    std::string xml = R"(<Document><ObjectData>
+        <Object><Property name="Shape"><Part file="old.brp"/></Property>
+        <Property name="Visibility"><Bool value="false"/></Property></Object>
+        <Object name="Body"><Property name="Shape"><Part file="new.brp"/></Property>
+        <Property name="Tip"><Link value="Pad"/></Property></Object>
+        <Object name="Pad"><Property name="Shape"><Part file="pad.brp"/></Property></Object>
+        </ObjectData></Document>)";
+    auto document = zipFiles({{"Document.xml", xml}, {"old.brp", brep.str()}, {"new.brp", brep.str()}, {"pad.brp", brep.str()}});
+    CHECK(readDocument(document).volume() == Catch::Approx(6000));
+    CHECK_THROWS(readDocument(zipFiles({{"Document.xml", xml}})));
+}

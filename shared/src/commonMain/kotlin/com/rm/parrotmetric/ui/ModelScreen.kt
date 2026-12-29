@@ -161,6 +161,8 @@ interface ModelActions {
     /** Asks for a mesh or solid file and brings it into the design. */
     fun importFile() = openFile()
     fun export(request: com.rm.parrotmetric.ui.design.ExportRequest)
+    fun presentation(light: Int, background: Int, edges: Boolean) {}
+    fun savePicture(transparent: Boolean) {}
     /** Asks where to save a file named [name], then writes what [bytes] makes, off the main thread. */
     fun saveFile(name: String, bytes: () -> ByteArray) {}
     /** Asks for a file and calls back with its name and contents (null if unreadable), without opening it as a design. */
@@ -171,6 +173,7 @@ interface ModelActions {
     fun handOff(to: String, request: com.rm.parrotmetric.ui.design.ExportRequest) {}
     fun clearSelection()
     /** Selects a body's faces in the view, in place of the selection or with [add] added to it. */
+    fun focusGap(a: String, b: String, gap: Double) {}
     fun selectBody(label: String, add: Boolean) {}
     /** Adds the edges running on smoothly from each picked edge. */
     fun chainSelection() {}
@@ -481,6 +484,7 @@ fun ModelScreen(
             }
             // With a mouse on the large layout the sketch gets a toolbar along the top and the parts and history stay up.
             val bigSketch = expanded && pointer
+            val countInBar = maxWidth >= 560.dp && maxWidth > maxHeight
             Box(Modifier.fillMaxSize().then(refocus)) { viewport() }
             state.savePrompt?.let { SavePrompt(it, actions::answerSavePrompt) }
             if (state.screen == AppScreen.Start) {
@@ -510,7 +514,7 @@ fun ModelScreen(
             androidx.compose.runtime.CompositionLocalProvider(LocalFieldChain provides chain, LocalKeyboard provides keyboard, LocalNumberPad provides !keyboard) {
             state.menu?.let { at -> SelectionMenu(at, context, actions::closeMenu) }
             if (sculpt != null) {
-                Box(Modifier.fillMaxSize().then(refocus)) { com.rm.parrotmetric.ui.sculpt.SculptOverlay(sculpt, actions) }
+                Box(Modifier.fillMaxSize().then(refocus)) { com.rm.parrotmetric.ui.sculpt.SculptOverlay(sculpt, actions, state.camera) }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     com.rm.parrotmetric.ui.sculpt.SculptTopBar(sculpt, actions::fit, actions::finishSculpt)
                     Box(Modifier.weight(1f).fillMaxWidth().openArea(actions)) {
@@ -526,14 +530,14 @@ fun ModelScreen(
                     }
                 }
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    SketchTopBar(sketch, actions::fit, actions::finishSketch)
+                    SketchTopBar(sketch, actions::fit, actions::finishSketch, countInBar)
                     if (bigSketch) {
                         SketchToolbar(sketch)
                         // Parts on the left and history along the bottom stay in view; history only shows here.
                         Row(Modifier.weight(1f).fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(Modifier.width(300.dp)) { com.rm.parrotmetric.ui.design.PartsSheet(design, docked = true, onSelect = actions::selectBody) {} }
                             Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { freeArea = it.boundsInRoot() }.steadyOpenArea(actions, sketch)) {
-                                SketchStatus(sketch, Modifier.align(Alignment.TopCenter))
+                                SketchStatus(sketch, Modifier.align(Alignment.TopCenter), countInBar)
                             }
                         }
                         Box(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp).alpha(0.7f)) {
@@ -544,7 +548,7 @@ fun ModelScreen(
                             })
                         }
                     } else Box(Modifier.weight(1f).fillMaxWidth().steadyOpenArea(actions, sketch)) {
-                        SketchStatus(sketch, Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
+                        SketchStatus(sketch, Modifier.align(Alignment.TopCenter).padding(top = 6.dp), countInBar)
                     }
                     SketchBottom(sketch, expanded, toolbar = bigSketch)
                 }
@@ -556,7 +560,7 @@ fun ModelScreen(
                     design.sketchMenu = false
                     openGroup = ToolGroup.Sketch
                 }
-                TopBar(logo, state, design, actions, onParts = { sheet = if (sheet == "parts") null else "parts" }, onExport = { sheet = "export" }, onVersions = { sheet = "versions" })
+                TopBar(logo, state, design, actions, sheet == "presentation", onParts = { sheet = if (sheet == "parts") null else "parts" }, onExport = { sheet = "export" }, onVersions = { sheet = "versions" })
                 Box(Modifier.weight(1f).fillMaxWidth().openArea(actions)) {
                     NavigationHint(state, Modifier.align(Alignment.BottomCenter).padding(8.dp))
                     Column(
@@ -584,19 +588,21 @@ fun ModelScreen(
                 Column(Modifier.imePadding().padding(start = 10.dp, end = 10.dp, bottom = 10.dp).padding(bottom = with(LocalDensity.current) { padLift.held.toDp() }), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (design.panel != null) {
                         // Kept to under a third of the screen, so the model stays in view above it.
-                        FeaturePanel(design, maxHeight = (screenHeight * 0.3f).coerceIn(160.dp, 400.dp))
+                        FeaturePanel(design, actions = actions, maxHeight = (screenHeight * 0.3f).coerceIn(160.dp, 400.dp))
                     } else if (sheet == "parts") {
                         com.rm.parrotmetric.ui.design.PartsSheet(design, onSelect = actions::selectBody) { sheet = null }
                     } else if (sheet == "measure") {
                         com.rm.parrotmetric.ui.design.MeasureSheet(design) { design.stopMeasuring(); sheet = null }
                     } else if (sheet == "section") {
                         com.rm.parrotmetric.ui.design.SectionSheet(design) { design.stopSection(); sheet = null }
+                    } else if (sheet == "presentation") {
+                        com.rm.parrotmetric.ui.design.PresentationSheet(actions) { sheet = null }
                     } else if (sheet == "surfacecheck") {
                         com.rm.parrotmetric.ui.design.SurfaceCheckSheet(design) { design.stopPrintCheck(); sheet = null }
                     } else if (sheet == "printcheck") {
                         com.rm.parrotmetric.ui.design.PrintCheckSheet(design) { design.stopPrintCheck(); sheet = null }
-                    } else if (sheet == "interference") {
-                        com.rm.parrotmetric.ui.design.InterferenceSheet(design) { sheet = null }
+                    } else if (sheet == "interference" || sheet == "clearance") {
+                        com.rm.parrotmetric.ui.design.InterferenceSheet(design, actions, sheet == "clearance") { sheet = null }
                     } else if (sheet == "insert") {
                         com.rm.parrotmetric.ui.design.InsertSheet(state.projects.map { it.name }, actions::insertDesign, actions::updateLinks) { sheet = null }
                     } else if (sheet == "partslist") {
@@ -702,11 +708,12 @@ private val fieldKeys = setOf("Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Y", "Ctrl+A", "Ctr
 val LocalKeyboard = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable
-private fun TopBar(logo: @Composable () -> Unit, state: ModelState, design: DesignEditor, actions: ModelActions, onParts: () -> Unit, onExport: () -> Unit, onVersions: () -> Unit) {
+private fun TopBar(logo: @Composable () -> Unit, state: ModelState, design: DesignEditor, actions: ModelActions, presenting: Boolean, onParts: () -> Unit, onExport: () -> Unit, onVersions: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     design.version
     val bodies = design.built?.bodies?.size ?: 0
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    val bar = if (presenting) Modifier.background(Palette.ground) else Modifier
+    Row(bar.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
             Tip("Menu") { IconButton(onClick = { menu = true }) { logo() } }
             DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = Palette.raised) {
@@ -922,6 +929,13 @@ private fun HistoryChip(design: DesignEditor, actions: ModelActions, entry: Hist
                 { Text("Save as DXF…") },
                 onClick = { menu = false; design.sketchDxf(entry.id)?.let { text -> actions.saveFile("${entry.name}.dxf") { text.encodeToByteArray() } } },
             )
+            if (design.design.feature(entry.id) is com.rm.parrotmetric.design.SheetMetalFeature) MenuRow(
+                { Text("Save flat pattern as DXF…") },
+                onClick = {
+                    menu = false
+                    design.flatDxf(entry.id)?.let { text -> actions.saveFile("${entry.name}.dxf") { text.encodeToByteArray() } }
+                },
+            )
             MenuRow({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.rollToStep(entry.id) })
             MenuRow({ Text(if (entry.off) "Turn on" else "Turn off") }, onClick = { menu = false; design.leavePanel { design.setOff(entry.id, !entry.off) } })
             MenuRow({ Text("Delete") }, onClick = { menu = false; design.leavePanel { design.delete(entry.id) } })
@@ -1090,7 +1104,7 @@ private fun ExpandedModel(
     var partsOpen by remember { mutableStateOf(true) }
     val context = ToolContext(state, design, actions) { setSheet(it) }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        TopBar(logo, state, design, actions, onParts = { partsOpen = !partsOpen }, onExport = { setSheet("export") }, onVersions = { setSheet("versions") })
+        TopBar(logo, state, design, actions, sheet == "presentation", onParts = { partsOpen = !partsOpen }, onExport = { setSheet("export") }, onVersions = { setSheet("versions") })
         Toolbar(context)
         Row(Modifier.weight(1f).fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Parts above and the history below, each taking at most half the height.
@@ -1119,15 +1133,16 @@ private fun ExpandedModel(
                     Message(design)
                 }
             }
-            val docked = design.panel != null || sheet in setOf("measure", "section", "printcheck", "surfacecheck", "interference", "parameters", "export", "insert", "partslist", "versions")
+            val docked = design.panel != null || sheet in setOf("measure", "section", "presentation", "printcheck", "surfacecheck", "interference", "clearance", "parameters", "export", "insert", "partslist", "versions")
             if (docked) Box(Modifier.width(380.dp)) {
                 when {
-                    design.panel != null -> FeaturePanel(design, docked = true)
+                    design.panel != null -> FeaturePanel(design, actions = actions, docked = true)
                     sheet == "measure" -> com.rm.parrotmetric.ui.design.MeasureSheet(design) { design.stopMeasuring(); setSheet(null) }
                     sheet == "section" -> com.rm.parrotmetric.ui.design.SectionSheet(design) { design.stopSection(); setSheet(null) }
                     sheet == "printcheck" -> com.rm.parrotmetric.ui.design.PrintCheckSheet(design) { design.stopPrintCheck(); setSheet(null) }
+                    sheet == "presentation" -> com.rm.parrotmetric.ui.design.PresentationSheet(actions) { setSheet(null) }
                     sheet == "surfacecheck" -> com.rm.parrotmetric.ui.design.SurfaceCheckSheet(design) { design.stopPrintCheck(); setSheet(null) }
-                    sheet == "interference" -> com.rm.parrotmetric.ui.design.InterferenceSheet(design) { setSheet(null) }
+                    sheet == "interference" || sheet == "clearance" -> com.rm.parrotmetric.ui.design.InterferenceSheet(design, actions, sheet == "clearance") { setSheet(null) }
                     sheet == "parameters" -> com.rm.parrotmetric.ui.design.ParametersSheet(design, actions) { setSheet(null) }
                     sheet == "insert" -> com.rm.parrotmetric.ui.design.InsertSheet(state.projects.map { it.name }, actions::insertDesign, actions::updateLinks) { setSheet(null) }
                     sheet == "partslist" -> com.rm.parrotmetric.ui.design.PartsListSheet(design) { setSheet(null) }

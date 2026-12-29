@@ -14,6 +14,7 @@ Edges that join smoothly are taken together, so one tap can pick the whole way r
 
 - **Shell** hollows the body out to the wall thickness you give. The faces you pick are left open, and with none it's hollow inside.
 - **Lip** stands a lip round the inside of an opening, on the top of its wall: tap the top face, then set the **Width** and **Height**. Under **Groove in**, pick the lid and it gets a groove the lip fits into, with the **Gap** you give all round (0.2 mm to start). The lid should sit on the top of the wall.
+- **Mounting post** stands a post at each hole point in a sketch on a face. Pick a starting hole size or enter your own. Check the diameter and depth against your screw or insert before printing. Zero depth runs the hole down to the mounting face. Set **Base radius** to round the foot and **Rib thickness** to add four braces.
 - **Snap fit** puts a clip at each point in a sketch on a face, such as points along the inside of the walls on a lid's underside. Each is a beam standing out of the face with a hook at its end, pointing away from the middle of the part, so it catches the wall. Set its **Length**, **Width** and **Thickness**, how far the hook sticks out (**Overhang**) and how long it is (**Hook**). Under **Catch in**, pick the other part and it gets a recess for each hook, with the **Gap** you give.
 - **Press pull** moves a face in or out, and the faces next to it follow. A distance above 0 adds to the body, which makes a hole smaller. The panel says which way it goes. Drag the yellow handle on the face to change the distance.
 - **Delete face** takes faces away and closes the gap, for getting rid of a round or a small feature.
@@ -49,3 +50,7 @@ Tools that work on whole bodies also list them by name in their panel, to pick o
 - **Move** moves and turns bodies by set distances and an angle. **Move a copy** leaves the original where it was.
 - **Scale** makes bodies bigger or smaller, the same every way or by a different amount along each axis.
 - **Align** moves a body so the face you picked meets another face or plane, with a **Gap**, and can **Line up the middles** and make them **Face the same way**.
+
+## Replacing missing edges and faces
+
+Open the step in the history. For a fillet or chamfer, choose **Pick edges again** and select all the edges you want. For a shell, draft, press pull, deleted or replaced faces or an offset surface, use **Pick faces again**. The step keeps its sizes. Pick the pivot or replacement surface again too.

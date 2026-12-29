@@ -823,7 +823,7 @@ JNIEXPORT jstring JNICALL Java_com_rm_parrotmetric_Core_relocate(JNIEnv* env, jo
 
 /**
  * Reads a file into a body. format: 0 STL, 3 OBJ, 4 3MF (meshes; a 3MF's
- * objects become one body), 1 STEP, 2 IGES (solids, faces named F<id>.i<k>).
+ * objects become one body), 1 STEP, 2 IGES, 5 FCStd (solids, faces named F<id>.i<k>).
  */
 JNIEXPORT jlong JNICALL Java_com_rm_parrotmetric_Core_importBody(JNIEnv* env, jobject, jint id, jbyteArray data, jint format) {
     try {
@@ -833,7 +833,7 @@ JNIEXPORT jlong JNICALL Java_com_rm_parrotmetric_Core_importBody(JNIEnv* env, jo
             pm::RepairReport report;
             b.mesh = pm::MeshBody::fromMesh(pm::repair(readMesh(bytes, format), report));
         } else {
-            pm::Solid s = pm::readSolid(bytes, format == 1 ? pm::SolidFormat::Step : pm::SolidFormat::Iges);
+            pm::Solid s = format == 5 ? pm::readDocument(bytes) : pm::readSolid(bytes, format == 1 ? pm::SolidFormat::Step : pm::SolidFormat::Iges);
             pm::NamedShape named;
             named.shape = s.shape();
             int k = 0;
@@ -1064,6 +1064,33 @@ JNIEXPORT jlongArray JNICALL Java_com_rm_parrotmetric_Core_splitBy(JNIEnv* env, 
         fail(env, e.what());
         return nullptr;
     }
+}
+
+JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_gapLocation(JNIEnv* env, jobject, jlong a, jlong b) {
+    try {
+        std::unique_lock<std::mutex> g(lock);
+        const pm::Body x = store.get(a);
+        const pm::Body y = store.get(b);
+        g.unlock();
+        pm::GapLocation pos;
+        if (x.solid && y.solid && pm::locateGap(*x.solid, *y.solid, pos)) {
+            std::vector<std::string> result{std::to_string(pos.x), std::to_string(pos.y), std::to_string(pos.z)};
+            result.insert(result.end(), pos.faces.begin(), pos.faces.end());
+            return stringArray(env, result);
+        }
+    } catch (const std::exception&) {}
+    return stringArray(env, {});
+}
+
+JNIEXPORT jdouble JNICALL Java_com_rm_parrotmetric_Core_minimumGap(JNIEnv* env, jobject, jlong a, jlong b) {
+    try {
+        std::unique_lock<std::mutex> g(lock);
+        const pm::Body x = store.get(a);
+        const pm::Body y = store.get(b);
+        g.unlock();
+        if (x.solid && y.solid) return pm::minimumGap(*x.solid, *y.solid);
+    } catch (const std::exception&) {}
+    return -1;
 }
 
 /** How much two bodies overlap, mm³. */
@@ -1540,6 +1567,7 @@ JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_show(JNIEnv* env, jobject, 
         s.cornerNames = c.cornerNames;
         triangles += c.triangles;
         meshes.push_back(*c.mesh);
+        if (b.sculpted) meshes.back().edgeColour[3] = 0;
         {
             std::lock_guard<std::mutex> g(lock);
             auto off = bodyOffsets.find(h[i]);
@@ -1555,7 +1583,7 @@ JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_show(JNIEnv* env, jobject, 
             }
         }
         // 0xRRGGBB, or -1 for the usual grey; bit 30 draws it see-through, bit 29 keeps the usual grey,
-        // and bits 24 and 25 are its finish.
+        // and bits 24 to 28 are its finish.
         if (i < tints.size() && tints[i] >= 0) {
             int t = tints[i];
             if (!(t & 0x20000000)) {
@@ -1564,7 +1592,8 @@ JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_show(JNIEnv* env, jobject, 
                 meshes.back().faceColour[2] = float(t & 255) / 255;
             }
             if (t & 0x40000000) meshes.back().faceColour[3] = 0.35f;
-            meshes.back().finish = (t >> 24) & 3;
+            meshes.back().finish = (t >> 24) & 31;
+            if (meshes.back().finish == 8 && !(t & 0x40000000)) meshes.back().faceColour[3] = 0.55f;
         }
         if (b.mesh) s.mesh = std::const_pointer_cast<pm::DisplayMesh>(c.mesh);
         nextShown.push_back(std::move(s));
@@ -2172,6 +2201,28 @@ JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_surfaceChanged(JNIEnv*, job
     renderer.surfaceChanged(w, h);
 }
 
+JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_presentation(JNIEnv*, jobject, jint light, jint background, jboolean edges) {
+    std::lock_guard<std::mutex> g(lock);
+    renderer.presentation(light, background, edges);
+}
+
+JNIEXPORT jbyteArray JNICALL Java_com_rm_parrotmetric_Core_picture(JNIEnv* env, jobject, jboolean transparent) {
+    try {
+        std::vector<uint8_t> pixels, white;
+        int w, h;
+        {
+            std::lock_guard<std::mutex> g(lock);
+            w = renderer.width();
+            h = renderer.height();
+            renderer.capture(transparent, pixels, white);
+        }
+        auto png = pm::encodePicture(w, h, pixels, white);
+        return png.empty() ? nullptr : array(env, png);
+    } catch (const std::exception&) {
+        return nullptr;
+    }
+}
+
 /** True while the view is moving and wants another frame. */
 JNIEXPORT jboolean JNICALL Java_com_rm_parrotmetric_Core_drawFrame(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> g(lock);
@@ -2537,6 +2588,23 @@ JNIEXPORT jdoubleArray JNICALL Java_com_rm_parrotmetric_Core_sculptInfo(JNIEnv* 
 }
 
 /** 0 clears the mask, 1 turns it inside out, 2 evens out the triangles at [edge] mm (0: as they are on average). */
+JNIEXPORT jdoubleArray JNICALL Java_com_rm_parrotmetric_Core_sculptBounds(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> g(lock);
+    double box[6] = {};
+    if (sculpt) {
+        auto b = sculpt->bounds();
+        std::copy(b.begin(), b.end(), box);
+    }
+    auto out = env->NewDoubleArray(6);
+    env->SetDoubleArrayRegion(out, 0, 6, box);
+    return out;
+}
+
+JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_sculptCage(JNIEnv*, jobject, jint x, jint y, jint z, jint axis, jdouble mm) {
+    std::lock_guard<std::mutex> g(lock);
+    if (sculpt) sculpt->cage(x, y, z, axis, float(mm));
+}
+
 JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_sculptChange(JNIEnv*, jobject, jint what, jdouble edge) {
     std::lock_guard<std::mutex> g(lock);
     if (!sculpt) return;
@@ -2585,6 +2653,7 @@ JNIEXPORT jlong JNICALL Java_com_rm_parrotmetric_Core_sculptedBody(JNIEnv* env, 
         std::optional<pm::Mesh> mesh;
         if (from) mesh = from->asMesh().toMesh();
         pm::Body b;
+        b.sculpted = true;
         b.mesh = pm::MeshBody::fromMesh(pm::Sculpt::result(bytesOf(env, packed), mesh ? &*mesh : nullptr, from && !from->isMesh()));
         std::lock_guard<std::mutex> g(lock);
         return store.add(std::move(b));

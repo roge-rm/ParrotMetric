@@ -90,7 +90,7 @@ fun modelShortcuts(c: ToolContext, openFinder: () -> Unit, openKeys: () -> Unit,
     val actions = c.actions
     val view = { yaw: Double, pitch: Double -> actions.viewFrom(yaw.toFloat(), pitch.toFloat()) }
     return Tools.all.map { t ->
-        Shortcut(t.label, listOfNotNull(t.key), "Tools (${t.group.label})", t.enabled(c)) { Tools.run(t, c) }
+        Shortcut(t.label, listOfNotNull(t.key), "Tools (${t.group.label})", t.enabled(c), t.aliases) { Tools.run(t, c) }
     } + listOf(
         Shortcut("New design", keys("Ctrl+N"), "File") { actions.newDesign() },
         Shortcut("Open", keys("Ctrl+O"), "File") { actions.openFile() },
@@ -263,7 +263,7 @@ fun ToolFinder(shortcuts: List<Shortcut>, close: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val matches = shortcuts.distinctBy { it.label }
-        .filter { it.label.contains(query.trim(), ignoreCase = true) }
+        .filter { it.label.contains(query.trim(), ignoreCase = true) || it.aliases.contains(query.trim(), ignoreCase = true) }
         .sortedWith(compareBy({ !it.enabled }, { !it.label.startsWith(query.trim(), ignoreCase = true) }))
         .take(8)
     fun run(s: Shortcut) {

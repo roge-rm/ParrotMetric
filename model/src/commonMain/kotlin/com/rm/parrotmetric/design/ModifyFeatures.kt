@@ -127,6 +127,8 @@ data class JointFeature(
     val slideMax: Double? = null,
     val linkedTo: Int? = null,
     val ratio: Double? = null,
+    /** Signed stroke in mm of a slide following an eccentric circular cam. */
+    val camLift: Double? = null,
 ) : Feature() {
     override fun key() = this
 

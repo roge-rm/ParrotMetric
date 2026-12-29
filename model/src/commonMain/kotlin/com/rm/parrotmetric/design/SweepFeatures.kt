@@ -18,7 +18,7 @@ data class SweepFeature(
     override fun key() = this
 }
 
-/** A round tube along a path, [diameter] across, hollow to [inner] when that's more than 0 (mm). */
+/** A frame member or a round tube along a path, [diameter] across, hollow to [inner] when that's more than 0 (mm). */
 data class PipeFeature(
     override val id: Int,
     override val name: String,
@@ -26,6 +26,7 @@ data class PipeFeature(
     val diameter: Double,
     val inner: Double,
     val operation: Operation,
+    val frame: FrameSection? = null,
 ) : Feature() {
     override fun key() = this
 }

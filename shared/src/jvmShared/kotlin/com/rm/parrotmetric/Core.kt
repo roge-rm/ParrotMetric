@@ -58,6 +58,7 @@ object Core : NativeCore {
     override external fun primitive(id: Int, plane: DoubleArray, kind: Int, u: Double, v: Double, a: Double, b: Double, c: Double): Long
     override external fun bounds(body: Long): DoubleArray
     override external fun splitBy(id: Int, body: Long, tool: Long): LongArray
+    override external fun minimumGap(a: Long, b: Long): Double
     override external fun overlapVolume(a: Long, b: Long): Double
     override external fun selectedCorners(): Array<String>
     override external fun corner(body: Long, name: String): DoubleArray?
@@ -155,4 +156,9 @@ object Core : NativeCore {
     override external fun faceEdges(faces: Array<String>): Array<String>
     override external fun chainSelection(): IntArray
     override external fun handlePlace(body: Long, name: String, edge: Boolean): DoubleArray?
+    override external fun presentation(light: Int, background: Int, edges: Boolean)
+    override external fun picture(transparent: Boolean): ByteArray?
+    override external fun sculptCage(x: Int, y: Int, z: Int, axis: Int, mm: Double)
+    override external fun gapLocation(a: Long, b: Long): Array<String>
+    override external fun sculptBounds(): DoubleArray
 }

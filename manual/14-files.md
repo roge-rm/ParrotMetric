@@ -56,3 +56,7 @@ When you come back to the app, it loads a newer copy if another device has chang
 The browser version can only use a server that allows requests from other sites (CORS), which most don't unless set up for it.
 
 **Stop using** goes back to no projects folder. The designs stay where they are.
+
+## FCStd documents
+
+**Import** reads visible solids saved as BREP shapes in an FCStd file. They come in as one body, with the positions stored in the shapes. The feature history, links, assembly placements and mesh objects stay in the original document. For assemblies or files without saved shapes, use STEP.

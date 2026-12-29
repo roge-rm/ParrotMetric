@@ -1,4 +1,10 @@
 #include "io/exchange.h"
+#include "io/mesh_formats.h"
+
+#include <BRep_Builder.hxx>
+#include <BRepTools.hxx>
+#include <TopoDS_Compound.hxx>
+#include <TopExp_Explorer.hxx>
 
 #include <IGESControl_Controller.hxx>
 #include <IGESControl_Reader.hxx>
@@ -47,6 +53,27 @@ struct Remove {
 void setScratchDirectory(const std::string& path) {
     std::lock_guard<std::mutex> g(exchangeLock);
     scratch = path;
+}
+
+Solid readDocument(const std::vector<uint8_t>& data) {
+    std::lock_guard<std::mutex> g(exchangeLock);
+    try {
+        BRep_Builder builder;
+        TopoDS_Compound combined;
+        builder.MakeCompound(combined);
+        for (const auto& shape : documentShapes(data)) {
+            TopoDS_Shape part;
+            std::istringstream in(shape);
+            BRepTools::Read(part, in, builder);
+            if (part.IsNull()) throw std::runtime_error("Couldn't read a saved shape in the document");
+            for (TopExp_Explorer solid(part, TopAbs_SOLID); solid.More(); solid.Next())
+                builder.Add(combined, solid.Current());
+        }
+        if (combined.NbChildren() == 0) throw std::runtime_error("No visible BREP solids saved in the document");
+        return Solid::fromShape(combined);
+    } catch (const Standard_Failure&) {
+        throw std::runtime_error("Couldn't read the saved shapes");
+    }
 }
 
 Solid readSolid(const std::vector<uint8_t>& data, SolidFormat format) {

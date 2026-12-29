@@ -181,7 +181,7 @@ class Rebuilder(private val kernel: Kernel) {
             val plane = resolvePlane(f.plane, bodies, f, planes)
             val followed = follow(f, plane, bodies)
             keep(bodies)
-            Step(f.key(), bodies, planes + (f.id to plane), if (followed) null else "What it projected changed shape. Open it and project again.", made)
+            Step(f.key(), bodies, planes + (f.id to plane), if (followed) null else "A projected edge is missing. Repair or detach the link.", made)
         }
         is PlaneFeature -> {
             val base = resolvePlane(f.base, bodies, f, planes)
@@ -309,7 +309,11 @@ class Rebuilder(private val kernel: Kernel) {
             val plane = planes[f.sketchId] ?: throw KernelException("Its sketch couldn't be built")
             applyTool(f, kernel.sweep(f.id, plane, sketch.curves(), f.regions, pathOf(f.path, f, bodies, planes, all)), f.operation, bodies, planes, made)
         }
-        is PipeFeature -> applyTool(f, kernel.pipe(f.id, pathOf(f.path, f, bodies, planes, all), f.diameter, f.inner), f.operation, bodies, planes, made)
+        is PipeFeature -> {
+            val path = pathOf(f.path, f, bodies, planes, all)
+            val tool = f.frame?.build(kernel, f.id, path) ?: kernel.pipe(f.id, path, f.diameter, f.inner)
+            applyTool(f, tool, f.operation, bodies, planes, made)
+        }
         is GearFeature -> {
             val g = meshed(f, all)
             val plane = resolvePlane(g.plane, bodies, f, planes)
@@ -319,6 +323,16 @@ class Rebuilder(private val kernel: Kernel) {
         is CoilFeature -> {
             val plane = resolvePlane(f.plane, bodies, f, planes)
             applyTool(f, kernel.coil(f.id, plane, f.u, f.v, f.diameter, f.pitch, f.turns, f.section, f.square), f.operation, bodies, planes, made)
+        }
+        is SheetMetalFeature -> applyTool(f, f.build(kernel), Operation.NewBody, bodies, planes, made)
+        is BossFeature -> {
+            val sketch = sketchOf(f.sketchId, all)
+            val plane = planes[f.sketchId] ?: throw KernelException("Its sketch couldn't be built")
+            val face = (sketch.plane as? PlaneRef.OnFace)?.face
+            val base = bodyWithFace(face?.let { ref(sketch, it, false, bodies) }, bodies)
+                ?: throw KernelException("Sketch the posts on their mounting face")
+            val points = sketch.sketch.run { holePoints().map { Triple(it.id, x(it), y(it)) } }
+            replace(f, bodies, planes, made, base) { f.build(kernel, base.handle, plane, points) }
         }
         is SnapFitFeature -> {
             val sketch = sketchOf(f.sketchId, all)
@@ -634,7 +648,14 @@ class Rebuilder(private val kernel: Kernel) {
                 Step(f.key(), bodies, planes, null, made)
             } else {
                 val (p, d) = jointAxis(f, bodies)
-                val m = jointMatrix(f, p, d, jointTurn(f, bodies, all))
+                val m = if (f.kind == JointKind.Slide && f.camLift != null && f.linkedTo != null) {
+                    val before = all.takeWhile { it.id != f.id }
+                    val driver = before.filterIsInstance<JointFeature>().firstOrNull { it.id == f.linkedTo && it.kind == JointKind.Turn }
+                        ?: throw KernelException("Pick an earlier Turn joint for the cam")
+                    val angle = jointTurn(driver, bodies, before)
+                    val rise = f.camLift * (1 - kotlin.math.cos(angle)) / 2
+                    jointMatrix(f.copy(value = f.value + rise), p, d, 0.0)
+                } else jointMatrix(f, p, d, jointTurn(f, bodies, all))
                 val group = rigidWith(f.moving, f.fixed, all.subList(0, all.indexOf(f).coerceAtLeast(0)))
                 val out = mutableListOf<BodyState>()
                 try {
@@ -1186,25 +1207,26 @@ class Rebuilder(private val kernel: Kernel) {
      * they've changed shape, when it's left as it was.
      */
     private fun follow(f: SketchFeature, plane: SketchPlane, bodies: List<BodyState>): Boolean {
+        val face = (f.plane as? PlaneRef.OnFace)?.face?.let { ref(f, it, false, bodies) }
+        fun source(link: com.rm.parrotmetric.sketch.ProjectionLink): List<ProfileCurve>? {
+            if (!link.section) {
+                val body = bodyWithFace(face, bodies) ?: return null
+                return kernel.faceOutline(body.handle, face ?: return null, plane)
+            }
+            val through = bodies.filter { it.label in link.bodies }
+            if (through.isEmpty() || through.size != link.bodies.distinct().size) return null
+            // Sample just behind a face, then in front for a body standing on the plane.
+            fun at(b: BodyState, offset: Double) = kernel.section(listOf(b.handle), plane.copy(origin = plane.origin + plane.normal * offset))
+            return through.flatMap { b ->
+                if (link.middle) at(b, middleOf(b, plane)) ?: return null
+                else at(b, -0.01)?.ifEmpty { at(b, 0.01) } ?: return null
+            }
+        }
         var ok = true
         for (link in f.sketch.links) {
-            val curves = if (link.section) {
-                val through = bodies.filter { it.label in link.bodies }
-                if (through.isEmpty()) continue
-                // Each body a hair behind the plane, so a sketch on a body's flat top still finds its
-                // outline; else a hair in front, for a body standing on the plane.
-                fun at(b: BodyState, offset: Double) = kernel.section(listOf(b.handle), plane.copy(origin = plane.origin + plane.normal * offset))
-                val found = through.map { b ->
-                    if (link.middle) at(b, middleOf(b, plane)) ?: return true
-                    else at(b, -0.01)?.ifEmpty { at(b, 0.01) } ?: return true
-                }
-                found.flatten()
-            } else {
-                val face = (f.plane as? PlaneRef.OnFace)?.face ?: continue
-                val body = bodies.firstOrNull { face in kernel.faceNames(it.handle) } ?: continue
-                kernel.faceOutline(body.handle, face, plane) ?: return true
-            }
-            if (!com.rm.parrotmetric.sketch.SketchOps.reproject(f.sketch, link, curves)) ok = false
+            val curves = source(link)
+            link.missing = curves == null || !com.rm.parrotmetric.sketch.SketchOps.reproject(f.sketch, link, curves)
+            if (link.missing) ok = false
         }
         return ok
     }

@@ -89,3 +89,9 @@ With **Select** in hand, drag points or curves to move them. Each tap adds to wh
 - **Project** brings a face's edges into a sketch drawn on that face, or where the bodies cross the sketch's plane, as fixed curves to draw against. They stay tied to what they came from: change the part they came from, such as a board you're making a case for, and they move with it, along with anything sized from them. If its edges change shape, say a hole is added, the sketch says so and you project again.
 - **Add drawing** brings in an SVG or DXF file's curves, at their size in the file in millimetres.
 - A picture to trace over goes in with **Canvas**, under **Construct**.
+
+## Repairing a projected edge
+
+Missing projections show in red. Select the old edge in the sketch. Under **Bring in**, choose **Repair link** and pick the new body edge. The sketch keeps its dimensions and constraints. The new edge has to fit them. Edges that share a point with another projection need detaching first.
+
+**Detach edge** keeps the edge fixed where it is. For a whole projection, **Detach outline** stops the whole outline following the body.

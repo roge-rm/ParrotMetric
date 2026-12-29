@@ -40,7 +40,8 @@ sealed class PlaneRef {
 }
 
 class SketchFeature(override val id: Int, override val name: String, val plane: PlaneRef, val sketch: Sketch) : Feature() {
-    override fun key(): Any = listOf(id, plane, sketch.profileCurves())
+    override fun key(): Any = listOf(id, plane, sketch.profileCurves(), sketch.links.toList(),
+        sketch.holePoints().map { Triple(it.id, sketch.x(it), sketch.y(it)) })
 }
 
 /** Which closed area of a sketch: the curves round it, and a point inside it when it was picked. */

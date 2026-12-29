@@ -25,3 +25,15 @@ Cuts the view through on a plane, to see inside. Pick the plane and slide it thr
 ## Interference
 
 Lists the bodies that overlap each other and how much, which on parts meant to fit together usually means something's wrong.
+
+## Presentation
+
+Choose **Presentation** under **Inspect**. Turn the part to show the side you want, then choose the light and background. The part casts a shadow on the ground when seen from above. **Show edges** draws the outlines. Close the panel to go back to modelling.
+
+**Save picture** saves the view as a PNG without the controls, sketches or construction planes. Tick **Transparent PNG** to leave out the background.
+
+To change how a body catches the light, tap its colour dot in **Parts** and pick a finish. You can use matte or glossy plastic, rubber, aluminium, steel, brass or translucent plastic. The design keeps each body's finish. It doesn't change the weight shown in Measure.
+
+## Clearance
+
+Set **Minimum gap** to the space you need between printed parts. The list shows pairs of visible solids closer than that, with the smallest distance between them. Tap a pair to zoom in on the gap and select the faces there. Touching or overlapping parts show zero. Use **Interference** to check how much they overlap. A gap involving a mesh is unavailable.

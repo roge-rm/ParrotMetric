@@ -181,7 +181,10 @@ class AppController(
         val points = only.ifEmpty { s.points }
         if (points.isEmpty()) return false
         val projection = com.rm.parrotmetric.ui.sketch.PlaneProjection(camera, sketch.plane)
-        val onScreen = points.map { projection.toScreen(s.x(it), s.y(it)) }
+        val onScreen = points.map { projection.toScreen(s.x(it), s.y(it)) }.toMutableList()
+        if (only.isEmpty()) for (d in s.constraints.filterIsInstance<com.rm.parrotmetric.sketch.Constraint.Dimension>()) {
+            com.rm.parrotmetric.ui.sketch.placed(d, s, projection)?.let { onScreen += it }
+        }
         val x0 = onScreen.minOf { it.x }; val x1 = onScreen.maxOf { it.x }
         val y0 = onScreen.minOf { it.y }; val y1 = onScreen.maxOf { it.y }
         val (l, t, r, b) = covered
@@ -334,10 +337,10 @@ class AppController(
     }
 
     /** The design, with a new sketch that's still open, and with [sculpted] what's being sculpted. */
-    private fun autosaveContent(sculpted: Boolean = false): String {
+    private fun autosaveContent(sculpted: Boolean = false, title: String = state.title): String {
         val drawing = newSketch?.let { (ref, name) -> state.sketch?.let { Triple(name, ref, it.sketch) } }
         val mesh = if (sculpted && state.sculpt != null) core.sculptPack() else null
-        return design.fileText(state.title, drawing, mesh)
+        return design.fileText(title, drawing, mesh)
     }
 
     private fun opening() {
@@ -431,7 +434,7 @@ class AppController(
         }
         val format = FileFormat.forName(name)
         if (format == null) {
-            design.message = "Open a design, a picture, or an STL, 3MF, OBJ, STEP or IGES file"
+            design.message = "Open a design, a picture, or an STL, 3MF, OBJ, STEP, IGES or FCStd file"
             return
         }
         // From the start screen, a mesh or solid file starts a new design.
@@ -516,12 +519,15 @@ class AppController(
         }
     }
 
-    private fun writeDesign(sink: FileSink) {
-        val text = autosaveContent(sculpted = true)
+    private fun writeDesign(sink: FileSink, title: String = state.title) {
+        val text = autosaveContent(sculpted = true, title = title)
         scope.launch {
             if (sink.write(text.encodeToByteArray())) {
                 document = sink
-                state = state.copy(title = sink.name.substringBeforeLast('.'))
+                if (title != state.title) {
+                    state = state.copy(title = title)
+                    saveNow()
+                }
                 design.message = "Saved ${sink.name}"
             } else {
                 design.message = "Couldn't save the file"
@@ -618,6 +624,26 @@ class AppController(
 
     /** The view's covered edges as last sent, so layout passes that don't change them send nothing. */
     private var covered = listOf(0f, 0f, 0f, 0f)
+
+    private var closing = false
+
+    /** Window close, Quit and Ctrl+Q share the same save prompt. */
+    fun requestQuit() {
+        val close = quit ?: return
+        if (closing || afterSavePrompt != null) return
+        closing = true
+        scope.launch {
+            try {
+                saveNow()
+                if (documentDirty && afterSavePrompt == null) {
+                    afterSavePrompt = close
+                    state = state.copy(savePrompt = state.title.ifBlank { "Untitled" })
+                } else if (afterSavePrompt == null) close()
+            } finally {
+                closing = false
+            }
+        }
+    }
 
     val actions = object : ModelActions {
         override fun newDesign() = beforeReplacing {
@@ -755,12 +781,7 @@ class AppController(
             applyDetail()
         }
 
-        override fun quit() {
-            scope.launch {
-                saveNow()
-                quit?.invoke()
-            }
-        }
+        override fun quit() = requestQuit()
 
         override fun save() {
             if (folder != null && document == null) scope.launch { writeToFolder(quiet = false) }
@@ -839,13 +860,34 @@ class AppController(
             state = state.copy(folderName = null, projects = emptyList())
         }
 
-        override fun saveAs() = files.create(state.title + ".pmet", ::writeDesign)
+        override fun saveAs() = files.create(state.title + ".pmet") { sink ->
+            writeDesign(sink, sink.name.substringBeforeLast('.').ifBlank { state.title })
+        }
         override fun openFile() = files.open(listOf("pmet")) { name, bytes -> opened(name, bytes) }
         override fun importFile() = files.open(importTypes) { name, bytes -> opened(name, bytes, null) }
         override fun readFile(then: (String, ByteArray?) -> Unit) = files.open(then)
         override fun handOff(to: String, request: ExportRequest) = this@AppController.handOff(to, request)
 
         override fun today() = files.today() ?: com.rm.parrotmetric.ui.drawing.DrawingState.today()
+
+        override fun presentation(light: Int, background: Int, edges: Boolean) {
+            gl { core.presentation(light, background, edges) }
+        }
+
+        override fun savePicture(transparent: Boolean) {
+            val picture = kotlinx.coroutines.CompletableDeferred<ByteArray?>()
+            gl { picture.complete(core.picture(transparent)) }
+            files.create(state.title + ".png") { sink ->
+                scope.launch {
+                    design.message = try {
+                        val bytes = kotlinx.coroutines.withTimeoutOrNull(15000L) { picture.await() }
+                        if (bytes != null && sink.write(bytes)) "Saved ${sink.name}" else "Couldn't save the picture"
+                    } catch (e: RuntimeException) {
+                        e.message ?: "Couldn't save the picture"
+                    }
+                }
+            }
+        }
 
         override fun saveFile(name: String, bytes: () -> ByteArray) = files.create(name) { sink ->
             scope.launch {
@@ -871,6 +913,25 @@ class AppController(
         override fun chainSelection() {
             selectionChanged(core.chainSelection())
             gl {}
+        }
+
+        override fun focusGap(a: String, b: String, gap: Double) {
+            val version = design.version
+            scope.launch {
+                val hit = design.gapLocation(a, b)
+                if (design.version != version) return@launch
+                if (hit.size < 5) {
+                    selectBody(a, false)
+                    selectBody(b, true)
+                    return@launch
+                }
+                val view = core.currentView()
+                for (i in 0..2) view[i] = hit[i].toFloatOrNull() ?: return@launch
+                view[5] = minOf(view[5], maxOf(20f, gap.toFloat() * 12))
+                core.select(emptyArray(), intArrayOf(), hit.drop(3).toTypedArray(), emptyArray())
+                selectionChanged(intArrayOf(core.selectedFaces().size, 0, 0, 0))
+                gl { core.setView(view) }
+            }
         }
 
         override fun selectBody(label: String, add: Boolean) {

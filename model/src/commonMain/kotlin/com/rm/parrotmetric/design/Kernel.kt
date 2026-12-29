@@ -98,6 +98,9 @@ interface Kernel {
     fun separate(id: Int, body: Long): List<Long> = throw KernelException("Not here")
     /** A body cut where another body's surface passes through it; the tool is left as it is. */
     fun splitBy(id: Int, body: Long, tool: Long): List<Long>
+    /** Closest distance between solids in mm, negative on failure. */
+    fun gapLocation(a: Long, b: Long): List<String> = emptyList()
+    fun minimumGap(a: Long, b: Long): Double = -1.0
     /** How much two bodies overlap, mm³. */
     fun overlapVolume(a: Long, b: Long): Double = 0.0
     /** Where bodies cross a plane, flattened onto it; null where that can't be worked out here. */
@@ -153,4 +156,11 @@ interface Kernel {
     fun signature(body: Long, name: String, edge: Boolean): DoubleArray? = null
     /** The face or edge of a body most like a signature, or null if none is close enough to be the same one. */
     fun relocate(body: Long, signature: DoubleArray): String? = null
+}
+
+/** Give each part of a compound step its own face names. Takes ownership of tool. */
+internal fun Kernel.tagTool(id: Int, tag: String, tool: Long): Long = try {
+    transform(id, tool, doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0), tag)
+} finally {
+    release(tool)
 }

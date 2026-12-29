@@ -157,11 +157,12 @@ fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions) {
     ) {
         TopBar(editor, state, drawing, title, actions, marks)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            SheetView(state, drawing, marks)
+            SheetView(state, drawing, marks, sheet)
             Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val hint = state.message ?: when {
                     state.working -> "Working out the views…"
                     state.tool == DrawingTool.Dimension && state.firstPoint != null -> "${tap()} the second point"
+                    state.repairing != null -> "${tap()} two new points or a circle"
                     state.tool == DrawingTool.Dimension -> "${tap()} two corners or ends, or a circle"
                     state.tool == DrawingTool.Note -> "${tap()} where the note goes"
                     else -> null
@@ -224,7 +225,7 @@ private fun TopBar(editor: DesignEditor, state: DrawingState, drawing: Drawing, 
  * a menu.
  */
 @Composable
-private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) {
+private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>, sheet: Boolean) {
     var zoom by remember { mutableFloatStateOf(0f) }
     // The box being dragged, corner to corner on screen, and where the right-click menu is open.
     var box by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -235,15 +236,21 @@ private fun SheetView(state: DrawingState, drawing: Drawing, marks: List<Mark>) 
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     fun fit() {
-        if (size.width <= 0f) return
         val pad = 16f * density.density
+        if (min(size.width, size.height) <= 2 * pad) return
         zoom = min((size.width - 2 * pad) / drawing.width.toFloat(), (size.height - 2 * pad) / drawing.height.toFloat())
         ox = (size.width - drawing.width.toFloat() * zoom) / 2
         oy = (size.height + drawing.height.toFloat() * zoom) / 2
     }
-    // Fits when it first has a size and when the paper changes; bars coming and going below leave it be.
-    val sized = size.width > 0f
-    LaunchedEffect(sized, drawing.paper, drawing.portrait, state.fitAsked) { fit() }
+    // Fit on the first layout and the first resize after toggling Sheet. Picking a view keeps the zoom.
+    var fittedPanel by remember { mutableStateOf(sheet) }
+    LaunchedEffect(size) {
+        if (zoom <= 0f || fittedPanel != sheet) {
+            fit()
+            fittedPanel = sheet
+        }
+    }
+    LaunchedEffect(drawing.paper, drawing.portrait, state.fitAsked) { fit() }
     fun sx(x: Double) = ox + x.toFloat() * zoom
     fun sy(y: Double) = oy - y.toFloat() * zoom
     fun toSheet(p: Offset) = ((p.x - ox) / zoom).toDouble() to ((oy - p.y) / zoom).toDouble()
@@ -557,6 +564,7 @@ private fun PickedBar(state: DrawingState, drawing: Drawing) {
                 }
                 is DrawingPick.Dimension -> {
                     val m = drawing.dimensions.firstOrNull { it.id == p.id } ?: return@Row
+                    Chip("Repair", false) { state.repairDimension(m.id) }
                     if (m.kind == DimensionKind.Diameter || m.kind == DimensionKind.Radius || m.kind == DimensionKind.Hole) {
                         val kinds = listOf(DimensionKind.Diameter, DimensionKind.Radius, DimensionKind.Hole)
                         Box(Modifier.weight(1f)) {

@@ -65,4 +65,15 @@ class VersionsTest {
         DesignFile.read(DesignFile.write(d, "x"), back)
         assertEquals(Design.BodyInfo(colour = 0x336699, seeThrough = true, finish = com.rm.parrotmetric.design.Finish.Metal), back.info("Body 1"))
     }
+
+    @Test
+    fun presentationFinishesSurviveSaving() {
+        val d = Design()
+        for (finish in com.rm.parrotmetric.design.Finish.entries) {
+            d.bodies[finish.name] = Design.BodyInfo(finish = finish)
+        }
+        val back = Design()
+        DesignFile.read(DesignFile.write(d, "x"), back)
+        assertEquals(d.bodies, back.bodies)
+    }
 }

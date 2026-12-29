@@ -92,7 +92,7 @@ inline uint32_t spread10(uint32_t x) {
 constexpr int kLeafSize = 8;
 
 // What a saved record holds, one after another.
-enum Op : uint8_t { OpStroke = 1, OpEvenOut = 2, OpClearMask = 3, OpInvertMask = 4 };
+enum Op : uint8_t { OpStroke = 1, OpEvenOut = 2, OpClearMask = 3, OpInvertMask = 4, OpCage = 5 };
 
 template <typename T> void put(std::vector<uint8_t>& out, T v) {
     const auto* b = reinterpret_cast<const uint8_t*>(&v);
@@ -1318,6 +1318,42 @@ void Sculpt::invertMask() {
     finishChange();
 }
 
+void Sculpt::cage(int x, int y, int z, int axis, float mm) {
+    if (stroking_ || axis < 0 || axis > 2 || !std::isfinite(mm) || mm == 0) return;
+    const int node[3] = {x, y, z};
+    for (int i : node) if (i < 0 || i > 3) return;
+    auto box = bounds();
+    ++strokeNo_;
+    startChange(false);
+    std::vector<uint32_t> moved;
+    for (uint32_t v = 0; v < verts_.size(); ++v) {
+        if (vertTris_[v].empty()) continue;
+        auto& point = verts_[v];
+        float weight = 1 - point.mask;
+        // Tensor product of the three quadratic Bernstein bases.
+        for (int k = 0; k < 3; ++k) {
+            float span = box[k + 3] - box[k];
+            float t = span > 0 ? (point.p[k] - box[k]) / span : 0.5f;
+            if (node[k] == 0) weight *= (1 - t) * (1 - t);
+            if (node[k] == 1) weight *= 2 * t * (1 - t);
+            if (node[k] == 2) weight *= t * t;
+        }
+        if (weight == 0) continue;
+        record(v);
+        point.p[axis] += mm * weight;
+        moved.push_back(v);
+    }
+    open_->changed = !moved.empty();
+    normalsAround(moved);
+    std::vector<uint8_t> op;
+    put(op, uint8_t(OpCage));
+    for (int i : node) put(op, uint8_t(i));
+    put(op, uint8_t(axis));
+    put(op, mm);
+    note(std::move(op));
+    finishChange();
+}
+
 void Sculpt::evenOut(float edge) {
     if (stroking_ || edge <= 0) return;
     ++strokeNo_;
@@ -1621,6 +1657,11 @@ void Sculpt::replay(const std::vector<uint8_t>& record) {
                     if (!begin(points[0], points[1], points[2], b)) break;
                     for (uint32_t i = 1; i < n; ++i) move(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]);
                     end();
+                    break;
+                }
+                case OpCage: {
+                    int x = r.get<uint8_t>(), y = r.get<uint8_t>(), z = r.get<uint8_t>(), axis = r.get<uint8_t>();
+                    cage(x, y, z, axis, r.get<float>());
                     break;
                 }
                 case OpEvenOut: evenOut(r.get<float>()); break;

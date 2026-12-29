@@ -1028,6 +1028,40 @@ std::vector<NamedShape> splitBy(int id, const NamedShape& body, const NamedShape
     }
 }
 
+bool locateGap(const NamedShape& a, const NamedShape& b, GapLocation& out) {
+    try {
+        BRepExtrema_DistShapeShape gap(a.shape, b.shape);
+        if (!gap.IsDone() || !gap.NbSolution() || gap.InnerSolution()) return false;
+        const auto p = gap.PointOnShape1(1);
+        const auto q = gap.PointOnShape2(1);
+        out = {(p.X()+q.X())/2, (p.Y()+q.Y())/2, (p.Z()+q.Z())/2, {}};
+        auto add = [&](const NamedShape& body, const TopoDS_Shape& support) {
+            for (TopExp_Explorer f(body.shape, TopAbs_FACE); f.More(); f.Next()) {
+                bool found = f.Current().IsSame(support);
+                if (support.ShapeType() != TopAbs_FACE) {
+                    for (TopExp_Explorer sub(f.Current(), support.ShapeType()); sub.More(); sub.Next())
+                        if (sub.Current().IsSame(support)) { found = true; break; }
+                }
+                if (found) {
+                    auto name = body.faceName(f.Current());
+                    if (!name.empty()) out.faces.push_back(name);
+                }
+            }
+        };
+        add(a, gap.SupportOnShape1(1));
+        add(b, gap.SupportOnShape2(1));
+        return !out.faces.empty();
+    } catch (const Standard_Failure&) { return false; }
+}
+
+double minimumGap(const NamedShape& a, const NamedShape& b) {
+    try {
+        BRepExtrema_DistShapeShape gap(a.shape, b.shape);
+        if (gap.IsDone()) return gap.Value();
+    } catch (const Standard_Failure&) {}
+    return -1;
+}
+
 double overlapVolume(const NamedShape& a, const NamedShape& b) {
     try {
         Bnd_Box ba, bb;

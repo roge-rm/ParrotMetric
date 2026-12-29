@@ -201,6 +201,13 @@ interface NativeCore {
     fun chainSelection(): IntArray
     /** Where a drag handle goes on a named face or edge: a point, then the face's outward normal or the way across the face beside the edge. */
     fun handlePlace(body: Long, name: String, edge: Boolean): DoubleArray?
+    fun minimumGap(a: Long, b: Long): Double
+    fun presentation(light: Int, background: Int, edges: Boolean)
+    fun picture(transparent: Boolean): ByteArray?
+    fun sculptCage(x: Int, y: Int, z: Int, axis: Int, mm: Double)
+    /** Midpoint in mm (x, y, z), then names of the faces at the gap. */
+    fun gapLocation(a: Long, b: Long): Array<String>
+    fun sculptBounds(): DoubleArray
 }
 
 /** File formats, by the numbers the core uses. */
@@ -209,7 +216,8 @@ enum class FileFormat(val extensions: List<String>) {
     Step(listOf("step", "stp")),
     Iges(listOf("iges", "igs")),
     Obj(listOf("obj")),
-    ThreeMf(listOf("3mf"));
+    ThreeMf(listOf("3mf")),
+    FcStd(listOf("fcstd"));
 
     val isMesh get() = this == Stl || this == Obj || this == ThreeMf
 

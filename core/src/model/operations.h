@@ -133,6 +133,14 @@ NamedShape primitive(int id, const gp_Ax3& plane, Primitive kind, double u, doub
  */
 std::vector<NamedShape> splitBy(int id, const NamedShape& body, const NamedShape& tool);
 
+/** Closest distance between solids in mm, negative on failure. */
+struct GapLocation {
+    double x, y, z;
+    std::vector<std::string> faces;
+};
+bool locateGap(const NamedShape& a, const NamedShape& b, GapLocation& out);
+
+double minimumGap(const NamedShape& a, const NamedShape& b);
 /** How much two bodies overlap, mm³; 0 if they don't. */
 double overlapVolume(const NamedShape& a, const NamedShape& b);
 

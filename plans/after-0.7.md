@@ -27,6 +27,8 @@ Done: middle and right drag pan in a sketch, and setting a size doesn't move the
 
 ## Before the next release
 
+See [0.8](0.8.md) for the new tools, fixes and their checks.
+
 - `./gradlew :model:jvmTest :shared:desktopTest` in full (SketchPicksTest wasn't run after item 2), `pmcore_tests`, `web/core/build.sh` and the web build.
 - The F-Droid publisher's browser build finds the page at the new scratch path (item 8).
 - By hand on desktop: dimension lines, arrows, leaders and angle arcs at a few zooms; dragging a number, undo, save and reopen; hover lighting what a dimension measures; snapping to a face's edges, ends, middles and centres, then editing the body upstream and checking the sketch follows; Project after a snap; the action row with names at 1280 and 1920 wide; the Sketch button with a flat face, a curved face, a plane and nothing picked, and N; Ctrl+Q with unsaved work.

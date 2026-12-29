@@ -152,6 +152,8 @@ class CoreKernel(private val core: NativeCore) : Kernel {
     override fun splitBy(id: Int, body: Long, tool: Long) = call { core.splitBy(id, body, tool).toList() }
     override fun meshErase(id: Int, body: Long, spots: List<Double>) = call { core.meshErase(id, body, spots.toDoubleArray()) }
     override fun separate(id: Int, body: Long) = call { core.separate(id, body).toList() }
+    override fun gapLocation(a: Long, b: Long) = call { core.gapLocation(a, b).toList() }
+    override fun minimumGap(a: Long, b: Long): Double = call { core.minimumGap(a, b) }
     override fun overlapVolume(a: Long, b: Long) = call { core.overlapVolume(a, b) }
     /** A path as the core takes it: curves on a plane, or a body's edges. */
     private fun withPath(path: KernelPath, call: (DoubleArray, Curves, Long, Array<String>) -> Long): Long {

@@ -23,6 +23,9 @@ void setScratchDirectory(const std::string& path);
  */
 Solid readSolid(const std::vector<uint8_t>& data, SolidFormat format);
 
+/** Reads the visible BREP solids saved in an FCStd document. */
+Solid readDocument(const std::vector<uint8_t>& data);
+
 /** Writes a solid as STEP (AP214) or IGES, in millimetres. */
 std::vector<uint8_t> writeSolid(const Solid& solid, SolidFormat format);
 

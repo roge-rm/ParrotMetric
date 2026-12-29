@@ -50,7 +50,37 @@ class DrawingState(val editor: DesignEditor) {
     /** The holes the model has, for callouts; worked out with the views. */
     var callouts by mutableStateOf<List<DesignEditor.HoleCallout>>(emptyList())
 
-    var tool by mutableStateOf(DrawingTool.Select)
+    private var currentTool by mutableStateOf(DrawingTool.Select)
+    var repairing by mutableStateOf<Int?>(null)
+        private set
+    var tool: DrawingTool
+        get() = currentTool
+        set(value) {
+            currentTool = value
+            firstPoint = null
+            repairing = null
+        }
+
+    fun repairDimension(id: Int) {
+        tool = DrawingTool.Dimension
+        repairing = id
+        picked = null
+    }
+
+    private fun measure(m: DrawingDimension) {
+        val target = repairing
+        if (target == null) {
+            editor.changeDrawing { d -> d.copy(dimensions = d.dimensions + m) }
+            firstPoint = null
+        } else {
+            editor.changeDrawing { d ->
+                d.copy(dimensions = d.dimensions.map { if (it.id == target) it.reattach(m) else it })
+            }
+            tool = DrawingTool.Select
+        }
+        picked = DrawingPick.Dimension(target ?: m.id)
+    }
+
     private var first by mutableStateOf<DrawingPick?>(null)
     /** What's picked; setting it drops any [more]. */
     var picked: DrawingPick?
@@ -293,9 +323,7 @@ class DrawingState(val editor: DesignEditor) {
             }
             val offset = outward(g, kind, ax, ay, bx, by)
             val id = drawing.nextId()
-            editor.changeDrawing { d -> d.copy(dimensions = d.dimensions + DrawingDimension(id, v.id, kind, ax, ay, bx, by, offset, box(g))) }
-            firstPoint = null
-            picked = DrawingPick.Dimension(id)
+            measure(DrawingDimension(id, v.id, kind, ax, ay, bx, by, offset, box(g)))
             return
         }
         if (round != null) {
@@ -307,11 +335,7 @@ class DrawingState(val editor: DesignEditor) {
             }
             val kind = if (round.kind == ProfileCurve.Kind.Circle) (if (known) DimensionKind.Hole else DimensionKind.Diameter) else DimensionKind.Radius
             val id = drawing.nextId()
-            editor.changeDrawing { d ->
-                d.copy(dimensions = d.dimensions + DrawingDimension(id, v.id, kind, round.x1, round.y1, round.x1 + round.r * cos(a), round.y1 + round.r * sin(a), 8.0, box(g)))
-            }
-            firstPoint = null
-            picked = DrawingPick.Dimension(id)
+            measure(DrawingDimension(id, v.id, kind, round.x1, round.y1, round.x1 + round.r * cos(a), round.y1 + round.r * sin(a), 8.0, box(g)))
             return
         }
         message = "${tap()} a corner, an end or a circle in a view"
@@ -463,4 +487,14 @@ class DrawingState(val editor: DesignEditor) {
             return "$y-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}"
         }
     }
+}
+
+internal fun DrawingDimension.reattach(measured: DrawingDimension): DrawingDimension {
+    val round = setOf(DimensionKind.Hole, DimensionKind.Radius, DimensionKind.Diameter)
+    val compatible = if (kind in round) measured.kind in round else measured.kind !in round && when (kind) {
+        DimensionKind.Horizontal -> abs(measured.ax - measured.bx) > 1e-6
+        DimensionKind.Vertical -> abs(measured.ay - measured.by) > 1e-6
+        else -> true
+    }
+    return if (compatible) measured.copy(id = id, kind = kind, offset = offset) else measured.copy(id = id)
 }

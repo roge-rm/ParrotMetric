@@ -57,3 +57,9 @@ How many triangles it can take depends on the device: about half a million on a 
 What's being sculpted is kept if the app goes into the background or closes, as if you'd pressed Done.
 
 A sculpted body is a mesh, so the mesh tools work on it afterwards, and it exports to STL or 3MF for printing like any other.
+
+## Control cage
+
+Tap **Cage** in the brush controls. The cage has three points along each side of the mesh's bounding box. Tap a point on the cage or pick a position on each axis to move one point. Pick **All** on one axis for a row, or on two for a whole layer.
+
+Choose the direction under **Move along**, set the distance in mm and tap **Apply**. For example, choose All, All, Top and move along X to bend the top sideways. The mesh follows smoothly and masked areas stay put. Each move fits the cage to the current mesh. **Undo** takes back one move. Tap **Brushes** to carry on sculpting.

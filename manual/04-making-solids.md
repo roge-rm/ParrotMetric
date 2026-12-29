@@ -60,3 +60,17 @@ A gear, under **Shapes**, with no sketch needed. Set the plane it stands on and:
 ## New body, join, cut or intersect
 
 Each of these asks what to do with the shape (from a sketch on a body's face it starts as Join): keep it as a **New body**, **Join** it to the bodies it touches, **Cut** it out of them, or **Intersect** to keep only where they overlap. A cut extrude is how you make most holes and pockets. Under **Changes** you can pick which bodies it changes, so a port cut through the case wall leaves the board's socket alone. **Any it reaches** is the default.
+
+## Frame member
+
+Pick a straight edge, or draw a sketch with one straight line. Choose **Frame member** under **Create**, pick the path and choose **Box**, **Angle**, **Channel**, **I beam** or **Bar**. The path runs through the centre of the outside rectangle. Set its width and height, the wall thickness for hollow and open sections, and **Turn** to rotate the section around the path. Edit the line to change the length.
+
+## Sheet metal
+
+Pick **Sheet metal** under **Shapes**. The base width and the two flange lengths are the straight parts up to the bends. Set either flange to zero to leave it out. Both bend up by the same angle, up to 90°. **End relief** sets the flanges back at both ends.
+
+**Tab length** adds a tab one third of the base width at the front. **Slot length** cuts a slot one sheet thickness wide in the centre.
+
+**Unfold** shows the flat part. Each bend adds `angle in radians × (inside radius + K factor × thickness)` to the width. Use the K factor for your material and tooling.
+
+Pick **Save flat pattern as DXF…** on the sheet step for the cut outline in mm. It includes the tab, slot and reliefs. Later steps on the solid are left out.

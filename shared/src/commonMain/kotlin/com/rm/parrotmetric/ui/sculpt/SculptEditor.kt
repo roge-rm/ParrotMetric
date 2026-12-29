@@ -145,11 +145,22 @@ class SculptEditor(
     var working by mutableStateOf(false)
         private set
 
-    private fun whole(what: Int, edge: Double) {
+    private fun whole(what: Int, edge: Double) = change { core.sculptChange(what, edge) }
+
+    var cageBounds by mutableStateOf<DoubleArray?>(null)
+        private set
+    var cageNodes by mutableStateOf(listOf(3, 3, 2))
+    fun showCage(on: Boolean) { cageBounds = if (on) core.sculptBounds() else null }
+
+    fun moveCage(x: Int, y: Int, z: Int, axis: Int, mm: Double) = change {
+        core.sculptCage(x, y, z, axis, mm)
+    }
+
+    private fun change(apply: () -> Unit) {
         if (working || stroking) return
         working = true
         scope.launch {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { core.sculptChange(what, edge) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { apply() }
             working = false
             refresh()
             redraw {}
@@ -162,6 +173,7 @@ class SculptEditor(
         canRedo = info[1] > 0
         triangles = info[2].toInt()
         averageEdge = info[3]
+        if (cageBounds != null) showCage(true)
         keep()
     }
 

@@ -355,6 +355,20 @@ class SketchOpsTest {
     }
 
     @Test
+    fun repairDistantEdgeKeepsGeometryAndFollowsNewBody() {
+        val s = Sketch()
+        val link = SketchOps.project(s, board(65.0), true, listOf("old"), pick = 1)
+        s.links += link
+        val replacement = ProjectedOutline(board(169.0), true, listOf("new"))
+        assertTrue(!SketchOps.repairEdge(s, link, replacement, 4))
+        assertTrue(SketchOps.repairEdge(s, link, replacement, 1))
+        assertEquals(listOf("new"), s.links.single().bodies)
+        assertTrue(link.points.all { abs(s.x(it) - 169.0) < 1e-6 })
+        assertTrue(SketchOps.reproject(s, s.links.single(), board(171.0)))
+        assertTrue(link.points.all { abs(s.x(it) - 171.0) < 1e-6 })
+    }
+
+    @Test
     fun oneProjectedEdgeFollowsItsEdgeAlone() {
         val s = Sketch()
         // The board's right side only, as a snap to it brings in.

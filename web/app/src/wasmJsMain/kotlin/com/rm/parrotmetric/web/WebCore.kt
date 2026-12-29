@@ -1027,4 +1027,47 @@ object WebCore : NativeCore {
         args.boolean(edge)
         return call(118, args).doubles()
     }
+
+    override fun minimumGap(a: Long, b: Long): Double {
+        val args = Args()
+        args.long(a)
+        args.long(b)
+        return call(119, args).double()
+    }
+
+    override fun presentation(light: Int, background: Int, edges: Boolean) {
+        val args = Args()
+        args.int(light)
+        args.int(background)
+        args.boolean(edges)
+        call(120, args)
+    }
+
+    override fun picture(transparent: Boolean): ByteArray? {
+        val args = Args()
+        args.boolean(transparent)
+        return call(121, args).bytes()
+    }
+
+    override fun sculptCage(x: Int, y: Int, z: Int, axis: Int, mm: Double) {
+        val args = Args()
+        args.int(x)
+        args.int(y)
+        args.int(z)
+        args.int(axis)
+        args.double(mm)
+        call(122, args)
+    }
+
+    override fun gapLocation(a: Long, b: Long): Array<String> {
+        val args = Args()
+        args.long(a)
+        args.long(b)
+        return call(123, args).strings()!!
+    }
+
+    override fun sculptBounds(): DoubleArray {
+        val args = Args()
+        return call(124, args).doubles()!!
+    }
 }

@@ -415,17 +415,31 @@ private fun round1(v: Double): String {
 
 /** Bodies that overlap, worked out when the sheet opens. */
 @Composable
-fun InterferenceSheet(editor: DesignEditor, close: () -> Unit) {
+fun InterferenceSheet(editor: DesignEditor, actions: com.rm.parrotmetric.ui.ModelActions, clearance: Boolean, close: () -> Unit) {
+    var gap by remember { mutableStateOf(0.3) }
     var found by remember { mutableStateOf<List<Triple<String, String, Double>>?>(null) }
-    LaunchedEffect(editor.version, editor.built) { found = editor.interference() }
-    SheetFrame("Interference", close) {
+    LaunchedEffect(editor.version, editor.built, clearance, gap) {
+        found = null
+        found = editor.interference(if (clearance) gap else null)
+    }
+    SheetFrame(if (clearance) "Clearance" else "Interference", close) {
+        if (clearance) NumberRow("Minimum gap", gap, "mm", false) { gap = it }
         val list = found
         when {
             list == null -> Text("Checking…", fontSize = 14.sp, color = Palette.muted)
-            list.isEmpty() -> Text("No bodies overlap", fontSize = 14.sp, color = Palette.muted)
+            list.isEmpty() -> Text(if (clearance) "No gaps below the minimum" else "No bodies overlap", fontSize = 14.sp, color = Palette.muted)
             else -> for ((a, b, v) in list) {
+                val result = when {
+                    v < 0 -> "Gap unavailable"
+                    clearance -> "${kotlin.math.round(v * 1000) / 1000} mm"
+                    else -> "${round1(v / 1000)} cm³"
+                }
                 Text(
-                    "${editor.design.nameOf(a)} and ${editor.design.nameOf(b)}: ${round1(v / 1000)} cm³",
+                    "${editor.design.nameOf(a)} and ${editor.design.nameOf(b)}: $result",
+                    modifier = Modifier.clickable {
+                        if (clearance && v >= 0) actions.focusGap(a, b, v)
+                        else { actions.selectBody(a, false); actions.selectBody(b, true) }
+                    }.padding(vertical = 6.dp),
                     fontSize = 15.sp, color = Palette.text,
                 )
             }
@@ -615,5 +629,34 @@ fun VersionsSheet(editor: DesignEditor, title: String, today: () -> String, clos
     if (naming) NameDialog("Keep this version", "Version ${editor.design.versions.size + 1}", { naming = false }) {
         editor.saveVersion(it, title, today())
         naming = false
+    }
+}
+
+@Composable
+fun PresentationSheet(actions: com.rm.parrotmetric.ui.ModelActions, close: () -> Unit) {
+    var light by remember { mutableStateOf(0) }
+    var background by remember { mutableStateOf(0) }
+    var edges by remember { mutableStateOf(false) }
+    var transparent by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(actions) {
+        onDispose { actions.presentation(0, 0, true) }
+    }
+    androidx.compose.runtime.LaunchedEffect(actions, light, background, edges) {
+        actions.presentation(light + 1, background, edges)
+    }
+    SheetFrame("Presentation", close) {
+        Segmented(listOf("Soft light", "Side light"), light) { light = it }
+        Segmented(listOf("Dark", "White", "Grey"), background) { background = it }
+        BodyRow("Show edges", edges) { edges = !edges }
+        BodyRow("Transparent PNG", transparent) { transparent = !transparent }
+        Surface(
+            onClick = { actions.savePicture(transparent) },
+            modifier = Modifier.fillMaxWidth().height(LocalSizes.current.button),
+            shape = RoundedCornerShape(18.dp),
+            color = Palette.mint,
+            contentColor = Palette.ink,
+        ) {
+            Box(contentAlignment = Alignment.Center) { Text("Save picture…", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+        }
     }
 }

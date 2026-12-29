@@ -118,6 +118,8 @@ public:
     void invertMask();
     /** Remeshes all of it to even triangles about [edge] mm across, as one undoable step. */
     void evenOut(float edge);
+    /** Move one point, line or plane of a quadratic cage. Each index is 0 to 2, or 3 for all. */
+    void cage(int x, int y, int z, int axis, float mm);
 
     /** A compact copy, without the slots left empty. */
     Mesh mesh() const;

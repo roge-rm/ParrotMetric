@@ -158,3 +158,17 @@ TEST_CASE("backing off finds the closest zoom that fits") {
     CHECK(backOffZoom(0.5f, [](float) { return true; }) == 0.5f);
     CHECK(backOffZoom(1.0f, [](float) { return false; }, 0.01f) == 0.01f);
 }
+
+#include "render/picture.h"
+
+TEST_CASE("presentation PNG keeps the top row and removes the background") {
+    const std::vector<uint8_t> black = {0, 0, 0, 255, 100, 50, 0, 64};
+    const std::vector<uint8_t> white = {255, 255, 255, 255, 227, 177, 127, 64};
+    auto p = decodePicture(encodePicture(1, 2, black, white));
+    REQUIRE(p.rgba);
+    CHECK(*p.rgba == std::vector<uint8_t>{199, 100, 0, 128, 0, 0, 0, 0});
+    auto solid = decodePicture(encodePicture(1, 2, black));
+    REQUIRE(solid.rgba);
+    CHECK(*solid.rgba == std::vector<uint8_t>{100, 50, 0, 255, 0, 0, 0, 255});
+    CHECK(encodePicture(2, 2, black).empty());
+}

@@ -210,7 +210,7 @@ class DesignEditor(
         is RevolveFeature -> "revolve"
         is com.rm.parrotmetric.design.SweepFeature -> "sweep"
         is com.rm.parrotmetric.design.LoftFeature -> "loft"
-        is com.rm.parrotmetric.design.PipeFeature -> "pipe"
+        is com.rm.parrotmetric.design.PipeFeature -> if (f.frame == null) "pipe" else "frame"
         is com.rm.parrotmetric.design.CoilFeature -> "coil"
         is com.rm.parrotmetric.design.GearFeature -> "gear"
         is com.rm.parrotmetric.design.FastenerFeature -> "fastener"
@@ -229,6 +229,8 @@ class DesignEditor(
         is com.rm.parrotmetric.design.RibFeature -> if (f.web) "web" else "rib"
         is com.rm.parrotmetric.design.EmbossFeature -> "emboss"
         is HoleFeature -> "hole"
+        is com.rm.parrotmetric.design.SheetMetalFeature -> "sheetMetal"
+        is com.rm.parrotmetric.design.BossFeature -> "boss"
         is com.rm.parrotmetric.design.SnapFitFeature -> "snapfit"
         is com.rm.parrotmetric.design.ThreadFeature -> "thread"
         is com.rm.parrotmetric.design.LipFeature -> "lip"
@@ -469,7 +471,7 @@ class DesignEditor(
 
     /**
      * A body's colour for the view as the core takes it: 0xRRGGBB, or -1 for the usual grey.
-     * See-through adds bit 30, bit 29 keeps the usual grey, and the finish goes in bits 24 and 25.
+     * See-through adds bit 30, bit 29 keeps the usual grey, and the finish goes in bits 24 to 28.
      */
     private fun tintOf(label: String): Int {
         val info = design.info(label)
@@ -1318,7 +1320,16 @@ class DesignEditor(
         ).joinToString(", ")
     }
 
-    private fun featuresToBuild(): List<Feature> = com.rm.parrotmetric.design.Parametrics.apply(design, rawFeatures())
+    private fun featuresToBuild(): List<Feature> {
+        val features = com.rm.parrotmetric.design.Parametrics.apply(design, rawFeatures())
+        val joint = panel as? JointDraft ?: return features
+        val position = joint.studyPosition ?: return features
+        return features.map {
+            if (it.id == joint.id && it is com.rm.parrotmetric.design.JointFeature)
+                it.copy(value = if (joint.turns) position * PI / 180 else position)
+            else it
+        }
+    }
 
     /**
      * Being sculpted: the Sculpt step being changed, if it's one already made,
@@ -1481,8 +1492,8 @@ class DesignEditor(
     }
     fun startThicken() = openBodies(ThickenDraft(null))
 
-    fun startPipe() {
-        val d = PipeDraft(null)
+    fun startPipe(frame: Boolean = false) {
+        val d = PipeDraft(null, frame)
         d.pathEdges = viewport.selectedEdges()
         d.pathByEdges = d.pathEdges.isNotEmpty() || sketchChoices(null).isEmpty()
         if (!d.pathByEdges) d.pathSketch = sketchChoices(null).lastOrNull()?.second
@@ -1609,6 +1620,7 @@ class DesignEditor(
     }
 
     private fun usesSketch(f: Feature, id: Int) = when (f) {
+        is com.rm.parrotmetric.design.BossFeature -> f.sketchId == id
         is ExtrudeFeature -> f.sketchId == id
         is RevolveFeature -> f.sketchId == id
         is HoleFeature -> f.sketchId == id
@@ -1873,6 +1885,20 @@ class DesignEditor(
     /** The last hole made, which a new one starts like. */
     private var lastHole: HoleFeature? = null
 
+    fun startSheetMetal() { panel = SheetMetalDraft(null); rebuild() }
+
+    fun flatDxf(id: Int): String? {
+        val sheet = design.feature(id) as? com.rm.parrotmetric.design.SheetMetalFeature ?: return null
+        val resolved = com.rm.parrotmetric.design.Parametrics.apply(design, listOf(sheet)).single() as com.rm.parrotmetric.design.SheetMetalFeature
+        return try {
+            com.rm.parrotmetric.drawing.DrawingExport.dxf(com.rm.parrotmetric.drawing.SketchDxf.marks(resolved.blank()))
+        } catch (e: com.rm.parrotmetric.design.KernelException) {
+            null
+        }
+    }
+
+    fun startBoss() { panel = BossDraft(null); rebuild() }
+
     fun startSnapFit() {
         panel = SnapFitDraft(null).also { snapBase(it) }
         rebuild()
@@ -1921,17 +1947,34 @@ class DesignEditor(
     }
 
     /** Pairs of shown bodies that overlap, and by how much (mm³); less than 0.1 mm³ is faces touching, too small to print. */
-    suspend fun interference(): List<Triple<String, String, Double>> = withContext(Dispatchers.Default) {
+    suspend fun gapLocation(a: String, b: String) = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val x = shownBodies.firstOrNull { it.label == a }
+            val y = shownBodies.firstOrNull { it.label == b }
+            if (x == null || y == null) emptyList() else kernel.gapLocation(x.handle, y.handle)
+        }
+    }
+
+    suspend fun interference(minGap: Double? = null): List<Triple<String, String, Double>> = withContext(Dispatchers.Default) {
         lock.withLock {
             val shown = shownBodies
             val out = mutableListOf<Triple<String, String, Double>>()
             for (i in shown.indices) for (j in i + 1 until shown.size) {
-                val v = kernel.overlapVolume(shown[i].handle, shown[j].handle)
-                if (v > 0.1) out += Triple(shown[i].label, shown[j].label, v)
+                val v = if (minGap == null) kernel.overlapVolume(shown[i].handle, shown[j].handle)
+                    else kernel.minimumGap(shown[i].handle, shown[j].handle)
+                if (if (minGap == null) v > 0.1 else v < minGap) out += Triple(shown[i].label, shown[j].label, v)
             }
             out
         }
     }
+
+    suspend fun motionView() = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val side = com.rm.parrotmetric.drawing.ViewSide.Iso
+            kernel.projectView(shownBodies.map { it.handle }, side.towards, side.right, false, 0.15)?.first
+        }
+    }
+
     fun startPlaneCut() = openBodies(SplitDraft(null).also { it.keep = 1 })
     fun startConvert() {
         val d = ConvertDraft(null)
@@ -1997,6 +2040,8 @@ class DesignEditor(
             is com.rm.parrotmetric.design.DeleteFaceFeature -> FaceDraft(f, FaceTool.Delete)
             is com.rm.parrotmetric.design.ReplaceFaceFeature -> FaceDraft(f, FaceTool.Replace)
             is HoleFeature -> HoleDraft(f)
+            is com.rm.parrotmetric.design.SheetMetalFeature -> SheetMetalDraft(f)
+            is com.rm.parrotmetric.design.BossFeature -> BossDraft(f)
             is com.rm.parrotmetric.design.SnapFitFeature -> SnapFitDraft(f).also { snapBase(it) }
             is MirrorFeature -> MirrorDraft(f)
             is PatternFeature -> PatternDraft(f)
@@ -2562,10 +2607,15 @@ class DesignEditor(
         override fun missing() = if (regions.isEmpty()) "${tap()} an area of a sketch" else "Pick the path to follow"
     }
 
-    /** A round tube along a path. */
-    inner class PipeDraft(editing: com.rm.parrotmetric.design.PipeFeature?) : FeatureDraft() {
+    /** A pipe or a straight frame member. */
+    inner class PipeDraft(editing: com.rm.parrotmetric.design.PipeFeature?, val frame: Boolean = editing?.frame != null) : FeatureDraft() {
+        var profile by mutableStateOf(editing?.frame?.profile ?: com.rm.parrotmetric.design.FrameProfile.Box)
+        var width by mutableStateOf(editing?.frame?.width ?: 20.0)
+        var height by mutableStateOf(editing?.frame?.height ?: 20.0)
+        var wall by mutableStateOf(editing?.frame?.wall ?: 2.0)
+        var turn by mutableStateOf((editing?.frame?.turn ?: 0.0) * 180 / PI)
         val id = editing?.id ?: newId()
-        private val name = editing?.name ?: nextName("Pipe", design.features.count { it is com.rm.parrotmetric.design.PipeFeature })
+        private val name = editing?.name ?: nextName(if (frame) "Frame member" else "Pipe", design.features.count { it is com.rm.parrotmetric.design.PipeFeature && (it.frame != null) == frame })
         var pathByEdges by mutableStateOf(editing?.path is com.rm.parrotmetric.design.PathRef.Edges)
         var pathSketch by mutableStateOf((editing?.path as? com.rm.parrotmetric.design.PathRef.Sketch)?.sketchId)
         var pathEdges by mutableStateOf((editing?.path as? com.rm.parrotmetric.design.PathRef.Edges)?.names ?: emptyList())
@@ -2576,6 +2626,8 @@ class DesignEditor(
         override fun feature(): Feature? {
             val path = if (pathByEdges) pathEdges.takeIf { it.isNotEmpty() }?.let { com.rm.parrotmetric.design.PathRef.Edges(it) }
             else pathSketch?.let { com.rm.parrotmetric.design.PathRef.Sketch(it) }
+            if (frame) return com.rm.parrotmetric.design.PipeFeature(id, name, path ?: return null, 0.0, 0.0, operation,
+                com.rm.parrotmetric.design.FrameSection(profile, width, height, wall, turn * PI / 180))
             return com.rm.parrotmetric.design.PipeFeature(id, name, path ?: return null, diameter, if (hollow) inner else 0.0, operation)
         }
         override fun missing() = "Pick the path to follow"
@@ -2676,6 +2728,42 @@ class DesignEditor(
         var hole by mutableStateOf(false)
         override fun feature(): Feature? = face?.let { com.rm.parrotmetric.design.ThreadFeature(id, name, it, pitch, clearance, symbol) }
         override fun missing() = "${tap()} the round face of a shaft or hole"
+    }
+
+    inner class SheetMetalDraft(editing: com.rm.parrotmetric.design.SheetMetalFeature?) : FeatureDraft() {
+        private val start = editing ?: com.rm.parrotmetric.design.SheetMetalFeature(newId(),
+            nextName("Sheet", design.features.count { it is com.rm.parrotmetric.design.SheetMetalFeature }))
+        var width by mutableStateOf(start.width)
+        var length by mutableStateOf(start.length)
+        var thickness by mutableStateOf(start.thickness)
+        var radius by mutableStateOf(start.radius)
+        var left by mutableStateOf(start.left)
+        var right by mutableStateOf(start.right)
+        var angle by mutableStateOf(start.angle)
+        var factor by mutableStateOf(start.factor)
+        var relief by mutableStateOf(start.relief)
+        var tab by mutableStateOf(start.tab)
+        var slot by mutableStateOf(start.slot)
+        var flat by mutableStateOf(start.flat)
+        override fun feature() = start.copy(width = width, length = length, thickness = thickness,
+            radius = radius, left = left, right = right, angle = angle, factor = factor,
+            relief = relief, tab = tab, slot = slot, flat = flat)
+        override fun missing() = "Set the sheet sizes"
+    }
+
+    inner class BossDraft(editing: com.rm.parrotmetric.design.BossFeature?) : FeatureDraft() {
+        private val start = editing ?: com.rm.parrotmetric.design.BossFeature(newId(),
+            nextName("Post", design.features.count { it is com.rm.parrotmetric.design.BossFeature }), -1)
+        var sketchId by mutableStateOf(editing?.sketchId ?: snapSketches().firstOrNull()?.id)
+        var height by mutableStateOf(start.height)
+        var diameter by mutableStateOf(start.diameter)
+        var bore by mutableStateOf(start.bore)
+        var depth by mutableStateOf(start.depth)
+        var round by mutableStateOf(start.round)
+        var rib by mutableStateOf(start.rib)
+        override fun feature() = sketchId?.let { start.copy(sketchId = it, height = height, diameter = diameter,
+            bore = bore, depth = depth, round = round, rib = rib) }
+        override fun missing() = "Sketch points on the mounting face first"
     }
 
     inner class SnapFitDraft(editing: com.rm.parrotmetric.design.SnapFitFeature?) : FeatureDraft() {
@@ -2997,6 +3085,8 @@ class DesignEditor(
         var face by mutableStateOf(editing?.face)
         override val picks get() = listOf(::edge, ::face)
         var axis by mutableStateOf(editing?.axis ?: Axis3.Z)
+        // A motion preview leaves the value and its expression alone.
+        var studyPosition by mutableStateOf<Double?>(null)
         /** Degrees for a turn, mm for a slide. */
         var value by mutableStateOf(editing?.let { if (it.kind == com.rm.parrotmetric.design.JointKind.Slide) it.value else it.value * 180 / PI } ?: 0.0)
         var value2 by mutableStateOf(editing?.let { if (it.kind == com.rm.parrotmetric.design.JointKind.Ball) it.value2 * 180 / PI else it.value2 } ?: 0.0)
@@ -3010,6 +3100,7 @@ class DesignEditor(
         /** The earlier Turn joint this one is geared to, and the ratio, or null to take it from the gears' teeth. */
         var linkedTo by mutableStateOf(editing?.linkedTo)
         var ratio by mutableStateOf(editing?.ratio)
+        var camLift by mutableStateOf(editing?.camLift ?: 5.0)
         val turns get() = kind != com.rm.parrotmetric.design.JointKind.Rigid && kind != com.rm.parrotmetric.design.JointKind.Slide
         val slides get() = kind == com.rm.parrotmetric.design.JointKind.Slide || kind == com.rm.parrotmetric.design.JointKind.TurnSlide ||
             kind == com.rm.parrotmetric.design.JointKind.Planar || kind == com.rm.parrotmetric.design.JointKind.Slot
@@ -3033,7 +3124,8 @@ class DesignEditor(
                 if (turns && turnLimits) maxOf(turnMin, turnMax) * PI / 180 else null,
                 if (slides && slideLimits) minOf(slideMin, slideMax) else null,
                 if (slides && slideLimits) maxOf(slideMin, slideMax) else null,
-                linkedTo.takeIf { kind == com.rm.parrotmetric.design.JointKind.Turn }, ratio,
+                linkedTo.takeIf { kind == com.rm.parrotmetric.design.JointKind.Turn || kind == com.rm.parrotmetric.design.JointKind.Slide }, ratio,
+                camLift.takeIf { kind == com.rm.parrotmetric.design.JointKind.Slide && linkedTo != null },
             )
         }
         override fun missing() = "Pick the components"

@@ -74,7 +74,7 @@ import kotlin.math.round
 
 /** The open feature's panel: its settings, and Cancel and Done. Settings past [maxHeight] scroll. */
 @Composable
-fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 400.dp, docked: Boolean = false) {
+fun FeaturePanel(editor: DesignEditor, actions: com.rm.parrotmetric.ui.ModelActions, maxHeight: androidx.compose.ui.unit.Dp = 400.dp, docked: Boolean = false) {
     val d = editor.panel ?: return
     val sizes = LocalSizes.current
     val header = remember(d) { androidx.compose.runtime.mutableStateOf<HeaderData?>(null) }
@@ -93,6 +93,8 @@ fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 
                 is DesignEditor.EdgeDraft -> EdgeSettings(editor, d)
                 is DesignEditor.FaceDraft -> FaceSettings(editor, d)
                 is DesignEditor.HoleDraft -> HoleSettings(editor, d)
+                is DesignEditor.SheetMetalDraft -> SheetMetalSettings(editor, d)
+                is DesignEditor.BossDraft -> BossSettings(editor, d)
                 is DesignEditor.SnapFitDraft -> SnapFitSettings(editor, d)
                 is DesignEditor.MirrorDraft -> MirrorSettings(editor, d)
                 is DesignEditor.PatternDraft -> PatternSettings(editor, d)
@@ -104,7 +106,7 @@ fun FeaturePanel(editor: DesignEditor, maxHeight: androidx.compose.ui.unit.Dp = 
                 is DesignEditor.EraseDraft -> EraseSettings(editor, d)
                 is DesignEditor.SeparateDraft -> Header("Separate", Icons.separate, Palette.modify, d.bodies.firstOrNull()?.let { editor.design.nameOf(it) })
                 is DesignEditor.RibDraft -> RibSettings(editor, d)
-                is DesignEditor.JointDraft -> JointSettings(editor, d)
+                is DesignEditor.JointDraft -> JointSettings(editor, d, actions)
                 is DesignEditor.EmbossDraft -> {
                     Header("Emboss", Icons.emboss, Palette.modify, if (d.regions.isEmpty()) null else count(d.regions.size, "area", "areas"))
                     Segmented(listOf("Raised", "Sunk"), if (d.sink) 1 else 0) { editor.choose(d, "sink", d.sink, it == 1) { v -> d.sink = v } }
@@ -337,12 +339,25 @@ private fun SweepSettings(editor: DesignEditor, d: DesignEditor.SweepDraft) {
 
 @Composable
 private fun PipeSettings(editor: DesignEditor, d: DesignEditor.PipeDraft) {
-    Header("Pipe", Icons.pipe, Palette.create, null)
+    Header(if (d.frame) "Frame member" else "Pipe", if (d.frame) Icons.frame else Icons.pipe, Palette.create, null)
     PathRow(editor, null, d.pathByEdges, d.pathSketch, d.pathEdges.size) { byEdges, sketch ->
         editor.change(d, "path", d::pathByEdges, d::pathSketch) {
             d.pathByEdges = byEdges
             d.pathSketch = sketch
         }
+    }
+    if (d.frame) {
+        val profiles = com.rm.parrotmetric.design.FrameProfile.entries
+        Segmented(profiles.map { it.title }, d.profile.ordinal) {
+            editor.choose(d, "profile", d.profile, profiles[it]) { v -> d.profile = v }
+        }
+        Field(editor, d, "width", "Width", d.width, "mm", false) { d.width = it; editor.draftChanged() }
+        Field(editor, d, "height", "Height", d.height, "mm", false) { d.height = it; editor.draftChanged() }
+        if (d.profile != com.rm.parrotmetric.design.FrameProfile.Bar)
+            Field(editor, d, "wall", "Wall", d.wall, "mm", false) { d.wall = it; editor.draftChanged() }
+        Field(editor, d, "turn", "Turn", d.turn, "°", true) { d.turn = it; editor.draftChanged() }
+        OperationRow(d.operation) { editor.choose(d, "operation", d.operation, it) { v -> d.operation = v } }
+        return
     }
     Field(editor, d, "diameter", "Diameter", d.diameter, "mm", allowNegative = false) { d.diameter = it; editor.draftChanged() }
     Toggle("Hollow", d.hollow) { editor.choose(d, "hollow", d.hollow, it) { v -> d.hollow = v } }
@@ -409,6 +424,52 @@ private fun GearSettings(editor: DesignEditor, d: DesignEditor.GearDraft) {
 private fun short(v: Double): String = tenths(v).removeSuffix(".0")
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SheetMetalSettings(editor: DesignEditor, d: DesignEditor.SheetMetalDraft) {
+    Header("Sheet metal", Icons.box, Palette.modify, null)
+    Toggle("Unfold", d.flat) { editor.choose(d, "flat", d.flat, it) { value -> d.flat = value } }
+    Field(editor, d, "width", "Base width", d.width, "mm", allowNegative = false) { d.width = it; editor.draftChanged() }
+    Field(editor, d, "length", "Length", d.length, "mm", allowNegative = false) { d.length = it; editor.draftChanged() }
+    Field(editor, d, "thickness", "Thickness", d.thickness, "mm", allowNegative = false) { d.thickness = it; editor.draftChanged() }
+    Field(editor, d, "radius", "Inside radius", d.radius, "mm", allowNegative = false) { d.radius = it; editor.draftChanged() }
+    Field(editor, d, "left", "Left flange", d.left, "mm", allowNegative = false) { d.left = it; editor.draftChanged() }
+    Field(editor, d, "right", "Right flange", d.right, "mm", allowNegative = false) { d.right = it; editor.draftChanged() }
+    Field(editor, d, "angle", "Bend angle", d.angle, "°", allowNegative = false) { d.angle = it; editor.draftChanged() }
+    Field(editor, d, "factor", "K factor", d.factor, "", allowNegative = false) { d.factor = it; editor.draftChanged() }
+    Field(editor, d, "relief", "End relief", d.relief, "mm", allowNegative = false) { d.relief = it; editor.draftChanged() }
+    Field(editor, d, "tab", "Tab length", d.tab, "mm", allowNegative = false) { d.tab = it; editor.draftChanged() }
+    Field(editor, d, "slot", "Slot length", d.slot, "mm", allowNegative = false) { d.slot = it; editor.draftChanged() }
+}
+
+@Composable
+private fun BossSettings(editor: DesignEditor, d: DesignEditor.BossDraft) {
+    Header("Mounting post", Icons.hole, Palette.modify, null)
+    val sketches = editor.snapSketches()
+    if (sketches.size > 1) Segmented(sketches.map { it.name }, sketches.indexOfFirst { it.id == d.sketchId }) {
+        editor.change(d, "sketch", d::sketchId) { d.sketchId = sketches[it].id }
+    }
+    val presets = listOf(
+        Triple("Solid", 0.0, 0.0),
+        Triple("M2 self-tapping", 1.6, 0.0), Triple("M3 self-tapping", 2.5, 0.0), Triple("M4 self-tapping", 3.3, 0.0),
+        Triple("M2 clear", 2.4, 0.0), Triple("M3 clear", 3.4, 0.0), Triple("M4 clear", 4.5, 0.0),
+        Triple("M2 insert", 3.0, 4.0), Triple("M3 insert", 4.0, 5.0), Triple("M4 insert", 5.6, 7.0),
+    )
+    Segmented(presets.map { it.first }, presets.indexOfFirst { it.second == d.bore && it.third == d.depth }) {
+        editor.change(d, "bore", d::bore, d::depth) {
+            d.bore = presets[it].second
+            d.depth = minOf(presets[it].third, d.height)
+            d.exprs.remove("bore")
+            d.exprs.remove("depth")
+        }
+    }
+    Field(editor, d, "height", "Height", d.height, "mm", allowNegative = false) { d.height = it; editor.draftChanged() }
+    Field(editor, d, "diameter", "Outside diameter", d.diameter, "mm", allowNegative = false) { d.diameter = it; editor.draftChanged() }
+    Field(editor, d, "bore", "Hole diameter", d.bore, "mm", allowNegative = false) { d.bore = it; editor.draftChanged() }
+    Field(editor, d, "depth", "Hole depth (0 through post)", d.depth, "mm", allowNegative = false) { d.depth = it; editor.draftChanged() }
+    Field(editor, d, "round", "Base radius", d.round, "mm", allowNegative = false) { d.round = it; editor.draftChanged() }
+    Field(editor, d, "rib", "Rib thickness", d.rib, "mm", allowNegative = false) { d.rib = it; editor.draftChanged() }
+}
+
 @Composable
 private fun SnapFitSettings(editor: DesignEditor, d: DesignEditor.SnapFitDraft) {
     Header("Snap fit", Icons.snapFit, Palette.modify, null)
@@ -637,6 +698,9 @@ private fun EdgeSettings(editor: DesignEditor, d: DesignEditor.EdgeDraft) {
         Palette.modify,
         if (d.edges.isEmpty()) null else count(d.edges.size, "edge", "edges"),
     )
+    if (d.edges.isNotEmpty()) androidx.compose.material3.TextButton(onClick = {
+        editor.change(d, "edges") { d.edges = emptyList() }
+    }) { Text("Pick edges again") }
     if (d.chamfer) Segmented(listOf("Equal", "Two distances", "With angle"), d.kind.ordinal) {
         editor.change(d, "kind", d::kind, d::second) {
             d.kind = com.rm.parrotmetric.design.ChamferKind.entries[it]
@@ -935,6 +999,9 @@ internal fun FaceSettings(editor: DesignEditor, d: DesignEditor.FaceDraft) {
         DesignEditor.FaceTool.Replace -> Icons.pressPull
     }
     Header(d.tool.title, icon, Palette.modify, if (d.faces.isEmpty()) null else count(d.faces.size, "face", "faces"))
+    if (d.faces.isNotEmpty() || d.neutral != null) androidx.compose.material3.TextButton(onClick = {
+        editor.change(d, "faces") { d.faces = emptyList(); d.neutral = null; d.pickingPivot = false }
+    }) { Text("Pick faces again") }
     when (d.tool) {
         DesignEditor.FaceTool.Draft -> {
             Segmented(listOf("Faces to tilt", "Pivot face"), if (d.pickingPivot) 1 else 0) { editor.change(d, "pickingPivot", preview = false) { d.pickingPivot = it == 1 } }
@@ -953,7 +1020,7 @@ internal fun FaceSettings(editor: DesignEditor, d: DesignEditor.FaceDraft) {
 }
 
 @Composable
-private fun JointSettings(editor: DesignEditor, d: DesignEditor.JointDraft) {
+private fun JointSettings(editor: DesignEditor, d: DesignEditor.JointDraft, actions: com.rm.parrotmetric.ui.ModelActions) {
     Header("Joint", Icons.joint, Palette.modify, d.moving)
     Segmented(listOf("Rigid", "Turn", "Slide", "Both", "Planar", "Ball", "Slot"), d.kind.ordinal) {
         editor.change(d, "kind", d::kind, d::value, d::value2, d::value3) {
@@ -1003,6 +1070,7 @@ private fun JointSettings(editor: DesignEditor, d: DesignEditor.JointDraft) {
             valueRange = range,
             colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Palette.mint, activeTrackColor = Palette.mint),
         )
+        MotionStudy(editor, d, range, actions)
         when (d.kind) {
             com.rm.parrotmetric.design.JointKind.TurnSlide ->
                 Field(editor, d, "value2", "Slid", d.value2, "mm", allowNegative = true) { d.value2 = it; editor.draftChanged() }
@@ -1035,6 +1103,14 @@ private fun JointSettings(editor: DesignEditor, d: DesignEditor.JointDraft) {
             }
         }
         val leaders = d.leaders()
+        if (d.kind == com.rm.parrotmetric.design.JointKind.Slide && leaders.isNotEmpty()) {
+            Text("Cam follower", fontSize = 13.sp, color = Palette.muted)
+            val ids = listOf<Int?>(null) + leaders.map { it.second }
+            Segmented(listOf("None") + leaders.map { it.first }, ids.indexOf(d.linkedTo).coerceAtLeast(0)) {
+                editor.choose(d, "linkedTo", d.linkedTo, ids[it]) { v -> d.linkedTo = v }
+            }
+            if (d.linkedTo != null) NumberRow("Lift", d.camLift, "mm", true) { d.camLift = it; editor.draftChanged() }
+        }
         if (d.kind == com.rm.parrotmetric.design.JointKind.Turn && leaders.isNotEmpty()) {
             Text("Geared to", fontSize = 13.sp, color = Palette.muted)
             val ids = listOf<Int?>(null) + leaders.map { it.second }

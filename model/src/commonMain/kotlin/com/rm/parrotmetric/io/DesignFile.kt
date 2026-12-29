@@ -228,10 +228,10 @@ object DesignFile {
             is DeleteFaceFeature -> mapOf("type" to "deleteFace", "faces" to f.faces)
             is com.rm.parrotmetric.design.ReplaceFaceFeature -> mapOf("type" to "replaceFace", "faces" to f.faces, "target" to f.target)
             is JointFeature -> mapOf(
-                "type" to "joint", "kind" to f.kind.name, "moving" to f.moving, "fixed" to f.fixed, "edge" to f.edge, "face" to f.face,
+                "type" to (if (f.camLift == null) "joint" else "cam"), "kind" to f.kind.name, "moving" to f.moving, "fixed" to f.fixed, "edge" to f.edge, "face" to f.face,
                 "axisFeature" to f.axisFeature, "axis" to f.axis.name, "value" to f.value, "value2" to f.value2, "value3" to f.value3,
                 "turnMin" to f.turnMin, "turnMax" to f.turnMax, "slideMin" to f.slideMin, "slideMax" to f.slideMax,
-                "linkedTo" to f.linkedTo, "ratio" to f.ratio,
+                "linkedTo" to f.linkedTo, "ratio" to f.ratio, "camLift" to f.camLift,
             )
             is EmbossFeature -> mapOf(
                 "type" to "emboss", "sketch" to f.sketchId, "regions" to writeRegions(f.regions), "face" to f.face, "depth" to f.depth, "sink" to f.sink,
@@ -253,7 +253,11 @@ object DesignFile {
             is SweepFeature -> mapOf(
                 "type" to "sweep", "sketch" to f.sketchId, "regions" to writeRegions(f.regions), "path" to path(f.path), "operation" to f.operation.name,
             )
-            is PipeFeature -> mapOf("type" to "pipe", "path" to path(f.path), "diameter" to f.diameter, "inner" to f.inner, "operation" to f.operation.name)
+            is PipeFeature -> f.frame?.let { section ->
+                mapOf("type" to "frame", "path" to path(f.path), "profile" to section.profile.name,
+                    "width" to section.width, "height" to section.height, "wall" to section.wall,
+                    "turn" to section.turn, "operation" to f.operation.name)
+            } ?: mapOf("type" to "pipe", "path" to path(f.path), "diameter" to f.diameter, "inner" to f.inner, "operation" to f.operation.name)
             is com.rm.parrotmetric.design.GearFeature -> mapOf(
                 "type" to "gear", "plane" to plane(f.plane), "u" to f.u, "v" to f.v, "module" to f.module, "teeth" to f.teeth,
                 "thickness" to f.thickness, "pressureAngle" to f.pressureAngle, "helix" to f.helix, "herringbone" to f.herringbone,
@@ -275,6 +279,10 @@ object DesignFile {
                 "type" to "fastener", "kind" to f.kind.name, "size" to f.size, "length" to f.length, "hole" to f.hole, "otherEnd" to f.otherEnd,
                 "plane" to plane(f.plane), "u" to f.u, "v" to f.v, "modelled" to f.modelled, "clearance" to f.clearance, "operation" to f.operation.name,
             )
+            is com.rm.parrotmetric.design.SheetMetalFeature -> mapOf("type" to "sheetMetal", "flat" to f.flat,
+                "width" to f.width, "length" to f.length, "thickness" to f.thickness, "radius" to f.radius, "left" to f.left, "right" to f.right, "angle" to f.angle, "factor" to f.factor, "relief" to f.relief, "tab" to f.tab, "slot" to f.slot)
+            is com.rm.parrotmetric.design.BossFeature -> mapOf("type" to "boss", "sketch" to f.sketchId,
+                "height" to f.height, "diameter" to f.diameter, "bore" to f.bore, "depth" to f.depth, "round" to f.round, "rib" to f.rib)
             is com.rm.parrotmetric.design.SnapFitFeature -> f.sizes.let { z ->
                 mapOf(
                     "type" to "snapFit", "sketch" to f.sketchId, "length" to z.length, "width" to z.width, "thickness" to z.thickness,
@@ -361,12 +369,12 @@ object DesignFile {
             "offsetFace" -> OffsetFaceFeature(id, name, strings(o.arr("faces")), o.num("distance"))
             "deleteFace" -> DeleteFaceFeature(id, name, strings(o.arr("faces")))
             "replaceFace" -> com.rm.parrotmetric.design.ReplaceFaceFeature(id, name, strings(o.arr("faces")), o.str("target"))
-            "joint" -> JointFeature(
+            "joint", "cam" -> JointFeature(
                 id, name, JointKind.valueOf(o.str("kind")), o.str("moving"), (o["fixed"] as? Json.Str)?.value, (o["edge"] as? Json.Str)?.value,
                 (o["face"] as? Json.Str)?.value, (o["axisFeature"] as? Json.Num)?.value?.toInt(), Axis3.valueOf(o.str("axis")), o.num("value"), o.num("value2"),
                 o.numOr("value3", 0.0), (o["turnMin"] as? Json.Num)?.value, (o["turnMax"] as? Json.Num)?.value,
                 (o["slideMin"] as? Json.Num)?.value, (o["slideMax"] as? Json.Num)?.value,
-                (o["linkedTo"] as? Json.Num)?.value?.toInt(), (o["ratio"] as? Json.Num)?.value,
+                (o["linkedTo"] as? Json.Num)?.value?.toInt(), (o["ratio"] as? Json.Num)?.value, (o["camLift"] as? Json.Num)?.value,
             )
             "emboss" -> EmbossFeature(id, name, o.int("sketch"), readRegions(o.arr("regions")), o.str("face"), o.num("depth"), o.bool("sink"))
             "patch" -> PatchFeature(id, name, (o["sketch"] as? Json.Num)?.value?.toInt(), readRegions(o.arr("regions")), strings(o.arr("edges")))
@@ -383,6 +391,9 @@ object DesignFile {
             "combine" -> CombineFeature(id, name, o.str("target"), strings(o.arr("tools")), Operation.valueOf(o.str("operation")), o.bool("keepTools"))
             "split" -> SplitFeature(id, name, o.str("body"), plane(o.obj("plane")), (o["keep"] as? Json.Num)?.value?.toInt() ?: 0, (o["tool"] as? Json.Str)?.value)
             "sweep" -> SweepFeature(id, name, o.int("sketch"), readRegions(o.arr("regions")), path(o.obj("path")), Operation.valueOf(o.str("operation")))
+            "frame" -> PipeFeature(id, name, path(o.obj("path")), 0.0, 0.0, Operation.valueOf(o.str("operation")),
+                com.rm.parrotmetric.design.FrameSection(com.rm.parrotmetric.design.FrameProfile.valueOf(o.str("profile")),
+                    o.num("width"), o.num("height"), o.num("wall"), o.num("turn")))
             "pipe" -> PipeFeature(id, name, path(o.obj("path")), o.num("diameter"), o.num("inner"), Operation.valueOf(o.str("operation")))
             "gear" -> com.rm.parrotmetric.design.GearFeature(
                 id, name, plane(o.obj("plane")), o.num("u"), o.num("v"), o.num("module"), o.int("teeth"), o.num("thickness"),
@@ -402,6 +413,10 @@ object DesignFile {
                 id, name, com.rm.parrotmetric.design.FastenerKind.valueOf(o.str("kind")), o.str("size"), o.num("length"), (o["hole"] as? Json.Str)?.value,
                 o.bool("otherEnd"), plane(o.obj("plane")), o.num("u"), o.num("v"), o.bool("modelled"), o.num("clearance"), Operation.valueOf(o.str("operation")),
             )
+            "sheetMetal" -> com.rm.parrotmetric.design.SheetMetalFeature(id, name,
+                o.num("width"), o.num("length"), o.num("thickness"), o.num("radius"), o.num("left"), o.num("right"), o.num("angle"), o.num("factor"), o.num("relief"), o.num("tab"), o.num("slot"), o.bool("flat"))
+            "boss" -> com.rm.parrotmetric.design.BossFeature(id, name, o.int("sketch"),
+                o.num("height"), o.num("diameter"), o.num("bore"), o.num("depth"), o.num("round"), o.num("rib"))
             "snapFit" -> com.rm.parrotmetric.design.SnapFitFeature(
                 id, name, o.int("sketch"),
                 com.rm.parrotmetric.design.SnapFitSizes(o.num("length"), o.num("width"), o.num("thickness"), o.num("overhang"), o.num("catchHeight"), o.num("gap")),

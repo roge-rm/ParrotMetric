@@ -7,7 +7,9 @@ import com.rm.parrotmetric.sketch.Sketch
  * the marker are kept but not built, and new ones go in at the marker.
  */
 /** How a body catches the light, in the order the core takes (DisplayMesh::finish). */
-enum class Finish(val label: String) { Plain("Plain"), Matte("Matte"), Glossy("Glossy"), Metal("Metal") }
+enum class Finish(val label: String) { Plain("Plain"), Matte("Matte"), Glossy("Glossy"), Metal("Metal"),
+    Rubber("Rubber"), Aluminium("Aluminium"), Steel("Steel"), Brass("Brass"), Translucent("Translucent")
+}
 
 class Design {
     private val list = mutableListOf<Feature>()

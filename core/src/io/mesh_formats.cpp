@@ -10,6 +10,7 @@
 #include <functional>
 #include <cstring>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -63,7 +64,9 @@ std::string inflateRaw(const uint8_t* data, size_t size, size_t expected) {
     return out;
 }
 
-std::vector<uint8_t> zip(const std::vector<std::pair<std::string, std::string>>& files) {
+}  // namespace
+
+std::vector<uint8_t> zipFiles(const std::vector<std::pair<std::string, std::string>>& files) {
     std::vector<uint8_t> out, central;
     for (const auto& [name, text] : files) {
         auto packed = deflateRaw(text);
@@ -93,8 +96,10 @@ std::vector<uint8_t> zip(const std::vector<std::pair<std::string, std::string>>&
     return out;
 }
 
+namespace {
+
 /** The zip's files by name, unpacked. */
-std::map<std::string, std::string> unzip(const std::vector<uint8_t>& b) {
+std::map<std::string, std::string> unzip(const std::vector<uint8_t>& b, bool document = false) {
     // The end record is at the end, before any comment.
     size_t end = std::string::npos;
     for (size_t i = b.size() >= 22 ? b.size() - 22 : 0; i + 1 > 0 && i + 22 <= b.size(); --i) {
@@ -105,16 +110,27 @@ std::map<std::string, std::string> unzip(const std::vector<uint8_t>& b) {
     uint32_t count = get16(b, end + 10);
     size_t at = get32(b, end + 16);
     std::map<std::string, std::string> out;
+    size_t remaining = 256u * 1024 * 1024;
     for (uint32_t k = 0; k < count; ++k) {
+        if (at > b.size() || b.size() - at < 46) throw std::runtime_error("Incomplete archive");
         if (get32(b, at) != 0x02014b50) throw std::runtime_error("The 3MF file is damaged");
         uint32_t method = get16(b, at + 10);
         uint32_t packed = get32(b, at + 20), size = get32(b, at + 24);
         uint32_t nlen = get16(b, at + 28), xlen = get16(b, at + 30), clen = get16(b, at + 32);
-        uint32_t local = get32(b, at + 42);
-        std::string name(reinterpret_cast<const char*>(&b[at + 46]), nlen);
+        size_t local = get32(b, at + 42);
+        if (nlen + xlen + clen > b.size() - at - 46 || local > b.size() || b.size() - local < 30)
+            throw std::runtime_error("Incomplete archive");
+        std::string name(reinterpret_cast<const char*>(b.data() + at + 46), nlen);
         at += 46 + nlen + xlen + clen;
         size_t data = local + 30 + get16(b, local + 26) + get16(b, local + 28);
-        if (data + packed > b.size()) throw std::runtime_error("The 3MF file is cut short");
+        if (data > b.size() || packed > b.size() - data) throw std::runtime_error("Incomplete archive");
+        if (document) {
+            if (name != "Document.xml" && (name.size() < 4 || name.substr(name.size() - 4) != ".brp")) continue;
+            if (size > remaining || (method == 0 && size != packed) || (name == "Document.xml" && size > 16777216))
+                throw std::runtime_error("The document is too large");
+            remaining -= size;
+        }
+        if (size == 0) continue;
         if (method == 0) out[name] = std::string(reinterpret_cast<const char*>(&b[data]), packed);
         else if (method == 8) out[name] = inflateRaw(&b[data], packed, size);
     }
@@ -190,6 +206,38 @@ Transform compose(const Transform& a, const Transform& b) {
 
 }  // namespace
 
+std::vector<std::string> documentShapes(const std::vector<uint8_t>& data) {
+    auto files = unzip(data, true);
+    std::vector<std::string> shapes;
+    bool visible = true, inData = false;
+    std::string property, file, name, tip;
+    std::vector<std::pair<std::string, std::string>> saved;
+    std::set<std::string> tips;
+    for (auto& t : tags(files["Document.xml"])) {
+        if (t.name == "ObjectData") inData = !t.closing;
+        if (!inData) continue;
+        if (t.name == "Object") {
+            if (t.closing && visible && !file.empty() && files.count(file) && !files[file].empty()) {
+                saved.emplace_back(name, file);
+                // The body's last step can also be visible and carry the same solid.
+                if (!tip.empty()) tips.insert(tip);
+            }
+            name = t.attrs["name"];
+            tip.clear();
+            visible = true;
+            file.clear();
+            property.clear();
+        } else if (t.name == "Property") property = t.closing ? "" : t.attrs["name"];
+        else if (t.name == "Link" && !t.closing && property == "Tip") tip = t.attrs["value"];
+        else if (t.name == "Part" && !t.closing && property == "Shape") file = t.attrs["file"];
+        else if (t.name == "Bool" && !t.closing && property == "Visibility")
+            visible = t.attrs["value"] != "false" && t.attrs["value"] != "0";
+    }
+    for (const auto& [object, path] : saved)
+        if (!tips.count(object) && !files[path].empty()) shapes.push_back(std::move(files[path]));
+    return shapes;
+}
+
 std::vector<uint8_t> write3mf(const std::vector<NamedMesh>& objects) {
     std::ostringstream m;
     m.precision(9);
@@ -225,7 +273,7 @@ std::vector<uint8_t> write3mf(const std::vector<NamedMesh>& objects) {
     m << " </resources>\n <build>\n";
     for (size_t i = 0; i < objects.size(); ++i) m << "  <item objectid=\"" << i + first << "\"/>\n";
     m << " </build>\n</model>\n";
-    return zip({
+    return zipFiles({
         {"[Content_Types].xml",
          "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
          "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"

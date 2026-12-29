@@ -70,7 +70,7 @@ private class FakeKernel : Kernel {
     }
 
     override fun revolve(id: Int, plane: SketchPlane, curves: List<ProfileCurve>, regions: List<RegionRef>, ax: Double, ay: Double, dx: Double, dy: Double, angle: Double) =
-        throw KernelException("No revolves here")
+        make(Box(0.0, curves.maxOf { it.y1 }, listOf("F$id.rev"))).also { calls += "revolve $id ${curves.size} $angle" }
 
     override fun combine(id: Int, target: Long, tool: Long, how: Operation): Long {
         calls += "combine $id $how"
@@ -438,6 +438,66 @@ class RebuildTest {
         // Too deep for the lid.
         d.replace(LipFeature(5, "Lip", "F${base.id}.end", 1.0, 7.0, 0.2, "Body 2"))
         assertTrue(Rebuilder(k).rebuild(d.active).errors.values.single().startsWith("The groove would go right through"))
+    }
+
+    @Test
+    fun sheetMetalUsesBendAllowanceAndRebuildsFlat() {
+        val sheet = SheetMetalFeature(1, "Sheet", thickness = 2.0, radius = 3.0, factor = 0.5, relief = 2.0, tab = 3.0, slot = 10.0)
+        assertEquals(90.0 + 4 * kotlin.math.PI, sheet.blankWidth, 1e-8)
+        val blank = sheet.blank()
+        assertEquals(sheet.blankWidth, blank.maxOf { it.x1 } - blank.minOf { it.x1 }, 1e-8)
+        assertEquals(-3.0, blank.minOf { it.y1 })
+        val k = FakeKernel()
+        val builder = Rebuilder(k)
+        assertTrue(builder.rebuild(listOf(sheet)).errors.isEmpty())
+        assertEquals(2, k.calls.count { it.startsWith("combine") })
+        assertTrue(builder.rebuild(listOf(sheet.copy(flat = true))).errors.isEmpty())
+        assertEquals(sheet.thickness, k.lastForward)
+        assertTrue(builder.rebuild(listOf(sheet.copy(radius = -1.0))).errors.isNotEmpty())
+    }
+
+    @Test
+    fun renamedMountingFaceCarriesProjectionAndPost() {
+        val k = FakeKernel()
+        val d = Design()
+        val base = extrude(d, sketchAt(d, 0.0, 10.0), Operation.NewBody)
+        val pts = Sketch().also { it.addPoint(4.0, 5.0) }
+        fun outline(x: Double) = listOf(ProfileCurve(ProfileCurve.Kind.Line, 1, x, 0.0, 8.0, 0.0))
+        k.outline = outline(1.0)
+        val link = com.rm.parrotmetric.sketch.SketchOps.project(pts, outline(1.0), false, emptyList())
+        pts.links += link
+        val sk = SketchFeature(d.newId(), "Sketch", PlaneRef.OnFace("F${base.id}.s1", Vec3(1.0, 0.0, 0.0)), pts).also { d.add(it) }
+        d.add(BossFeature(d.newId(), "Post", sk.id))
+        val first = Rebuilder(k).rebuild(d.active)
+        assertTrue(first.errors.isEmpty(), first.errors.toString())
+        k.side = "s9"
+        k.outline = outline(2.0)
+        val next = Rebuilder(k).rebuild(d.active, first.hints)
+        assertTrue(next.errors.isEmpty(), next.errors.toString())
+        assertEquals(2.0, pts.x(link.points.first()))
+        k.outline = null
+        Rebuilder(k).rebuild(d.active, first.hints)
+        assertTrue(link.missing)
+    }
+
+    @Test
+    fun mountingPostsJoinEachPointWithFourRibs() {
+        val k = FakeKernel()
+        val d = Design()
+        val base = extrude(d, sketchAt(d, 0.0, 10.0), Operation.NewBody)
+        extrude(d, sketchAt(d, 10.0, 10.0), Operation.NewBody)
+        val pts = Sketch().also { it.addPoint(1.0, 1.0); it.addPoint(21.0, 1.0) }
+        val sk = SketchFeature(d.newId(), "Sketch", PlaneRef.OnFace("F${base.id}.end", Vec3(1.0, 0.0, 0.0)), pts).also { d.add(it) }
+        d.add(BossFeature(d.newId(), "Posts", sk.id, depth = 4.0, rib = 1.0, round = 0.5))
+        val builder = Rebuilder(k)
+        val built = builder.rebuild(d.active)
+        assertTrue(built.errors.isEmpty(), built.errors.toString())
+        assertEquals(2, k.calls.count { it == "revolve ${sk.id + 1} 7 ${2 * kotlin.math.PI}" })
+        assertEquals(10, k.calls.count { it.startsWith("combine") })
+        assertEquals(10, k.calls.filter { it.startsWith("transform") }.distinct().size)
+        pts.move(pts.holePoints().last(), 25.0, 5.0)
+        assertTrue(builder.rebuild(d.active).errors.isEmpty())
+        assertEquals(20, k.calls.count { it.startsWith("combine") })
     }
 
     @Test
@@ -859,6 +919,26 @@ class RebuildTest {
     }
 
     @Test
+    fun frameMembersFollowTheirPath() {
+        val s = Sketch()
+        s.addLine(s.addPoint(0.0, 0.0), s.addPoint(30.0, 40.0))
+        val line = SketchFeature(1, "Line", PlaneRef.Fixed(SketchPlane.Top), s)
+        val k = FakeKernel()
+        val builder = Rebuilder(k)
+        for (profile in FrameProfile.entries) {
+            val member = PipeFeature(2, "Member", PathRef.Sketch(1), 0.0, 0.0, Operation.NewBody, FrameSection(profile))
+            val built = builder.rebuild(listOf(line, member))
+            assertTrue(built.errors.isEmpty(), built.errors.toString())
+            assertEquals(50.0, k.lastForward, 1e-9)
+            assertEquals(0.6, k.lastPlane!!.normal.x, 1e-9)
+            assertEquals(0.8, k.lastPlane!!.normal.y, 1e-9)
+            if (profile == FrameProfile.Box) assertEquals(8, k.lastRegions.single().curveIds.size)
+        }
+        val invalid = PipeFeature(2, "Member", PathRef.Sketch(1), 0.0, 0.0, Operation.NewBody, FrameSection(wall = 10.0))
+        assertTrue(2 in builder.rebuild(listOf(line, invalid)).errors)
+    }
+
+    @Test
     fun sweepsPipesCoilsLoftsAndThreadsBuild() {
         val k = FakeKernel()
         val d = Design()
@@ -1094,6 +1174,11 @@ class RebuildTest {
         assertEquals(-0.35, angle(build(follower.copy(turnMin = -0.35)).second.matrices.last()), 1e-12)
         // A ratio given is used as it is.
         assertEquals(1.2, angle(build(follower.copy(ratio = 2.0)).second.matrices.last()), 1e-12)
+        val cam = follower.copy(kind = JointKind.Slide, axis = Axis3.X, camLift = 10.0, value = 1.0)
+        val (camBuilt, camKernel) = build(cam)
+        assertTrue(camBuilt.errors.isEmpty(), camBuilt.errors.toString())
+        assertEquals(1.0 + 5.0 * (1 - kotlin.math.cos(0.6)), camKernel.matrices.last()[3], 1e-9)
+        assertEquals(1.5, build(cam.copy(slideMax = 1.5)).second.matrices.last()[3], 1e-9)
         // Only Turn joints gear together.
         val slid = build(follower.copy(kind = JointKind.Slide)).first
         assertEquals(1, slid.errors.size)

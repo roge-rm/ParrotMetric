@@ -25,7 +25,7 @@ import androidx.compose.ui.input.key.utf16CodePoint
  * "Esc"; the first is the one shown, the rest work too. None is fine: tool
  * search still finds it.
  */
-class Shortcut(val label: String, val keys: List<String>, val group: String, val enabled: Boolean = true, val run: () -> Unit)
+class Shortcut(val label: String, val keys: List<String>, val group: String, val enabled: Boolean = true, val aliases: String = "", val run: () -> Unit)
 
 /** Runs the first enabled shortcut for the key [name]. False if there's none. */
 fun List<Shortcut>.press(name: String): Boolean {

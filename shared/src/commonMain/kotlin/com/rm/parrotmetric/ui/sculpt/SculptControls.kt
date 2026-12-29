@@ -67,7 +67,19 @@ private enum class Gesture { None, Stroke, Orbit, Pan, Fingers }
  * middle one moves it, as everywhere else, and the wheel zooms.
  */
 @Composable
-fun SculptOverlay(editor: SculptEditor, actions: ModelActions) {
+fun SculptOverlay(editor: SculptEditor, actions: ModelActions, camera: com.rm.parrotmetric.ui.sketch.CameraState?) {
+    val cage = editor.cageBounds
+    val points = remember(camera, cage) {
+        if (camera == null || cage == null) emptyList() else {
+            val projection = com.rm.parrotmetric.ui.sketch.PlaneProjection(camera, com.rm.parrotmetric.sketch.SketchPlane.Top)
+            List(27) { i ->
+                val index = listOf(i % 3, i / 3 % 3, i / 9)
+                fun coordinate(k: Int) = cage[k] + (cage[k + 3] - cage[k]) * index[k] / 2
+                projection.toScreen(com.rm.parrotmetric.sketch.Vec3(coordinate(0), coordinate(1), coordinate(2)))
+            }
+        }
+    }
+    val handles by androidx.compose.runtime.rememberUpdatedState(points)
     editor.density = LocalDensity.current.density
     Box(
         Modifier.fillMaxSize().pointerInput(editor) {
@@ -95,6 +107,13 @@ fun SculptOverlay(editor: SculptEditor, actions: ModelActions) {
                                     mouse && event.buttons.isSecondaryPressed -> if (shift) Gesture.Pan else Gesture.Orbit
                                     mouse && event.buttons.isTertiaryPressed -> if (shift) Gesture.Orbit else Gesture.Pan
                                     mouse && !event.buttons.isPrimaryPressed -> Gesture.None
+                                    editor.cageBounds != null -> {
+                                        val picked = handles.indices.minByOrNull { (handles[it] - change.position).getDistance() }
+                                        if (picked != null && (handles[picked] - change.position).getDistance() < 14f * density) {
+                                            editor.cageNodes = listOf(picked % 3, picked / 3 % 3, picked / 9)
+                                            Gesture.None
+                                        } else Gesture.Orbit
+                                    }
                                     editor.begin(
                                         change.position.x, change.position.y, pressure, smooth = shift,
                                         // The pen's eraser end does the opposite, as Ctrl does.
@@ -172,7 +191,18 @@ fun SculptOverlay(editor: SculptEditor, actions: ModelActions) {
         },
     ) {
         val at = editor.brushAt ?: editor.cursor
-        if (at != null) {
+        if (cage != null) Canvas(Modifier.fillMaxSize()) {
+            for ((i, p) in points.withIndex()) {
+                val index = listOf(i % 3, i / 3 % 3, i / 9)
+                if (!p.x.isFinite() || !p.y.isFinite()) continue
+                for (k in 0..2) if (index[k] < 2) {
+                    val end = points[i + listOf(1, 3, 9)[k]]
+                    if (end.x.isFinite() && end.y.isFinite()) drawLine(Palette.mint.copy(alpha = 0.45f), p, end, density)
+                }
+                val picked = index.indices.all { editor.cageNodes[it] == 3 || editor.cageNodes[it] == index[it] }
+                drawCircle(if (picked) Palette.orange else Palette.mint, (if (picked) 5f else 3f) * density, p)
+            }
+        } else if (at != null) {
             val radius = editor.size * LocalDensity.current.density
             val colour = when {
                 editor.brush == SculptBrush.Mask -> Palette.inspect
@@ -224,6 +254,10 @@ fun SculptTopBar(editor: SculptEditor, onFit: () -> Unit, onFinish: (Boolean) ->
 fun SculptBottom(editor: SculptEditor, wide: Boolean) {
     Surface(color = Palette.surface, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (editor.cageBounds != null) {
+                CageControls(editor) { editor.showCage(false) }
+                return@Column
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 LabelledSlider("Size", "${editor.size.toInt()}", (editor.size / 300f).coerceIn(0f, 1f).let { kotlin.math.sqrt(it) }, Modifier.weight(1f)) {
                     // Squared, so small sizes get more of the slider.
@@ -241,6 +275,7 @@ fun SculptBottom(editor: SculptEditor, wide: Boolean) {
                 for ((label, bit) in listOf("X" to 1, "Y" to 2, "Z" to 4)) Chip(label, editor.mirror and bit != 0) { editor.toggleMirror(bit) }
                 Spacer(Modifier.width(6.dp))
                 Chip("Detail", editor.dynamic) { editor.dynamic = !editor.dynamic; editor.keep() }
+                Chip("Cage", false) { editor.showCage(true) }
                 MoreOptions(editor)
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -344,5 +379,32 @@ private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), fontSize = 14.sp, color = Palette.text)
         Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Palette.mint, checkedThumbColor = Palette.ink))
+    }
+}
+
+@Composable
+private fun CageControls(editor: SculptEditor, close: () -> Unit) {
+    val nodes = editor.cageNodes
+    var axis by remember { mutableStateOf(0) }
+    var distance by remember { mutableStateOf(0.5f) }
+    val axes = listOf("X", "Y", "Z")
+    val levels = listOf(listOf("Left", "Centre", "Right", "All"), listOf("Front", "Centre", "Back", "All"), listOf("Bottom", "Centre", "Top", "All"))
+    for (k in 0..2) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(axes[k], color = Palette.text)
+        levels[k].forEachIndexed { i, label ->
+            Chip(label, nodes[k] == i) { editor.cageNodes = nodes.toMutableList().also { it[k] = i } }
+        }
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Move along", color = Palette.text)
+        axes.forEachIndexed { i, label -> Chip(label, axis == i) { axis = i } }
+        Chip("Brushes", false, close)
+    }
+    val mm = ((distance - 0.5f) * 1000f).toInt() / 10.0
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        LabelledSlider("Move", "$mm mm", distance, Modifier.weight(1f)) { distance = it }
+        Chip("Apply", false) {
+            if (mm != 0.0 && !editor.working) editor.moveCage(nodes[0], nodes[1], nodes[2], axis, mm)
+        }
     }
 }

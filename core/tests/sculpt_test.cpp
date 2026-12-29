@@ -383,3 +383,24 @@ TEST_CASE("Replaying the record on the same body gives the same mesh") {
     CHECK(std::abs(double(replayed.triangles.size()) - double(s->mesh().triangles.size())) < 0.01 * double(replayed.triangles.size()));
     CHECK(std::abs(pm::volume(replayed) - pm::volume(s->mesh())) < 1.0);
 }
+
+TEST_CASE("control cage follows the body and supports undo and masks") {
+    auto s = bodySession(20);
+    auto original = s->mesh();
+    s->cage(3, 3, 2, 2, 5);
+    CHECK_THAT(s->bounds()[5], WithinAbs(25, 0.001));
+    CHECK_THAT(s->bounds()[2], WithinAbs(-20, 0.001));
+    auto edited = s->mesh();
+    REQUIRE(s->undo());
+    CHECK(same(s->mesh(), original));
+    REQUIRE(s->redo());
+    CHECK(same(s->mesh(), edited));
+    auto input = pm::Sculpt::sphere(25, 4);
+    auto replay = pm::Sculpt::result(s->save(), &input, false);
+    float top = -100;
+    for (auto v : replay.vertices) top = std::max(top, float(v[2]));
+    CHECK_THAT(top, WithinAbs(30, 0.001));
+    s->invertMask();
+    s->cage(3, 3, 2, 2, 5);
+    CHECK(same(s->mesh(), edited));
+}

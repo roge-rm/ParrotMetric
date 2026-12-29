@@ -42,3 +42,15 @@ Turn on **Turn limits** or **Slide limits** and give the lowest and highest it c
 ### Gears
 
 A **Turn** joint can be geared to an earlier Turn joint: under **Geared to**, pick the one it follows. Turning that one then turns this one too. With **Ratio from the teeth** on, and both components holding a gear made with **Gear**, it turns by the teeth of the other gear over the teeth of its own, the other way round, as meshed gears do. Turn it off to give your own **Ratio**; a negative ratio turns it the other way. The joint's own turn is added on, which helps line the teeth up.
+
+### Motion study
+
+Open a joint and turn on **Motion study**. **Play** moves the first slider through its range, including both ends. Set limits to shorten the travel. Geared joints follow as they do when you drag the slider. **Reverse** starts at the other end and **Loop** repeats the movement.
+
+**Stop on collision** holds the first position where two visible bodies overlap by more than 0.1 mm³. Tap **Stop** to return to the joint's own setting. The check can miss a collision between positions. Increase **Steps** to check more often.
+
+**Save animation** writes a moving isometric line drawing of the visible solids as an SVG you can open in a browser. Each position lasts 80 ms. A collision stops the export if checking is on.
+
+### Cam follower
+
+For a slide driven by an eccentric round cam, make the cam's **Turn** joint first. In the **Slide** joint, pick that turn under **Cam follower** and set **Lift** to twice the offset of the cam's centre. The follower starts at the slider setting, reaches full lift after half a turn and returns after a whole turn. Use a negative lift to move the other way. Slide limits still apply.

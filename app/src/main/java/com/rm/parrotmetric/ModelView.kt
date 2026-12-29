@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.view.MotionEvent
-import android.view.ScaleGestureDetector
 import android.view.ViewConfiguration
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -35,14 +34,10 @@ class ModelView(
     private var lastTapTime = 0L
     private var lastCamera = FloatArray(0)
 
-    private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-        override fun onScale(detector: ScaleGestureDetector): Boolean {
-            val f = detector.scaleFactor
-            queueEvent { Core.zoom(f) }
-            requestRender()
-            return true
-        }
-    })
+    private var lastSpan = 0f
+
+    private fun span(event: MotionEvent): Float =
+        if (event.pointerCount != 2) 0f else hypot(event.getX(1) - event.getX(0), event.getY(1) - event.getY(0))
 
     init {
         setEGLContextClientVersion(3)
@@ -107,17 +102,18 @@ class ModelView(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        scale.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x; downY = event.y; downTime = event.eventTime
                 lastX = event.x; lastY = event.y
                 dragging = false
                 multi = false
+                lastSpan = 0f
             }
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
                 // The centroid jumps when a finger comes or goes; start again from where it is now.
                 multi = true
+                lastSpan = if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) span(event) else 0f
                 dragging = true
                 centroid(event, skip = if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1).let { (x, y) ->
                     lastX = x; lastY = y
@@ -129,8 +125,15 @@ class ModelView(
                 if (dragging) {
                     val dx = x - lastX
                     val dy = y - lastY
-                    if (event.pointerCount >= 2) gl { Core.pan(dx, dy) }
-                    else if (!multi) gl { Core.orbit(dx, dy) }
+                    if (event.pointerCount >= 2) {
+                        val span = span(event)
+                        val factor = if (lastSpan > slop && span > slop) span / lastSpan else 1f
+                        lastSpan = span
+                        gl {
+                            Core.pan(dx, dy)
+                            if (factor != 1f) Core.zoom(factor)
+                        }
+                    } else if (!multi) gl { Core.orbit(dx, dy) }
                 }
                 lastX = x; lastY = y
             }

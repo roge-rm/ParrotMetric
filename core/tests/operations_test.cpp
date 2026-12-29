@@ -445,6 +445,16 @@ TEST_CASE("a thin extrude keeps only a wall inside the sketch's edges") {
     CHECK_THROWS(extrude(1, top, rectangle(40, 20), {{{1, 2, 3, 4}, 5, 5}}, 10, 0, 0, 15));
 }
 
+TEST_CASE("minimum clearance between cylinders") {
+    NamedShape a = primitive(1, top, Primitive::Cylinder, 0, 0, 10, 30, 0);
+    GapLocation out;
+    REQUIRE(locateGap(a, primitive(2, top, Primitive::Cylinder, 10.2, 0, 10, 30, 0), out));
+    CHECK(out.x == Catch::Approx(5.1));
+    CHECK(out.faces.size() >= 2);
+    CHECK(minimumGap(a, primitive(2, top, Primitive::Cylinder, 10.2, 0, 10, 30, 0)) == Catch::Approx(0.2));
+    CHECK(minimumGap(a, primitive(3, top, Primitive::Cylinder, 9, 0, 10, 30, 0)) < 1e-6);
+}
+
 TEST_CASE("a body split by another comes apart where they cross") {
     NamedShape block = primitive(1, top, Primitive::Box, 0, 0, 20, 20, 10);
     NamedShape rod = primitive(2, top, Primitive::Cylinder, 0, 0, 10, 30, 0);
@@ -945,4 +955,36 @@ TEST_CASE("a face replaced by another grows or cuts the body to meet it") {
     CHECK(bounds(arched)[2] == Catch::Approx(0).margin(1e-6));
     CHECK(bounds(arched)[5] == Catch::Approx(40).margin(0.01));
     CHECK_THROWS(replaceFaces(11, box, {"F1.end"}, high, "F9.nope"));
+}
+
+TEST_CASE("post round and sheet bends make closed profiles") {
+    auto arc = [](int id, double x, double y, double r, double start, double end) {
+        SketchCurve c = circle(id, x, y, r);
+        c.kind = SketchCurve::Arc;
+        c.a0 = start;
+        c.a1 = end;
+        return c;
+    };
+    gp_Ax3 front(gp::Origin(), gp_Dir(0, -1, 0), gp::DX());
+    std::vector<SketchCurve> post = {
+        line(1, 0, 0, 4, 0), arc(2, 4, .5, .5, M_PI, 1.5 * M_PI),
+        line(3, 3.5, .5, 3.5, 8), line(4, 3.5, 8, 1.7, 8), line(5, 1.7, 8, 1.7, 4),
+        line(6, 1.7, 4, 0, 4), line(7, 0, 4, 0, 0),
+    };
+    auto boss = revolve(8, front, post, {{{1,2,3,4,5,6,7}, 2.6, 4}}, 0, 0, 0, 1, 2 * M_PI);
+    REQUIRE(volume(boss) > M_PI * (3.5 * 3.5 * 8 - 1.7 * 1.7 * 4));
+    auto sheet = extrude(9, top, rectangle(60, 100), {{{1,2,3,4}, 30, 25}}, 1.5, 0);
+    for (int sign : {-1, 1}) {
+        double x = sign < 0 ? 0 : 60;
+        double start = sign < 0 ? -M_PI : -M_PI / 2;
+        double u = x + sign * 2, v = x + sign * 3.5;
+        std::vector<SketchCurve> bend = {
+            line(1, x, 0, x, 1.5), arc(2, x, 3.5, 2, start, start + M_PI / 2),
+            line(3, u, 3.5, u, 18.5), arc(4, x, 3.5, 3.5, start, start + M_PI / 2),
+            line(5, v, 3.5, v, 18.5), line(6, u, 18.5, v, 18.5),
+        };
+        auto flange = extrude(9, front, bend, {{{1,2,3,4,5,6}, x + sign * 2, 1.5}}, 0, 100);
+        sheet = combine(9, sheet, flange, Combine::Join);
+    }
+    REQUIRE(volume(sheet) == Catch::Approx(150 * (90 + 2.75 * M_PI)));
 }

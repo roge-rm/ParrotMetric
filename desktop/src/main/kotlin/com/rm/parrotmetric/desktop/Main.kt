@@ -47,7 +47,6 @@ import com.rm.parrotmetric.ui.ModelScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.awt.FileDialog
 import java.awt.Frame
@@ -260,34 +259,11 @@ fun main(args: Array<String>) {
         var fullscreenKeyHeld by remember { mutableStateOf(false) }
         val painter = remember { image("parrotmetric-small.png") }
         val full = remember { image("parrotmetric.png") }
-        var running: AppController? = null
+        var running by remember { mutableStateOf<AppController?>(null) }
         var title by remember { mutableStateOf("ParrotMetric") }
-        var frame: java.awt.Window? = null
-        // Closing the window saves the design for next time first. A design with a file of its
-        // own and changes not written to it asks first.
-        val close = close@{
-            val a = running
-            if (a != null) {
-                runBlocking { a.saveNow() }
-                if (a.documentDirty) {
-                    val choice = javax.swing.JOptionPane.showOptionDialog(
-                        frame, "Save the changes to ${a.state.title}?", "ParrotMetric",
-                        javax.swing.JOptionPane.YES_NO_CANCEL_OPTION, javax.swing.JOptionPane.QUESTION_MESSAGE, null,
-                        arrayOf("Save", "Don't save", "Cancel"), "Save",
-                    )
-                    if (choice == 0) {
-                        if (!runBlocking { a.saveDocument() }) {
-                            javax.swing.JOptionPane.showMessageDialog(frame, "Couldn't save the file", "ParrotMetric", javax.swing.JOptionPane.ERROR_MESSAGE)
-                            return@close
-                        }
-                    } else if (choice != 1) return@close
-                }
-            }
-            exitApplication()
-        }
         val menu = remember { MenuBridge() }
         Window(
-            onCloseRequest = close, title = title, icon = painter, state = window,
+            onCloseRequest = { running?.requestQuit() ?: exitApplication() }, title = title, icon = painter, state = window,
             onPreviewKeyEvent = { event ->
                 if (event.key != Key.F11) false
                 else if (event.type == KeyEventType.KeyUp) {
@@ -312,9 +288,8 @@ fun main(args: Array<String>) {
             val scope = rememberCoroutineScope()
             lateinit var app: AppController
             val view = remember { DesktopView(onCamera = { app.cameraChanged(it) }, onSelection = { app.selectionChanged(it) }) }
-            app = remember { AppController(Core, files, scope, { work -> view.gl(work) }, quitKey = true, quit = close) }
+            app = remember { AppController(Core, files, scope, { work -> view.gl(work) }, quitKey = true, quit = { exitApplication() }) }
             running = app
-            frame = this@Window.window
             LaunchedEffect(app) { snapshotFlow { app.windowTitle }.collect { title = it } }
             // A file named on the command line, as when opened from a file manager.
             LaunchedEffect(Unit) {

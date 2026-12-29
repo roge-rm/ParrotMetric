@@ -71,7 +71,7 @@ import kotlin.math.round
 /** Buttons that leave the keys with the sketch, so a typed number or Enter still goes to it. */
 private val keepKeys = Modifier.focusProperties { canFocus = false }
 @Composable
-fun SketchTopBar(editor: SketchEditor, onFit: () -> Unit, onFinish: () -> Unit) {
+fun SketchTopBar(editor: SketchEditor, onFit: () -> Unit, onFinish: () -> Unit, countInBar: Boolean = false) {
     editor.version
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.sketch, null, tint = Palette.sketch) }
@@ -79,6 +79,7 @@ fun SketchTopBar(editor: SketchEditor, onFit: () -> Unit, onFinish: () -> Unit) 
             Text(editor.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.text, maxLines = 1)
             Text(editor.plane.name, fontSize = 12.sp, color = Palette.muted, maxLines = 1)
         }
+        if (countInBar) FreedomCount(editor)
         // These leave the keys with the sketch, so its letter keys still work after a click.
         Tip("Fit the view", com.rm.parrotmetric.ui.fitKey) { IconButton(onClick = onFit, keepKeys) { Icon(Icons.fit, "Fit the sketch in view", tint = Palette.text) } }
         Tip("Undo", "Ctrl+Z") { IconButton(onClick = editor::undo, keepKeys, enabled = editor.canUndo) { Icon(Icons.undo, "Undo", tint = if (editor.canUndo) Palette.text else Palette.faint) } }
@@ -89,20 +90,26 @@ fun SketchTopBar(editor: SketchEditor, onFit: () -> Unit, onFinish: () -> Unit) 
     }
 }
 
-/** How many ways the sketch can still move, and any message, under the top bar. */
 @Composable
-fun SketchStatus(editor: SketchEditor, modifier: Modifier = Modifier) {
+private fun FreedomCount(editor: SketchEditor) {
     editor.version
     val free = editor.freedom.count
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // An empty sketch has nothing to set yet.
-        if (editor.sketch.curves.isNotEmpty() || editor.sketch.points.size > 1) Surface(color = Palette.surface.copy(alpha = 0.85f), contentColor = Palette.text, shape = RoundedCornerShape(15.dp)) {
-            Row(Modifier.height(30.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(if (free == 0) Palette.mint else Palette.sketch))
-                Spacer(Modifier.width(7.dp))
-                Text(if (free == 0) "Fully set" else "$free free", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
+    // An empty sketch has nothing to set yet.
+    if (editor.sketch.curves.isNotEmpty() || editor.sketch.points.size > 1) Surface(color = Palette.surface.copy(alpha = 0.85f), contentColor = Palette.text, shape = RoundedCornerShape(15.dp)) {
+        Row(Modifier.height(30.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(if (free == 0) Palette.mint else Palette.sketch))
+            Spacer(Modifier.width(7.dp))
+            Text(if (free == 0) "Fully set" else "$free free", fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
+    }
+}
+
+/** How many ways the sketch can still move, and any message, under the top bar. */
+@Composable
+fun SketchStatus(editor: SketchEditor, modifier: Modifier = Modifier, countInBar: Boolean = false) {
+    editor.version
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!countInBar) FreedomCount(editor)
         // An action waiting for its last pick says what to pick.
         editor.waitingPrompt?.let { prompt ->
             Surface(color = Palette.surface.copy(alpha = 0.85f), contentColor = Palette.sketch, shape = RoundedCornerShape(15.dp)) {
@@ -177,6 +184,7 @@ private class SketchAction(val label: String, val icon: ImageVector, val run: ((
  */
 @Composable
 private fun ActionBar(editor: SketchEditor) {
+    editor.version
     val hasSelection = editor.selection.isNotEmpty()
     val curves = editor.selectedCurves
     fun tool(label: String, icon: ImageVector, t: SketchTool) =
@@ -203,6 +211,10 @@ private fun ActionBar(editor: SketchEditor) {
         withCurves("Pattern round", Icons.patternRound) { editor.startTransform(SketchTransform.Kind.Round) },
     )
     val bring = buildList {
+        editor.selectedProjection()?.let {
+            if (it.pick >= 0) add(SketchAction("Repair link", Icons.project, { editor.repairProjection() }))
+            add(SketchAction(if (it.pick >= 0) "Detach edge" else "Detach outline", Icons.project, { editor.detachProjection() }))
+        }
         if (editor.outline != null) add(SketchAction("Project", Icons.project, { editor.projectOutline() }, key = "P"))
         for ((label, name) in editor.bodies()) add(SketchAction("Outline of $name", Icons.project, { editor.projectBody(label) }))
         if (editor.canAddDrawing) add(SketchAction("Add drawing", Icons.open, { editor.addDrawing() }))

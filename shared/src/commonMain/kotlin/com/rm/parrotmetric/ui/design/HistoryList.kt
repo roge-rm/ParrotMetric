@@ -279,6 +279,13 @@ private fun HistoryRow(design: DesignEditor, actions: ModelActions, entry: Histo
                 { Text("Save as DXF…") },
                 onClick = { menu = false; design.sketchDxf(entry.id)?.let { text -> actions.saveFile("${entry.name}.dxf") { text.encodeToByteArray() } } },
             )
+            if (design.design.feature(entry.id) is com.rm.parrotmetric.design.SheetMetalFeature) MenuRow(
+                { Text("Save flat pattern as DXF…") },
+                onClick = {
+                    menu = false
+                    design.flatDxf(entry.id)?.let { text -> actions.saveFile("${entry.name}.dxf") { text.encodeToByteArray() } }
+                },
+            )
             MenuRow({ Text(if (entry.active) "Roll back to here" else "Roll forward to here") }, onClick = { menu = false; design.rollToStep(entry.id) })
             MenuRow({ Text(if (entry.off) "Turn on" else "Turn off") }, onClick = { menu = false; design.leavePanel { design.setOff(entry.id, !entry.off) } })
             MenuRow({ Text("Delete") }, onClick = { menu = false; design.leavePanel { design.delete(entry.id) } })

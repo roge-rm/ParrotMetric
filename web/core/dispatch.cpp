@@ -123,6 +123,12 @@ JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_menuPick(JNIEnv*, jobj
 JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_faceEdges(JNIEnv*, jobject, jobjectArray);
 JNIEXPORT jintArray JNICALL Java_com_rm_parrotmetric_Core_chainSelection(JNIEnv*, jobject);
 JNIEXPORT jdoubleArray JNICALL Java_com_rm_parrotmetric_Core_handlePlace(JNIEnv*, jobject, jlong, jstring, jboolean);
+JNIEXPORT jdouble JNICALL Java_com_rm_parrotmetric_Core_minimumGap(JNIEnv*, jobject, jlong, jlong);
+JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_presentation(JNIEnv*, jobject, jint, jint, jboolean);
+JNIEXPORT jbyteArray JNICALL Java_com_rm_parrotmetric_Core_picture(JNIEnv*, jobject, jboolean);
+JNIEXPORT void JNICALL Java_com_rm_parrotmetric_Core_sculptCage(JNIEnv*, jobject, jint, jint, jint, jint, jdouble);
+JNIEXPORT jobjectArray JNICALL Java_com_rm_parrotmetric_Core_gapLocation(JNIEnv*, jobject, jlong, jlong);
+JNIEXPORT jdoubleArray JNICALL Java_com_rm_parrotmetric_Core_sculptBounds(JNIEnv*, jobject);
 }
 
 namespace pmweb {
@@ -1121,6 +1127,47 @@ void dispatch(int call, Reader& in, Writer& out, JNIEnv* env) {
             auto a1 = in.string();
             auto a2 = in.boolean();
             auto r = Java_com_rm_parrotmetric_Core_handlePlace(env, nullptr, a0, a1, a2);
+            if (!failed()) out.put(r);
+            break;
+        }
+        case 119: {  // minimumGap
+            auto a0 = in.i64();
+            auto a1 = in.i64();
+            auto r = Java_com_rm_parrotmetric_Core_minimumGap(env, nullptr, a0, a1);
+            if (!failed()) out.put(r);
+            break;
+        }
+        case 120: {  // presentation
+            auto a0 = in.i32();
+            auto a1 = in.i32();
+            auto a2 = in.boolean();
+            Java_com_rm_parrotmetric_Core_presentation(env, nullptr, a0, a1, a2);
+            break;
+        }
+        case 121: {  // picture
+            auto a0 = in.boolean();
+            auto r = Java_com_rm_parrotmetric_Core_picture(env, nullptr, a0);
+            if (!failed()) out.put(r);
+            break;
+        }
+        case 122: {  // sculptCage
+            auto a0 = in.i32();
+            auto a1 = in.i32();
+            auto a2 = in.i32();
+            auto a3 = in.i32();
+            auto a4 = in.f64();
+            Java_com_rm_parrotmetric_Core_sculptCage(env, nullptr, a0, a1, a2, a3, a4);
+            break;
+        }
+        case 123: {  // gapLocation
+            auto a0 = in.i64();
+            auto a1 = in.i64();
+            auto r = Java_com_rm_parrotmetric_Core_gapLocation(env, nullptr, a0, a1);
+            if (!failed()) out.put(r);
+            break;
+        }
+        case 124: {  // sculptBounds
+            auto r = Java_com_rm_parrotmetric_Core_sculptBounds(env, nullptr);
             if (!failed()) out.put(r);
             break;
         }

@@ -135,6 +135,10 @@ object Parametrics {
             }
             is AlignFeature -> if (field == "gap") f.copy(gap = v) else f
             is PipeFeature -> when (field) {
+                "width" -> f.copy(frame = f.frame?.copy(width = v))
+                "height" -> f.copy(frame = f.frame?.copy(height = v))
+                "wall" -> f.copy(frame = f.frame?.copy(wall = v))
+                "turn" -> f.copy(frame = f.frame?.copy(turn = rad))
                 "diameter" -> f.copy(diameter = v)
                 "inner" -> f.copy(inner = v)
                 else -> f
@@ -179,6 +183,29 @@ object Parametrics {
             is ThreadFeature -> when (field) {
                 "pitch" -> f.copy(pitch = v)
                 "clearance" -> f.copy(clearance = v)
+                else -> f
+            }
+            is SheetMetalFeature -> when (field) {
+                "width" -> f.copy(width = v)
+                "length" -> f.copy(length = v)
+                "thickness" -> f.copy(thickness = v)
+                "radius" -> f.copy(radius = v)
+                "left" -> f.copy(left = v)
+                "right" -> f.copy(right = v)
+                "angle" -> f.copy(angle = v)
+                "factor" -> f.copy(factor = v)
+                "relief" -> f.copy(relief = v)
+                "tab" -> f.copy(tab = v)
+                "slot" -> f.copy(slot = v)
+                else -> f
+            }
+            is BossFeature -> when (field) {
+                "height" -> f.copy(height = v)
+                "diameter" -> f.copy(diameter = v)
+                "bore" -> f.copy(bore = v)
+                "depth" -> f.copy(depth = v)
+                "round" -> f.copy(round = v)
+                "rib" -> f.copy(rib = v)
                 else -> f
             }
             is SnapFitFeature -> f.copy(sizes = f.sizes.let { z ->

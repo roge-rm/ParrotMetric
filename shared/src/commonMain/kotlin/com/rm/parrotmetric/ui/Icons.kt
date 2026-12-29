@@ -46,6 +46,8 @@ object Icons {
     val cone = stroke("cone", "M12 3.5L5 17.5M12 3.5l7 14", "M5 17.5a7 2.5 0 1 0 14 0a7 2.5 0 1 0-14 0")
     val scale = stroke("scale", "M4 20V11h9v9z", "M13 11l7-7", "M15 4h5v5")
     val align = stroke("align", "M3 20h18", "M7 17h10v-6H7z", "M12 3v5", "M9.5 6l2.5 2.5L14.5 6")
+    val clearance = stroke("clearance", "M3 4V20M21 4V20M3 12H21M7 8L3 12L7 16M17 8L21 12L17 16")
+    val frame = stroke("frame", "M3 8H14V21H3ZM6 11H11V18H6ZM3 8L10 3H21V16L14 21M14 8L21 3", width = 1.5f)
     val interference = stroke("interference", circle(9f, 12f, 6f), circle(15f, 12f, 6f))
     val sweep = stroke("sweep", "M4 18c4 0 5-12 12-12h4", "M3 15h4v6H3z")
     val loft = stroke("loft", "M4 19h10l-2 3H2z", "M9 3h10l-2 3H7z", "M4 19L9 3M14 19l5-16")

@@ -48,6 +48,12 @@ public:
     void surfaceChanged(int width, int height);
     /** Draws a frame. True if it's moving and wants another frame soon. */
     bool draw();
+    void presentation(int light, int background, bool edges) {
+        light_ = light;
+        background_ = background;
+        outlines_ = edges;
+    }
+    void capture(bool transparent, std::vector<uint8_t>& pixels, std::vector<uint8_t>& white);
 
     /** Hides everything on the back side of a plane (ax + by + cz + d < 0), for a section view. Off when off is true. */
     void setClip(float a, float b, float c, float d, bool on) {
@@ -163,6 +169,7 @@ private:
         float edgeColour[4];
         float faceColour[4];
         int finish = 0;
+        float centre[3] = {};
         bool behind = false;
         bool body = false;
         uint32_t faceCount = 0, edgeCount = 0;
@@ -177,7 +184,7 @@ private:
     /** Writes [count] triangles' sides as lines from [from], into the bound line element buffer. */
     void uploadLines(size_t from, size_t count);
     void releaseGpu();
-    void camera(float* viewProjection, float* normal) const;
+    void camera(float* viewProjection, float* normal, bool centred = false) const;
     void drawScene(bool ids, const float* vp, const float* normal);
     void ensurePickTarget();
     /** Draws face and edge ids into the pick buffer, which is left bound. */
@@ -203,6 +210,8 @@ private:
     int pickWidth_ = 0, pickHeight_ = 0;
     std::vector<Gpu> gpu_;
 
+    int light_ = 0, background_ = 0;
+    bool outlines_ = true;
     int width_ = 1, height_ = 1;
     float lastViewProjection_[16] = {};
     float clip_[4] = {0, 0, 1, 0};

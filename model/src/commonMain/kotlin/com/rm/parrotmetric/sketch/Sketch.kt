@@ -486,6 +486,16 @@ class ProjectionLink(
     val section: Boolean, val bodies: List<String>, val points: List<Point>, val circles: List<Circle>, val middle: Boolean = false,
     pick: Int = -1, of: Int = 0,
 ) {
+    /** Set by the last rebuild, only for marking missing geometry on screen. */
+    var missing = false
+        internal set
+
+    fun includes(curve: Curve): Boolean {
+        if (curve is Circle) return curve in circles
+        val on = curve.points()
+        return (pick < 0 || on.size == points.size) && on.all { it in points }
+    }
+
     /** Which edge it was last found as, to settle a tie when it's found again. */
     var pick = pick
         internal set

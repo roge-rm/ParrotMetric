@@ -53,6 +53,7 @@ fun Feature.references(): Set<Int> {
         is EmbossFeature -> { out += sketchId; name(face) }
         is PatchFeature -> { sketchId?.let { out += it }; names(edges) }
         is HoleFeature -> out += sketchId
+        is BossFeature -> out += sketchId
         is SnapFitFeature -> out += sketchId
         is LipFeature -> name(face)
         is JointFeature -> { name(edge); name(face); axisFeature?.let { out += it }; linkedTo?.let { out += it } }

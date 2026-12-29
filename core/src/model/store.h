@@ -16,6 +16,8 @@ struct Body {
     std::optional<NamedShape> solid;
     std::optional<MeshBody> mesh;
 
+    bool sculpted = false;
+
     bool isMesh() const { return mesh.has_value(); }
     /** As a mesh, tessellating a solid if need be: chord tolerance in mm, angle in radians. */
     MeshBody asMesh(double chord = 0.01, double angle = 0.25) const;
