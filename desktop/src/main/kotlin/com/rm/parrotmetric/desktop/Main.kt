@@ -9,9 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.window.MenuBar
 import com.rm.parrotmetric.ui.AppScreen
-import com.rm.parrotmetric.ui.Help
 import com.rm.parrotmetric.ui.LayoutMode
-import com.rm.parrotmetric.ui.Manual
 import com.rm.parrotmetric.ui.MenuBridge
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -207,7 +205,7 @@ private object JdkHttp : Http {
 private class LocalFolder(private val dir: File) : ProjectFolder {
     override val name: String get() = dir.name
 
-    override suspend fun list() = (dir.listFiles { f -> f.isFile && f.name.endsWith(".pmet", ignoreCase = true) } ?: emptyArray())
+    override suspend fun list() = (dir.listFiles { f -> f.isFile && f.name.endsWith(".pmet", ignoreCase = true) } ?: error("Couldn't list the projects folder"))
         .map { ProjectFile(it.name, it.lastModified()) }
         .sortedByDescending { it.modified }
 
@@ -348,14 +346,8 @@ fun main(args: Array<String>) {
                     Item("Keys\u2003\u2003?", enabled = inModel) { menu.openKeys() }
                 }
                 Menu("Help") {
-                    Item("Manual\u2003\u2003F1") {
-                        Help.reading = null
-                        actions.showScreen(AppScreen.Help)
-                    }
-                    Item("Mouse and keyboard") {
-                        Help.reading = Manual.sections.firstOrNull { it.title == "Mouse and keyboard" }
-                        actions.showScreen(AppScreen.Help)
-                    }
+                    Item("Manual\u2003\u2003F1") { menu.openManual() }
+                    Item("Mouse and keyboard") { menu.openKeyboardHelp() }
                 }
             }
             // Coming back to the window picks up changes another device synced into the projects folder.

@@ -85,7 +85,7 @@ val sketchToolKeys = mapOf(
 )
 
 /** The model screen's shortcuts: every tool, then file, edit and view. */
-fun modelShortcuts(c: ToolContext, openFinder: () -> Unit, openKeys: () -> Unit, panelOpen: Boolean): List<Shortcut> {
+fun modelShortcuts(c: ToolContext, openFinder: () -> Unit, openKeys: () -> Unit, panelOpen: Boolean, help: () -> Unit = { c.actions.showScreen(AppScreen.Help) }): List<Shortcut> {
     val design = c.design
     val actions = c.actions
     val view = { yaw: Double, pitch: Double -> actions.viewFrom(yaw.toFloat(), pitch.toFloat()) }
@@ -98,7 +98,7 @@ fun modelShortcuts(c: ToolContext, openFinder: () -> Unit, openKeys: () -> Unit,
         Shortcut("Save as", keys("Ctrl+Shift+S"), "File") { actions.saveAs() },
         Shortcut("Export", keys("Ctrl+E"), "File") { c.openSheet("export") },
         Shortcut("Settings", keys(), "File") { actions.showScreen(AppScreen.Settings) },
-        Shortcut("Help", keys("F1"), "File") { actions.showScreen(AppScreen.Help) },  // F1 itself is handled before shortcuts, on every screen
+        Shortcut("Help", keys("F1"), "File") { help() },  // F1 itself is handled before shortcuts, on every screen
         Shortcut("Quit", keys("Ctrl+Q"), "File", c.state.quitKey) { actions.quit() },
         Shortcut("Main menu", keys(), "File") { actions.showScreen(AppScreen.Start) },
         Shortcut("Undo", keys("Ctrl+Z"), "Edit", design.canUndo) { design.undo() },

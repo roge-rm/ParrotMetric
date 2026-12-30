@@ -50,6 +50,7 @@ class DrawingState(val editor: DesignEditor) {
     /** The holes the model has, for callouts; worked out with the views. */
     var callouts by mutableStateOf<List<DesignEditor.HoleCallout>>(emptyList())
 
+    var sheetOpen by mutableStateOf(false)
     private var currentTool by mutableStateOf(DrawingTool.Select)
     var repairing by mutableStateOf<Int?>(null)
         private set

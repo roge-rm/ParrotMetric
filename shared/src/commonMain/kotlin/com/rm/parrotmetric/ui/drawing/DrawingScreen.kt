@@ -115,8 +115,7 @@ private val hoverColour = Color(0xFFF2AE82)
 /** The drawing: one sheet of views of the design, with dimensions and notes, to save as PDF, DXF or SVG. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions) {
-    val state = remember(editor) { DrawingState(editor) }
+fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions, state: DrawingState) {
     val scope = rememberCoroutineScope()
     editor.drawingVersion
     val drawing = state.drawing
@@ -126,7 +125,7 @@ fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions) {
         if (editor.design.drawing == null) state.layOut(title) else state.project()
     }
     val marks = remember(editor.drawingVersion, state.geometry.toMap()) { state.marks(today) }
-    var sheet by remember { mutableStateOf(false) }
+    val sheet = state.sheetOpen
     val focus = remember { FocusRequester() }
     var keyList by remember { mutableStateOf(false) }
     val shortcuts = drawingShortcuts(state, editor, actions) { keyList = true }
@@ -142,7 +141,7 @@ fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions) {
                         keyList -> keyList = false
                         state.firstPoint != null -> state.firstPoint = null
                         state.picked != null -> state.picked = null
-                        sheet -> sheet = false
+                        sheet -> state.sheetOpen = false
                         state.tool != DrawingTool.Select -> state.tool = DrawingTool.Select
                         else -> actions.showScreen(AppScreen.Model)
                     }
@@ -175,9 +174,9 @@ fun DrawingScreen(editor: DesignEditor, title: String, actions: ModelActions) {
             }
         }
         Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (sheet) SheetSettings(state, drawing, title, close = { sheet = false })
+            if (sheet) SheetSettings(state, drawing, title, close = { state.sheetOpen = false })
             else PickedBar(state, drawing)
-            ToolBar(state, drawing, onSheet = { sheet = !sheet })
+            ToolBar(state, drawing, onSheet = { state.sheetOpen = !sheet })
         }
     }
     if (keyList) KeyList(shortcuts) { keyList = false }
@@ -193,6 +192,7 @@ private fun TopBar(editor: DesignEditor, state: DrawingState, drawing: Drawing, 
             Text("Drawing", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.text, maxLines = 1)
             Text("${drawing.paper.label} · ${Drawing.scaleLabel(drawing.scale)}", fontSize = 12.sp, color = Palette.muted, maxLines = 1)
         }
+        IconButton(onClick = com.rm.parrotmetric.ui.LocalToolHelp.current) { Icon(Icons.help, "Drawing help", tint = Palette.mint) }
         IconButton(onClick = editor::undo, enabled = editor.canUndo) { Icon(Icons.undo, "Undo", tint = if (editor.canUndo) Palette.text else Palette.faint) }
         IconButton(onClick = editor::redo, enabled = editor.canRedo) { Icon(Icons.redo, "Redo", tint = if (editor.canRedo) Palette.text else Palette.faint) }
         Box {

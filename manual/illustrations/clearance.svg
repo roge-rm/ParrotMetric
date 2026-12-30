@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 161" font-family="sans-serif">
+  <rect x="0" y="0" width="480" height="161" fill="#f6f9f8"/>
+  <path d="M160 12 L160 149 M320 12 L320 149" fill="none" stroke="#d3dfde" stroke-width="1.5"/>
+
+  <path d="M19 53 L67 53 L67 109 L19 109 Z M192 53 L240 53 L240 109 L192 109 Z M362 53 L410 53 L410 109 L362 109 Z" fill="#70d0c3" stroke="#114c53" stroke-width="2"/>
+  <path d="M93 36 L141 36 L141 92 L93 92 Z M240 36 L288 36 L288 92 L240 92 Z M390 36 L438 36 L438 92 L390 92 Z" fill="#ffce84" stroke="#603d21" stroke-width="2"/>
+  <path d="M67 49 L67 16 M93 32 L93 16 M29 23 L65 23 M131 23 L95 23" fill="none" stroke="#183746" stroke-width="2"/>
+  <path d="M67 23 L56 18 L56 28 Z M93 23 L104 18 L104 28 Z" fill="#183746"/>
+  <path d="M240 53 L240 92" stroke="#183746" stroke-width="4" fill="none"/>
+  <rect x="390" y="53" width="20" height="39" fill="#9e3422" stroke="#602314" stroke-width="2"/>
+  <path d="M392 69 L406 55 M392 82 L408 66 M397 90 L408 79" fill="none" stroke="#ffe4c5" stroke-width="2.5"/>
+
+  <text x="80" y="142" font-size="20" fill="#183746" text-anchor="middle">Gap</text>
+  <text x="240" y="142" font-size="20" fill="#183746" text-anchor="middle">Touching</text>
+  <text x="400" y="142" font-size="20" fill="#183746" text-anchor="middle">Overlap</text>
+</svg>

@@ -74,7 +74,7 @@ private val keepKeys = Modifier.focusProperties { canFocus = false }
 fun SketchTopBar(editor: SketchEditor, onFit: () -> Unit, onFinish: () -> Unit, countInBar: Boolean = false) {
     editor.version
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.sketch, null, tint = Palette.sketch) }
+        IconButton(onClick = com.rm.parrotmetric.ui.LocalToolHelp.current, keepKeys) { Icon(Icons.help, "Sketch help", tint = Palette.sketch) }
         Column(Modifier.weight(1f)) {
             Text(editor.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.text, maxLines = 1)
             Text(editor.plane.name, fontSize = 12.sp, color = Palette.muted, maxLines = 1)

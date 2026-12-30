@@ -232,6 +232,7 @@ fun SculptTopBar(editor: SculptEditor, onFit: () -> Unit, onFinish: (Boolean) ->
             Text("Sculpt", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Palette.text, maxLines = 1)
             Text(if (editor.working) "Working…" else "${editor.triangles} triangles", fontSize = 12.sp, color = Palette.muted, maxLines = 1)
         }
+        IconButton(onClick = com.rm.parrotmetric.ui.LocalToolHelp.current, keepKeys) { Icon(Icons.help, "Sculpt help", tint = Palette.mint) }
         IconButton(onClick = onFit, keepKeys) { Icon(Icons.fit, "Fit in view", tint = Palette.text) }
         IconButton(onClick = editor::undo, keepKeys, enabled = editor.canUndo) { Icon(Icons.undo, "Undo", tint = if (editor.canUndo) Palette.text else Palette.faint) }
         IconButton(onClick = editor::redo, keepKeys, enabled = editor.canRedo) { Icon(Icons.redo, "Redo", tint = if (editor.canRedo) Palette.text else Palette.faint) }

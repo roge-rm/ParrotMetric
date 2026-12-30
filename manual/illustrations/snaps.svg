@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 258" font-family="sans-serif">
+  <rect x="0" y="0" width="480" height="258" fill="#f6f9f8"/>
+  <path d="M160 12 L160 246 M320 12 L320 246 M12 86 L468 86 M12 172 L468 172" fill="none" stroke="#d3dfde" stroke-width="1.5"/>
+
+  <rect x="66" y="16" width="28" height="28" fill="none" stroke="#096b67" stroke-width="4"/>
+  <path d="M240 14 L256 44 L224 44 Z" fill="none" stroke="#096b67" stroke-width="4"/>
+  <circle cx="400" cy="30" r="15" fill="none" stroke="#096b67" stroke-width="4"/>
+  <circle cx="400" cy="30" r="4" fill="#096b67"/>
+  <text x="80" y="72" font-size="20" fill="#183746" text-anchor="middle">End</text>
+  <text x="240" y="72" font-size="20" fill="#183746" text-anchor="middle">Middle</text>
+  <text x="400" y="72" font-size="20" fill="#183746" text-anchor="middle">Centre</text>
+
+  <path d="M66 102 L94 130 M94 102 L66 130" fill="none" stroke="#096b67" stroke-width="4"/>
+  <circle cx="240" cy="112" r="11" fill="none" stroke="#096b67" stroke-width="4"/>
+  <path d="M220 123 L260 123 M386 100 L386 129 L416 129 M386 115 L400 115 L400 129" fill="none" stroke="#096b67" stroke-width="4"/>
+  <text x="80" y="158" font-size="20" fill="#183746" text-anchor="middle">On curve</text>
+  <text x="240" y="158" font-size="20" fill="#183746" text-anchor="middle">Tangent</text>
+  <text x="400" y="158" font-size="20" fill="#183746" text-anchor="middle">Square</text>
+
+  <path d="M64 195 L96 195 M64 209 L96 209 M233 186 L233 218 M247 186 L247 218 M400 186 L400 218 M384 202 L416 202" fill="none" stroke="#096b67" stroke-width="4"/>
+  <text x="80" y="244" font-size="20" fill="#183746" text-anchor="middle">Level</text>
+  <text x="240" y="244" font-size="20" fill="#183746" text-anchor="middle">Upright</text>
+  <text x="400" y="244" font-size="20" fill="#183746" text-anchor="middle">Grid</text>
+</svg>

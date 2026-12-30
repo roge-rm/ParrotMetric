@@ -76,6 +76,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.rm.parrotmetric.sketch.SketchPlane
 import com.rm.parrotmetric.ui.sketch.SketchTool
+import com.rm.parrotmetric.ui.drawing.DrawingState
+import com.rm.parrotmetric.ui.drawing.DrawingTool
 import com.rm.parrotmetric.ui.design.DesignEditor
 import com.rm.parrotmetric.ui.design.FeaturePanel
 import com.rm.parrotmetric.ui.design.HistoryEntry
@@ -155,6 +157,7 @@ enum class LayoutMode(val label: String) {
 /** What the model screen asks the platform to do. */
 interface ModelActions {
     fun newDesign()
+    fun openExample(file: String) {}
     fun save()
     fun saveAs()
     fun openFile()
@@ -282,17 +285,47 @@ fun ModelScreen(
     var screenFocused by remember { mutableStateOf(false) }
     val sketch = state.sketch
     val sculpt = state.sculpt
+    val reader = remember { ManualReader() }
+    val drawing = if (state.screen == AppScreen.Drawing || state.screen == AppScreen.Help) remember(design) { DrawingState(design) } else null
+    fun currentTopic(): Topic? = when {
+        state.screen == AppScreen.Settings -> chapter(16).at()
+        state.screen == AppScreen.Drawing && drawing != null -> chapter(12).at(when {
+            drawing.repairing != null -> "Repairing a dimension"
+            drawing.sheetOpen -> "The sheet"
+            drawing.tool == DrawingTool.Dimension -> "Dimensions"
+            drawing.tool == DrawingTool.Note -> "Notes"
+            else -> "Views"
+        })
+        state.screen != AppScreen.Model -> null
+        sculpt != null -> chapter(8).at(if (sculpt.cageBounds != null) "Control cage" else sculpt.brush.label)
+        sketch?.editing != null -> chapter(3).at("Dimensions")
+        sketch != null -> when (sketch.waiting) {
+            is SketchEditor.Waiting.Constrain -> chapter(3).at("Constraints")
+            is SketchEditor.Waiting.Repair -> chapter(3).at("Repairing a projected edge")
+            is SketchEditor.Waiting.Mirror -> chapter(3).at("Mirror")
+            is SketchEditor.Waiting.Corner -> chapter(3).at("Round corner")
+            null -> sketchTopic(sketch.tool)
+        }
+        else -> design.panel?.manualTopic() ?: sheet?.let(::toolTopic)
+    }
+    fun manual(topic: Topic?) {
+        reader.start(topic)
+        actions.showScreen(AppScreen.Help)
+    }
+    val toolHelp = { manual(currentTopic()) }
     val context = ToolContext(state, design, actions) { sheet = it }
     val shortcuts = when {
         state.screen != AppScreen.Model -> emptyList()
         sculpt != null -> sculptShortcuts(sculpt, actions) { keyList = true }
         sketch != null -> sketchShortcuts(sketch, actions, { finder = true }, { keyList = true })
-        else -> modelShortcuts(context, { finder = true }, { keyList = true }, design.panel != null)
+        else -> modelShortcuts(context, { finder = true }, { keyList = true }, design.panel != null, toolHelp)
     }
     if (menu != null) androidx.compose.runtime.SideEffect {
         menu.shortcuts = shortcuts
         menu.openSheet = { sheet = it }
         menu.openKeys = { keyList = true }
+        menu.openManual = toolHelp
+        menu.openKeyboardHelp = { manual(chapter(15).at()) }
     }
     fun closeSheet() {
         when (sheet) {
@@ -307,7 +340,7 @@ fun ModelScreen(
         when {
             finder -> finder = false
             keyList -> keyList = false
-            state.screen == AppScreen.Help -> if (!Help.back()) actions.closeSettings()
+            state.screen == AppScreen.Help -> if (!reader.back()) actions.closeSettings()
             state.screen == AppScreen.Settings -> actions.closeSettings()
             state.screen != AppScreen.Model -> return false
             sketch != null -> when {
@@ -357,7 +390,7 @@ fun ModelScreen(
             val name = keyName(e) ?: return@onPreviewKeyEvent false
             if (name == "Esc") return@onPreviewKeyEvent escape()
             if (name == "F1" && !finder && !keyList) {
-                actions.showScreen(AppScreen.Help)
+                if (state.screen != AppScreen.Help) toolHelp()
                 return@onPreviewKeyEvent true
             }
             if (name == "Ctrl+Q" && state.quitKey) {
@@ -451,7 +484,9 @@ fun ModelScreen(
         .focusRequester(focus)
         .focusable()
     // Moving between pages drops the button that had focus, so keys come back here.
-    LaunchedEffect(state.screen, Help.reading) { if (state.screen != AppScreen.Model) focus.requestFocus() }
+    LaunchedEffect(state.screen, reader.page) {
+        if (state.screen == AppScreen.Help && reader.page.view != ManualView.Search) focus.requestFocus()
+    }
     // When a sketch's size or dimension fields close, the keys go back to the sketch.
     val sketchFields = sketch != null && (sketch.editing != null || sketch.placed != null || sketch.textEdit != null)
     LaunchedEffect(sketchFields) { if (sketch != null && !sketchFields) focus.requestFocus() }
@@ -471,7 +506,7 @@ fun ModelScreen(
     Words.pointer = pointer
     MouseSettings.style = state.mouseStyle
     MouseSettings.wheelAtPointer = state.wheelAtPointer
-    androidx.compose.runtime.CompositionLocalProvider(LocalSizes provides if (pointer) Sizes.compact else Sizes.touch) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalToolHelp provides toolHelp, LocalSizes provides if (pointer) Sizes.compact else Sizes.touch) {
     MaterialTheme(colorScheme = Palette.scheme) {
         // The view stays put while the controls over it change, so it keeps its GL context.
         BoxWithConstraints((if (seeThrough) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Palette.ground)).then(keys)) {
@@ -497,11 +532,16 @@ fun ModelScreen(
                 return@BoxWithConstraints
             }
             if (state.screen == AppScreen.Help) {
-                Box(Modifier.fillMaxSize().then(refocus)) { HelpScreen(actions::closeSettings) }
+                HelpScreen(reader, actions::closeSettings) { file ->
+                    if (design.panel != null) actions.showScreen(AppScreen.Model) else actions.closeSettings()
+                    closeSheet()
+                    openGroup = null
+                    design.leavePanel { actions.openExample(file) }
+                }
                 return@BoxWithConstraints
             }
             if (state.screen == AppScreen.Drawing) {
-                com.rm.parrotmetric.ui.drawing.DrawingScreen(design, state.title, actions)
+                com.rm.parrotmetric.ui.drawing.DrawingScreen(design, state.title, actions, checkNotNull(drawing))
                 return@BoxWithConstraints
             }
             // The open panel's drag handle, over the view and under the panels.
@@ -710,6 +750,7 @@ val LocalKeyboard = androidx.compose.runtime.compositionLocalOf { false }
 @Composable
 private fun TopBar(logo: @Composable () -> Unit, state: ModelState, design: DesignEditor, actions: ModelActions, presenting: Boolean, onParts: () -> Unit, onExport: () -> Unit, onVersions: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val help = LocalToolHelp.current
     design.version
     val bodies = design.built?.bodies?.size ?: 0
     val bar = if (presenting) Modifier.background(Palette.ground) else Modifier
@@ -725,7 +766,7 @@ private fun TopBar(logo: @Composable () -> Unit, state: ModelState, design: Desi
                 MenuRow({ Text("Versions…") }, onClick = { menu = false; onVersions() }, leadingIcon = { Icon(Icons.versions, null, tint = Palette.mint) })
                 androidx.compose.material3.HorizontalDivider(color = Palette.line)
                 MenuRow({ Text("Settings…") }, onClick = { menu = false; actions.showScreen(AppScreen.Settings) }, leadingIcon = { Icon(Icons.parameters, null, tint = Palette.mint) })
-                MenuRow({ Text("Help") }, onClick = { menu = false; actions.showScreen(AppScreen.Help) }, leadingIcon = { Icon(Icons.help, null, tint = Palette.mint) })
+                MenuRow({ Text("Help") }, onClick = { menu = false; help() }, leadingIcon = { Icon(Icons.help, null, tint = Palette.mint) })
                 MenuRow({ Text("Main menu") }, onClick = { menu = false; actions.showScreen(AppScreen.Start) }, leadingIcon = { Icon(Icons.close, null, tint = Palette.mint) })
             }
         }

@@ -4,6 +4,8 @@ package com.rm.parrotmetric.ui
 class MenuBridge {
     var shortcuts: List<Shortcut> = emptyList()
     var openSheet: (String) -> Unit = {}
+    var openManual: () -> Unit = {}
+    var openKeyboardHelp: () -> Unit = {}
     var openKeys: () -> Unit = {}
 
     /** Runs the first enabled shortcut with one of these labels. False if there is none. */

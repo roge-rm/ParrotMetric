@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 155" font-family="sans-serif">
+  <rect x="0" y="0" width="480" height="155" fill="#f6f9f8"/>
+  <path d="M160 12 L160 143 M320 12 L320 143" fill="none" stroke="#d3dfde" stroke-width="1.5"/>
+
+  <path d="M80 27.8 A39 39 0 1 0 80 92.2 A39 39 0 1 0 80 27.8 Z" fill="#70d0c3" stroke="#114c53" stroke-width="2.5"/>
+  <circle cx="262" cy="60" r="39" fill="#e7eeed" stroke="#aabfbe" stroke-width="1.5"/>
+  <path d="M240 27.8 A39 39 0 1 0 240 92.2 A39 39 0 0 1 240 27.8 Z" fill="#70d0c3" stroke="#114c53" stroke-width="2.5"/>
+  <circle cx="378" cy="60" r="39" fill="#e7eeed" stroke="#aabfbe" stroke-width="1.5"/>
+  <circle cx="422" cy="60" r="39" fill="#e7eeed" stroke="#aabfbe" stroke-width="1.5"/>
+  <path d="M400 27.8 A39 39 0 0 0 400 92.2 A39 39 0 0 0 400 27.8 Z" fill="#70d0c3" stroke="#114c53" stroke-width="2.5"/>
+
+  <text x="80" y="135" font-size="21" fill="#183746" text-anchor="middle">Join</text>
+  <text x="240" y="135" font-size="21" fill="#183746" text-anchor="middle">Cut</text>
+  <text x="400" y="135" font-size="21" fill="#183746" text-anchor="middle">Intersect</text>
+</svg>

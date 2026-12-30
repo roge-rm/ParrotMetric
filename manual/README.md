@@ -1,6 +1,8 @@
 # The ParrotMetric manual
 
-The same words are in the app, under **Help** on the start screen and in the menu.
+Open **Help** on the start screen or in the parrot menu. Press **F1** or tap the question mark for [help with a tool](02-the-screen.md#using-the-manual). The manual and examples work offline.
+
+You can follow along with a [plate](01-a-first-part.md), [project box](17-project-box.md), [screw-top jar](18-screw-top-jar.md) or [hinged lid](19-hinged-lid.md). In the app, each tutorial has a button to open the finished design. Here, download the linked `.pmet` file and open it in ParrotMetric.
 
 <!-- contents -->
 
@@ -20,5 +22,9 @@ The same words are in the app, under **Help** on the start screen and in the men
 14. [Files](14-files.md) - saving, opening, exporting, and keeping designs in sync.
 15. [Mouse and keyboard](15-mouse-and-keyboard.md) - using ParrotMetric at a desk.
 16. [Settings](16-settings.md) - the layout, how much detail the view shows, and the projects folder.
+17. [A project box](17-project-box.md) - hollow out a box, make its lid and cut a groove to fit the rim.
+18. [A screw-top jar](18-screw-top-jar.md) - revolve a profile, hollow out the jar and cut matching threads in the neck and cap.
+19. [A hinged lid](19-hinged-lid.md) - make a lid swing about the back of a box and stop when it reaches 90 degrees.
+20. [Troubleshooting](20-troubleshooting.md) - find the first failed step, sort out constraints and reconnect missing edges, faces and dimensions.
 
 <!-- /contents -->

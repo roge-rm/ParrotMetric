@@ -147,6 +147,9 @@ fun FeaturePanel(editor: DesignEditor, actions: com.rm.parrotmetric.ui.ModelActi
             problem?.let { Text(it, fontSize = 14.sp, color = Palette.orange) }
             editor.panelNote()?.takeIf { it != problem }?.let { Text(it, fontSize = 14.sp, color = Palette.orange) }
             if (!sizes.compact) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.IconButton(com.rm.parrotmetric.ui.LocalToolHelp.current) {
+                    Icon(Icons.help, "Tool help", tint = Palette.mint)
+                }
                 Button("Cancel", Palette.raised, Palette.text, Modifier.weight(1f)) { editor.cancelPanel() }
                 Button("Done", Palette.mint, Palette.ink, Modifier.weight(1f)) { editor.confirmPanel() }
             }
@@ -200,6 +203,7 @@ private fun HeaderRow(h: HeaderData, editor: DesignEditor?) {
         }
         if (editor != null) {
             Spacer(Modifier.width(6.dp))
+            HeaderButton(Icons.help, Palette.mint, "Tool help (F1)", com.rm.parrotmetric.ui.LocalToolHelp.current)
             HeaderButton(Icons.check, Palette.mint, "Done (Enter)") { editor.confirmPanel() }
             HeaderButton(Icons.close, Palette.muted, "Cancel (Esc)") { editor.cancelPanel() }
         }
@@ -1387,17 +1391,19 @@ internal fun PointSettings(editor: DesignEditor, d: DesignEditor.PointDraft) {
     }
 }
 
+internal fun planeTitle(kind: com.rm.parrotmetric.design.PlaneFeature.Kind) = when (kind) {
+    com.rm.parrotmetric.design.PlaneFeature.Kind.Offset -> "Offset plane"
+    com.rm.parrotmetric.design.PlaneFeature.Kind.Angle -> "Angled plane"
+    com.rm.parrotmetric.design.PlaneFeature.Kind.Midway -> "Midplane"
+    com.rm.parrotmetric.design.PlaneFeature.Kind.ThreePoints -> "Plane through three points"
+    com.rm.parrotmetric.design.PlaneFeature.Kind.TwoEdges -> "Plane through two edges"
+    com.rm.parrotmetric.design.PlaneFeature.Kind.Tangent -> "Tangent plane"
+    com.rm.parrotmetric.design.PlaneFeature.Kind.AlongEdge -> "Plane along an edge"
+}
+
 @Composable
 internal fun PlaneSettings(editor: DesignEditor, d: DesignEditor.PlaneDraft) {
-    val title = when (d.kind) {
-        com.rm.parrotmetric.design.PlaneFeature.Kind.Offset -> "Offset plane"
-        com.rm.parrotmetric.design.PlaneFeature.Kind.Angle -> "Angled plane"
-        com.rm.parrotmetric.design.PlaneFeature.Kind.Midway -> "Midplane"
-        com.rm.parrotmetric.design.PlaneFeature.Kind.ThreePoints -> "Plane through three points"
-        com.rm.parrotmetric.design.PlaneFeature.Kind.TwoEdges -> "Plane through two edges"
-        com.rm.parrotmetric.design.PlaneFeature.Kind.Tangent -> "Tangent plane"
-        com.rm.parrotmetric.design.PlaneFeature.Kind.AlongEdge -> "Plane along an edge"
-    }
+    val title = planeTitle(d.kind)
     val picked = when (d.kind) {
         com.rm.parrotmetric.design.PlaneFeature.Kind.ThreePoints -> "${d.points.size.coerceAtMost(3)} of 3"
         com.rm.parrotmetric.design.PlaneFeature.Kind.TwoEdges -> "${d.edges.size.coerceAtMost(2)} of 2"

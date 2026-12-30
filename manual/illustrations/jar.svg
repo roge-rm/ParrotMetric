@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" font-family="sans-serif">
+  <rect x="0" y="0" width="480" height="320" fill="#f6f9f8"/>
+  <path d="M86 235 L176 235 L176 85 L167 85 L167 49 L86 49 Z" fill="#ffda77" stroke="#8c551e" stroke-width="2.5"/>
+  <circle cx="137" cy="117" r="10" fill="#ffffff" stroke="#a33813" stroke-width="2"/>
+  <circle cx="137" cy="117" r="5" fill="#a33813"/>
+  <path d="M86 249 L86 14" stroke="#096b67" stroke-width="3" fill="none"/>
+  <path d="M86 12 L79 26 L93 26 Z" fill="#096b67"/>
+  <text x="64" y="32" font-size="20" fill="#096b67" text-anchor="middle">Y</text>
+  <path d="M83 145 C15 145 7 176 86 176 C125 176 146 166 146 159" fill="none" stroke="#096b67" stroke-width="3.5"/>
+  <path d="M146 149 L153 165 L137 160 Z" fill="#096b67"/>
+  <path d="M96 29 L110 29 M143 29 L166 29 M167 21 L167 43 M173 49 L211 49 M182 85 L211 85 M182 235 L211 235 M202 50 L202 84 M202 86 L202 145 M202 175 L202 234 M86 252 L86 269 M176 240 L176 269 M87 261 L114 261 M148 261 L175 261" fill="none" stroke="#385965" stroke-width="1.6"/>
+  <path d="M88 29 L99 25 L99 33 Z M167 29 L156 25 L156 33 Z M202 49 L198 60 L206 60 Z M202 85 L198 74 L206 74 Z M202 85 L198 96 L206 96 Z M202 235 L198 224 L206 224 Z M86 261 L97 257 L97 265 Z M176 261 L165 257 L165 265 Z" fill="#385965"/>
+  <text x="126" y="35" font-size="19" fill="#183746" text-anchor="middle">27</text>
+  <text x="225" y="73" font-size="19" fill="#183746" text-anchor="middle">12</text>
+  <text x="202" y="166" font-size="19" fill="#183746" text-anchor="middle">50</text>
+  <text x="131" y="267" font-size="19" fill="#183746" text-anchor="middle">30</text>
+
+  <ellipse cx="356" cy="259" rx="75" ry="17" fill="#d8e4e3"/>
+  <path d="M281 134 L281 251 A75 17 0 0 0 431 251 L431 134 Z" fill="#80afd9" stroke="#183746" stroke-width="2.5"/>
+  <path d="M393 144 L393 264 Q429 260 430 251 L430 132 Z" fill="#5887b1"/>
+  <path d="M303 144 L303 262 L312 264 L312 145 Z" fill="#a9c9e4"/>
+  <ellipse cx="356" cy="134" rx="75" ry="17" fill="#aacdea" stroke="#183746" stroke-width="2"/>
+  <path d="M289 105 L289 134 A67 15 0 0 0 423 134 L423 105 Z" fill="#668fb8" stroke="#183746" stroke-width="2"/>
+  <path d="M289 108 C289 131 423 127 423 104 M289 115 C289 138 423 134 423 111 M289 122 C289 145 423 141 423 118 M289 129 C289 152 423 148 423 125" fill="none" stroke="#203f5d" stroke-width="2.5"/>
+  <ellipse cx="356" cy="105" rx="67" ry="15" fill="#b3d8f1" stroke="#183746" stroke-width="2"/>
+  <ellipse cx="356" cy="105" rx="60" ry="11.5" fill="#315677" stroke="#183746" stroke-width="1.5"/>
+
+  <path d="M281 35 L281 69 A75 17 0 0 0 431 69 L431 35 Z" fill="#e8735a" stroke="#6c311f" stroke-width="2.5"/>
+  <path d="M393 45 L393 82 Q429 78 430 69 L430 35 Z" fill="#bf533d"/>
+  <path d="M303 44 L303 80 L312 82 L312 45 Z" fill="#ffac8a"/>
+  <ellipse cx="356" cy="35" rx="75" ry="17" fill="#ffab90" stroke="#6c311f" stroke-width="2"/>
+
+  <text x="127" y="302" font-size="20" fill="#183746" text-anchor="middle">Revolve round Y</text>
+  <text x="356" y="302" font-size="20" fill="#183746" text-anchor="middle">Jar and cap</text>
+</svg>

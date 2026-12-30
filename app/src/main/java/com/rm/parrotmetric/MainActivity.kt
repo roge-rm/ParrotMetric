@@ -286,7 +286,7 @@ private class TreeFolder(private val resolver: android.content.ContentResolver, 
             DocumentsContract.Document.COLUMN_LAST_MODIFIED,
         )
         val out = mutableListOf<Child>()
-        resolver.query(uri, columns, null, null, null)?.use { c ->
+        (resolver.query(uri, columns, null, null, null) ?: error("Couldn't list the projects folder")).use { c ->
             while (c.moveToNext()) out += Child(c.getString(0), c.getString(1) ?: "", if (c.isNull(2)) 0L else c.getLong(2))
         }
         return out

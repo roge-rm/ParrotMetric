@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 292" font-family="sans-serif">
+  <rect x="0" y="0" width="480" height="292" fill="#f6f9f8"/>
+
+  <path d="M17 205 L76 160 L219 198 L160 243 Z M257 205 L316 160 L459 198 L400 243 Z" fill="#d8e4e3"/>
+  <path d="M17 150 L160 188 L160 233 L17 195 Z" fill="#509e99" stroke="#183746" stroke-width="2"/>
+  <path d="M160 188 L219 143 L219 188 L160 233 Z" fill="#397b7c" stroke="#183746" stroke-width="2"/>
+  <path d="M17 150 L76 105 L219 143 L160 188 Z" fill="#b3e8df" stroke="#183746" stroke-width="2"/>
+  <path d="M22 149.5 L77 107.5 L214 143.5 L159 185.5 Z" fill="#397b7c" stroke="#183746" stroke-width="1.5"/>
+  <path d="M77 107.5 L214 143.5 L159 185.5 L77 164 Z" fill="#236568" stroke="#183746" stroke-width="1.5"/>
+  <path d="M63 160.3 L77 149.5 L173 174.8 L159 185.5 Z" fill="#67b4aa" stroke="#183746" stroke-width="1.5"/>
+
+  <path d="M76 105 L219 143" fill="none" stroke="#a33813" stroke-width="8"/>
+  <path d="M76 105 L219 143" fill="none" stroke="#ffda77" stroke-width="4"/>
+  <circle cx="147.5" cy="124" r="10" fill="#ffffff" stroke="#a33813" stroke-width="2"/>
+  <circle cx="147.5" cy="124" r="5" fill="#a33813"/>
+
+  <path d="M257 150 L400 188 L400 233 L257 195 Z" fill="#509e99" stroke="#183746" stroke-width="2"/>
+  <path d="M400 188 L459 143 L459 188 L400 233 Z" fill="#397b7c" stroke="#183746" stroke-width="2"/>
+  <path d="M257 150 L316 105 L459 143 L400 188 Z" fill="#b3e8df" stroke="#183746" stroke-width="2"/>
+  <path d="M262 149.5 L317 107.5 L454 143.5 L399 185.5 Z" fill="#397b7c" stroke="#183746" stroke-width="1.5"/>
+  <path d="M317 107.5 L454 143.5 L399 185.5 L317 164 Z" fill="#236568" stroke="#183746" stroke-width="1.5"/>
+  <path d="M303 160.3 L317 149.5 L413 174.8 L399 185.5 Z" fill="#67b4aa" stroke="#183746" stroke-width="1.5"/>
+
+  <path d="M291 29 L293 26 L436 64 L459 140 L459 143 L316 105 Z" fill="#de8e30" stroke="#653b21" stroke-width="2"/>
+  <path d="M291 29 L434 67 L459 143 L316 105 Z" fill="#ffcb68" stroke="#653b21" stroke-width="2"/>
+  <path d="M316 105 L459 143" fill="none" stroke="#a33813" stroke-width="4"/>
+
+  <text x="118" y="271" font-size="20" fill="#183746" text-anchor="middle">Pick the back edge</text>
+  <text x="358" y="271" font-size="20" fill="#183746" text-anchor="middle">Turn by −65°</text>
+</svg>

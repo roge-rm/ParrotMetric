@@ -57,12 +57,13 @@ class WebDavFolder(private val login: DavLogin, private val http: Http) : Projec
     }
 
     override suspend fun list(): List<ProjectFile> {
-        val r = propfind(base, 1) ?: return emptyList()
-        if (r.code != 207) return emptyList()
+        // A failed listing gives no safe names for new designs.
+        val r = propfind(base, 1) ?: error("Couldn't list the projects folder")
+        check(r.code == 207) { "Couldn't list the projects folder (${r.code})" }
         return davEntries(r.body.decodeToString())
             .mapNotNull { (href, modified) ->
                 val name = decodePath(href.trimEnd('/').substringAfterLast('/'))
-                if (name.endsWith(".pmet") && modified != null) ProjectFile(name, modified) else null
+                if (name.endsWith(".pmet", ignoreCase = true)) ProjectFile(name, modified ?: 0L) else null
             }
             .sortedByDescending { it.modified }
     }

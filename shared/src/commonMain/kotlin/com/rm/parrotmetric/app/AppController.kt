@@ -13,6 +13,7 @@ import com.rm.parrotmetric.ui.AppScreen
 import com.rm.parrotmetric.ui.DisplayDetail
 import com.rm.parrotmetric.ui.LayoutMode
 import com.rm.parrotmetric.ui.MouseStyle
+import com.rm.parrotmetric.ui.Manual
 import com.rm.parrotmetric.ui.ModelActions
 import com.rm.parrotmetric.ui.ModelState
 import com.rm.parrotmetric.ui.design.DesignEditor
@@ -106,10 +107,13 @@ class AppController(
     private var autosaveJob: Job? = null
     /** A design was started or opened this session, so autosave may write over the last one. */
     private var designOpen = false
+    // A save that finishes after another design opens belongs to the previous design.
+    private var fileSession = 0
     /** Changes not yet autosaved. */
     private var unsaved = false
     /** Where Settings goes back to. */
     private var beforeSettings = AppScreen.Start
+    private var beforeHelp = AppScreen.Start
 
     /** The projects folder, if one is chosen and can be reached. */
     private var folder: ProjectFolder? = null
@@ -247,10 +251,11 @@ class AppController(
     private suspend fun write(sculpted: Boolean = false) {
         if (!designOpen) return
         unsaved = false
+        val session = fileSession
         files.writeAutosave(autosaveContent(sculpted))
         // Kept in the projects folder too, so sync apps carry each change: unless it was
         // saved to a file of its own somewhere else.
-        if (folder != null && document == null) writeToFolder(quiet = true)
+        if (session == fileSession && folder != null && document == null) writeToFolder(quiet = true)
     }
 
     private fun refreshProjects() {
@@ -269,35 +274,43 @@ class AppController(
      */
     private suspend fun writeToFolder(quiet: Boolean) {
         val f = folder ?: return
+        val session = fileSession
+        val title = state.title
         val text = autosaveContent()
-        withContext(Dispatchers.Default) {
-            var name = folderFile
+        val original = folderFile
+        val previousStamp = folderStamp
+        val previousText = folderText
+        val result = withContext(Dispatchers.Default) {
+            var name = original
             if (name == null) {
-                val taken = runCatching { f.list().map { it.name }.toSet() }.getOrDefault(emptySet())
-                name = freeName(projectFileName(state.title), taken)
+                val taken = runCatching { f.list().map { it.name }.toSet() }.getOrNull() ?: return@withContext null
+                name = freeName(projectFileName(title), taken)
             } else {
                 val now = runCatching { f.modified(name) }.getOrNull()
-                if (now != null && now != folderStamp) {
+                if (now != null && now != previousStamp) {
                     // Changed since: a clash only if the contents did.
                     val there = runCatching { f.read(name) }.getOrNull()?.decodeToString()
-                    if (there != null && there != folderText && there != text) {
-                        val taken = runCatching { f.list().map { it.name }.toSet() }.getOrDefault(emptySet())
-                        val mine = freeName(projectFileName("${state.title} (${files.deviceName})"), taken)
+                    if (there != null && there != previousText && there != text) {
+                        val taken = runCatching { f.list().map { it.name }.toSet() }.getOrNull() ?: return@withContext null
+                        val mine = freeName(projectFileName("$title (${files.deviceName})"), taken)
                         design.message = "Changed on another device too, so this is saved as $mine"
                         name = mine
                     }
                 }
             }
             val stamp = runCatching { f.write(name, text.encodeToByteArray()) }.getOrNull()
-            if (stamp == null) {
-                if (!quiet) design.message = "Couldn't save to ${f.name}"
-                return@withContext
-            }
-            folderFile = name
-            folderStamp = stamp
-            folderText = text
-            if (!quiet) design.message = "Saved $name in ${f.name}"
+            if (stamp != null) name to stamp else null
         }
+        if (session != fileSession || folder !== f) return
+        if (result == null) {
+            if (!quiet) design.message = "Couldn't save to ${f.name}"
+            return
+        }
+        val (name, stamp) = result
+        folderFile = name
+        folderStamp = stamp
+        folderText = text
+        if (!quiet) design.message = "Saved $name in ${f.name}"
         rememberLastFile()
     }
 
@@ -308,11 +321,13 @@ class AppController(
     fun resumed() {
         val f = folder ?: return
         val name = folderFile ?: return
+        val session = fileSession
         if (unsaved || state.screen != AppScreen.Model || state.sketch != null || design.panel != null) return
         scope.launch {
             val now = withContext(Dispatchers.Default) { runCatching { f.modified(name) }.getOrNull() } ?: return@launch
             if (now == folderStamp) return@launch
             val text = withContext(Dispatchers.Default) { runCatching { f.read(name) }.getOrNull()?.decodeToString() } ?: return@launch
+            if (session != fileSession || folder !== f || folderFile != name) return@launch
             folderStamp = now
             if (text == folderText || unsaved) return@launch
             folderText = text
@@ -344,6 +359,7 @@ class AppController(
     }
 
     private fun opening() {
+        fileSession++
         designOpen = true
         state = state.copy(screen = AppScreen.Model)
     }
@@ -521,8 +537,11 @@ class AppController(
 
     private fun writeDesign(sink: FileSink, title: String = state.title) {
         val text = autosaveContent(sculpted = true, title = title)
+        val session = fileSession
         scope.launch {
-            if (sink.write(text.encodeToByteArray())) {
+            val written = sink.write(text.encodeToByteArray())
+            if (session != fileSession) return@launch
+            if (written) {
                 document = sink
                 if (title != state.title) {
                     state = state.copy(title = title)
@@ -591,17 +610,21 @@ class AppController(
      * opened and this one is kept as a copy named for this device.
      */
     private suspend fun rejoinFolder(f: ProjectFolder, name: String, mine: String) {
+        val session = fileSession
         val stamp = withContext(Dispatchers.Default) { runCatching { f.modified(name) }.getOrNull() } ?: return
         val there = withContext(Dispatchers.Default) { runCatching { f.read(name) }.getOrNull()?.decodeToString() } ?: return
+        if (session != fileSession) return
         if (there == mine) {
             folderFile = name
             folderStamp = stamp
             folderText = there
             return
         }
-        val taken = withContext(Dispatchers.Default) { runCatching { f.list().map { it.name }.toSet() }.getOrDefault(emptySet()) }
+        val taken = withContext(Dispatchers.Default) { runCatching { f.list().map { it.name }.toSet() }.getOrNull() } ?: return
+        if (session != fileSession) return
         val copy = freeName(projectFileName("${state.title} (${files.deviceName})"), taken)
         withContext(Dispatchers.Default) { runCatching { f.write(copy, mine.encodeToByteArray()) } }
+        if (session != fileSession) return
         try {
             state = state.copy(title = design.openFile(there))
             folderFile = name
@@ -654,6 +677,12 @@ class AppController(
             opening()
         }
 
+        override fun openExample(file: String) = beforeReplacing {
+            // A bundled design has no file to write back to.
+            if (settings.remove("lastFile") != null) saveSettings()
+            openNow(file.substringAfterLast('/'), Manual.example(file).encodeToByteArray(), null)
+        }
+
         override fun continueLast() {
             val text = files.readAutosave() ?: return
             try {
@@ -672,7 +701,8 @@ class AppController(
 
         override fun showScreen(screen: AppScreen) {
             // Settings and Help go back to where they were opened from.
-            if (screen in pages && state.screen !in pages) beforeSettings = state.screen
+            if (screen == AppScreen.Help && state.screen != AppScreen.Help) beforeHelp = state.screen
+            if (screen == AppScreen.Settings && state.screen !in pages) beforeSettings = state.screen
             if (screen == AppScreen.Start) {
                 // Leaving the design: keep it for Continue.
                 scope.launch { saveNow(); refreshProjects() }
@@ -681,7 +711,10 @@ class AppController(
             state = state.copy(screen = if (screen == AppScreen.Model && !designOpen) AppScreen.Start else screen)
         }
 
-        override fun closeSettings() = showScreen(beforeSettings)
+        override fun closeSettings() {
+            if (state.screen == AppScreen.Help) state = state.copy(screen = beforeHelp)
+            else showScreen(beforeSettings)
+        }
 
         private val pages = setOf(AppScreen.Settings, AppScreen.Help)
 
@@ -711,6 +744,7 @@ class AppController(
             if (name.isEmpty() || name == state.title) return
             val f = folder
             val from = folderFile
+            val session = fileSession
             if (f == null || from == null) {
                 // Not in the projects folder yet: the name it's saved under follows the title.
                 state = state.copy(title = name)
@@ -718,9 +752,15 @@ class AppController(
                 return
             }
             scope.launch {
+                if (session != fileSession || folder !== f) return@launch
                 val to = projectFileName(name)
                 if (to != from) {
-                    val taken = withContext(Dispatchers.Default) { runCatching { f.list().map { it.name }.toSet() }.getOrDefault(emptySet()) }
+                    val taken = withContext(Dispatchers.Default) { runCatching { f.list().map { it.name }.toSet() }.getOrNull() }
+                    if (taken == null) {
+                        design.message = "Couldn't read ${f.name}"
+                        return@launch
+                    }
+                    if (session != fileSession || folder !== f) return@launch
                     if (to in taken) {
                         design.message = "There's already a design called ${to.removeSuffix(".pmet")}"
                         return@launch
@@ -729,8 +769,10 @@ class AppController(
                         design.message = "Couldn't rename it in ${f.name}"
                         return@launch
                     }
+                    val stamp = withContext(Dispatchers.Default) { runCatching { f.modified(to) }.getOrNull() }
+                    if (session != fileSession || folder !== f) return@launch
                     folderFile = to
-                    folderStamp = withContext(Dispatchers.Default) { runCatching { f.modified(to) }.getOrNull() }
+                    folderStamp = stamp
                     rememberLastFile()
                 }
                 state = state.copy(title = name)

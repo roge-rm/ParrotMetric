@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 272" font-family="sans-serif">
+  <rect x="0" y="0" width="480" height="272" fill="#f6f9f8"/>
+
+  <path d="M92 12 L150 12 L150 40 L123 40 L123 20.4 L103 20.4 L103 40 L92 40 Z" fill="#ffcb68" stroke="#653b21" stroke-width="1.8"/>
+  <path d="M92 78 L92 66 L106 66 L106 49 L120 49 L120 78 Z" fill="#509e99" stroke="#183746" stroke-width="1.8"/>
+  <path d="M48 56 L111 56 M113 38 L113 30 L159 30" fill="none" stroke="#183746" stroke-width="1.6"/>
+  <circle cx="111" cy="56" r="3" fill="#183746"/>
+  <circle cx="113" cy="38" r="3" fill="#183746"/>
+  <text x="30" y="62" font-size="18" fill="#183746" text-anchor="middle">Lip</text>
+  <text x="197" y="36" font-size="18" fill="#183746" text-anchor="middle">Groove</text>
+
+  <path d="M17 185 L76 140 L219 178 L160 223 Z M257 185 L316 140 L459 178 L400 223 Z" fill="#d8e4e3"/>
+  <path d="M17 130 L160 168 L160 213 L17 175 Z" fill="#509e99" stroke="#183746" stroke-width="2"/>
+  <path d="M160 168 L219 123 L219 168 L160 213 Z" fill="#397b7c" stroke="#183746" stroke-width="2"/>
+  <path d="M17 130 L76 85 L219 123 L160 168 Z" fill="#ffda77" stroke="#8c551e" stroke-width="2.5"/>
+  <circle cx="118" cy="126" r="10" fill="#ffffff" stroke="#a33813" stroke-width="2"/>
+  <circle cx="118" cy="126" r="5" fill="#a33813"/>
+
+  <path d="M257 65 L257 75 M257 82 L257 92 M257 99 L257 109 M257 116 L257 126 M459 58 L459 68 M459 75 L459 85 M459 92 L459 102 M459 109 L459 119" fill="none" stroke="#839d9e" stroke-width="1.8"/>
+  <path d="M257 130 L400 168 L400 213 L257 175 Z" fill="#509e99" stroke="#183746" stroke-width="2"/>
+  <path d="M400 168 L459 123 L459 168 L400 213 Z" fill="#397b7c" stroke="#183746" stroke-width="2"/>
+  <path d="M257 130 L316 85 L459 123 L400 168 Z" fill="#b3e8df" stroke="#183746" stroke-width="2"/>
+  <path d="M262 129.5 L317 87.5 L454 123.5 L399 165.5 Z" fill="#397b7c" stroke="#183746" stroke-width="1.5"/>
+  <path d="M317 87.5 L454 123.5 L399 165.5 L317 144 Z" fill="#236568" stroke="#183746" stroke-width="1.5"/>
+  <path d="M303 140.3 L317 129.5 L413 154.8 L399 165.5 Z" fill="#67b4aa" stroke="#183746" stroke-width="1.5"/>
+
+  <path d="M259 127 L317 83 L457 120 L399 164 Z" fill="none" stroke="#0f4d54" stroke-width="3.5"/>
+  <path d="M259 126 L317 82 L457 119 L399 163 Z" fill="none" stroke="#b3e8df" stroke-width="1.6"/>
+  <path d="M257 59 L400 97 L459 52 L459 56 L400 101 L257 63 Z" fill="#de8e30" stroke="#653b21" stroke-width="1.5"/>
+  <path d="M257 59 L316 14 L459 52 L400 97 Z" fill="#ffcb68" stroke="#653b21" stroke-width="2"/>
+
+  <text x="118" y="251" font-size="20" fill="#183746" text-anchor="middle">Pick the top face</text>
+  <text x="358" y="251" font-size="20" fill="#183746" text-anchor="middle">Shell and lid</text>
+</svg>

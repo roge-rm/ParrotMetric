@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 234" font-family="sans-serif">
+  <rect x="0" y="0" width="480" height="234" fill="#f6f9f8"/>
+  <rect x="50" y="50" width="156" height="104" fill="#ffda77" stroke="#8c551e" stroke-width="2.5"/>
+  <circle cx="128" cy="102" r="10.4" fill="#f6f9f8" stroke="#8c551e" stroke-width="2.5"/>
+  <circle cx="86" cy="82" r="10" fill="#ffffff" stroke="#a33813" stroke-width="2"/>
+  <circle cx="86" cy="82" r="5" fill="#a33813"/>
+  <path d="M50 44 L50 19 M206 44 L206 19 M51 28 L110 28 M146 28 L205 28 M44 50 L17 50 M44 154 L17 154 M26 51 L26 86 M26 117 L26 153 M136 110 L160 134 L170 134" fill="none" stroke="#385965" stroke-width="1.6"/>
+  <path d="M50 28 L61 24 L61 32 Z M206 28 L195 24 L195 32 Z M26 50 L22 61 L30 61 Z M26 154 L22 143 L30 143 Z M135 109 L146 114 L140 120 Z" fill="#385965"/>
+  <text x="128" y="34" font-size="19" fill="#183746" text-anchor="middle">60</text>
+  <text x="26" y="108" font-size="19" fill="#183746" text-anchor="middle">40</text>
+  <text x="186" y="140" font-size="19" fill="#183746" text-anchor="middle">Ø8</text>
+
+  <path d="M248 134 L311 76 L463 132 L400 190 Z" fill="#d8e4e3"/>
+  <path d="M251 106 L251 118 Q251 120 257 122 L389 171 Q399 175 406 169 L457 122 Q460 119 460 117 L460 105 Z" fill="#509e99" stroke="#183746" stroke-width="2"/>
+  <path d="M400 157 L400 172 Q403 172 406 169 L457 122 Q460 119 460 117 L460 105 Z" fill="#397b7c" stroke="#183746" stroke-width="2"/>
+  <path d="M253 104 L304 57 Q311 51 321 55 L453 103 Q463 107 457 113 L406 160 Q399 166 389 162 L257 114 Q247 110 253 104 Z" fill="#8ddbd0" stroke="#183746" stroke-width="2.5"/>
+  <ellipse cx="355" cy="108.5" rx="12" ry="7" fill="#275b61" stroke="#183746" stroke-width="2"/>
+  <path d="M348 113 Q355 109 362 113 Q355 116 348 113 Z" fill="#f6f9f8"/>
+  <path d="M311 54 L332 28 L352 28" fill="none" stroke="#385965" stroke-width="1.6"/>
+  <path d="M310 55 L314 43 L320 48 Z" fill="#385965"/>
+  <text x="370" y="34" font-size="19" fill="#183746" text-anchor="middle">R4</text>
+  <text x="128" y="214" font-size="20" fill="#183746" text-anchor="middle">Pick the area</text>
+  <text x="355" y="214" font-size="20" fill="#183746" text-anchor="middle">Extrude and fillet</text>
+</svg>

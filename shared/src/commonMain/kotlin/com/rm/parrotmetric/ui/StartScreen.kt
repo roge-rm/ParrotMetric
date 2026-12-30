@@ -137,7 +137,7 @@ private fun StartButtons(icon: Painter?, state: ModelState, actions: ModelAction
     BigButton("New design", Icons.newFile, primary = last == null) { actions.newDesign() }
     BigButton("Open…", Icons.open, onClick = actions::openFile)
     BigButton("Settings", Icons.parameters) { actions.showScreen(AppScreen.Settings) }
-    BigButton("Help", Icons.help) { actions.showScreen(AppScreen.Help) }
+    BigButton("Help", Icons.help, onClick = LocalToolHelp.current)
     if (state.canQuit) BigButton("Quit", Icons.close, onClick = actions::quit)
 }
 
