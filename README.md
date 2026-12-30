@@ -4,7 +4,7 @@ ParrotMetric is a parametric 3D modeller for Android 8.1 or newer, Linux, Window
 
 I made it for designing things to 3D print. It works with touch, a mouse or a keyboard, and runs on the device. You can use WebDAV to keep designs on a server.
 
-It's usable for real parts, with rough edges still to fix. Let me know what works and what you'd like in #parrotmetric [on my discord](https://discord.gg/9Wun47jGC6), or open an issue here. The [manual](manual/README.md) is also under Help in the app.
+It's usable for real parts, with rough edges still to fix. Let me know what works and what you'd like in #parrotmetric [on my discord](https://discord.gg/9Wun47jGC6), or open an issue here. Open **Help** for the searchable [manual](manual/README.md), with illustrated tutorials and editable examples. Press **F1** for the current tool.
 
 Enjoy!
 Dan
@@ -108,15 +108,15 @@ Each release has:
 
 | File | For |
 |---|---|
-| parrotmetric-0.8.0-64bit.apk | Most Android phones and tablets |
-| parrotmetric-0.8.0-32bit.apk | Older 32-bit devices, like the Fire HD 8 |
-| parrotmetric_0.8.0_amd64.deb | Debian, Ubuntu and the like on a PC |
-| parrotmetric_0.8.0_arm64.deb | Raspberry Pi OS (64-bit) and other arm64 Linux |
-| parrotmetric-0.8.0-x86_64.AppImage | Any recent Linux on a PC |
-| parrotmetric-0.8.0-aarch64.AppImage | Any recent arm64 Linux |
-| parrotmetric-0.8.0-setup.exe | 64-bit Windows, installed |
-| parrotmetric-0.8.0-windows-x64.zip | Windows, without installing |
-| parrotmetric-0.8.0-web.tar.gz | The browser version, to put on any web server |
+| parrotmetric-0.8.1-64bit.apk | Most Android phones and tablets |
+| parrotmetric-0.8.1-32bit.apk | Older 32-bit devices, like the Fire HD 8 |
+| parrotmetric_0.8.1_amd64.deb | Debian, Ubuntu and the like on a PC |
+| parrotmetric_0.8.1_arm64.deb | Raspberry Pi OS (64-bit) and other arm64 Linux |
+| parrotmetric-0.8.1-x86_64.AppImage | Any recent Linux on a PC |
+| parrotmetric-0.8.1-aarch64.AppImage | Any recent arm64 Linux |
+| parrotmetric-0.8.1-setup.exe | 64-bit Windows, installed |
+| parrotmetric-0.8.1-windows-x64.zip | Windows, without installing |
+| parrotmetric-0.8.1-web.tar.gz | The browser version, to put on any web server |
 
 The AppImages and the Windows builds bring their own Java. The .deb packages use the system's Java 21, which your package manager pulls in.
 
