@@ -19,7 +19,7 @@ Beside a saved version, choose **Go back…** then **Go back to this version**. 
 
 Use **Open…** to open a `.pmet` design in place of the current one. To start from another kind of file, choose **New design** first, then bring it in. To add to an existing design, open that design first.
 
-- **Import** under **Create** adds an [STL, 3MF or OBJ mesh](07-meshes.md#bringing-one-in). On the large toolbar open **Bring in**.
+- **Import** under **Create** adds an [STL, 3MF or OBJ mesh](07-meshes.md#bringing-one-in). On the large toolbar look under **Bring in**.
 - **Import** also brings in STEP and IGES solids or [FCStd shapes](14-files.md#fcstd-documents). They appear as a single history step.
 - **Insert a design** under **Create** adds another [editable design as a component](10-components-and-joints.md#designs-made-of-other-designs).
 - [Canvas](06-construction.md#canvas) under **Construct** adds a PNG or JPEG picture on a plane to trace.

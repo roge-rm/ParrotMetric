@@ -22,7 +22,7 @@ On import, ParrotMetric joins points that should be shared, turns faces the righ
 
 ## Tools for meshes
 
-Pick the mesh and open **Modify**. In the phone layout choose **Mesh**. On the large toolbar look under **Split and cut**, **Triangles** and **Mesh**, or press **S** and type the tool's name.
+Pick the mesh and open **Modify**. In the phone layout choose **Mesh**. On the large toolbar look under **Combine and split**, **Triangles** and **Mesh**, or press **S** and type the tool's name.
 
 - **Plane cut** cuts it with a plane and keeps one side or both.
 - **Reduce** uses fewer triangles, within the **Allowed error** you give.

@@ -140,6 +140,13 @@ object Icons {
     val check = stroke("check", "M5 12l5 5 9-10", width = 2.2f)
     val newFile = stroke("new", "M6 3h8l4 4v14H6z", "M14 3v4h4", "M12 11v6M9 14h6")
     val save = stroke("save", "M5 4h11l3 3v13H5z", "M8 4v5h7V4", "M8 20v-6h8v6")
+    val pin = stroke("pin", "M9 3h6M10 3v6l-3 4h10l-3-4V3", "M12 13v8")
+    val pinned = ImageVector.Builder("pinned", 24.dp, 24.dp, 24f, 24f).apply {
+        for (d in listOf("M9 3h6M10 3v6l-3 4h10l-3-4V3", "M12 13v8")) addPath(
+            addPathNodes(d), fill = SolidColor(Color.Black), stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+        )
+    }.build()
     val shown = stroke("shown", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", circle(12f, 12f, 3f))
     val hidden = stroke("hidden", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M4 4l16 16")
     val insertDesign = stroke("insertDesign", "M3 11h9v10H3z", "M14 3h7v7h-7z", "M12 7h-3a2 2 0 0 0-2 2v2", "M5 9l2 2 2-2")

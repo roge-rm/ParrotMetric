@@ -184,6 +184,11 @@ fun SettingsScreen(state: ModelState, actions: ModelActions, onBack: () -> Unit)
         Text("Settings", Modifier.padding(bottom = 8.dp), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Palette.text)
         Text("Layout", fontSize = 14.sp, color = Palette.muted)
         Segmented(listOf("Automatic", "Phone", "Large screen"), state.layout.ordinal) { actions.setLayout(LayoutMode.entries[it]) }
+        if (state.layout != LayoutMode.Phone) {
+            Box(Modifier.size(6.dp))
+            Text("Toolbar size on a large screen", fontSize = 14.sp, color = Palette.muted)
+            ToolbarSizes(state.toolbar, actions)
+        }
         Box(Modifier.size(6.dp))
         Text("Display detail", fontSize = 14.sp, color = Palette.muted)
         Segmented(DisplayDetail.entries.map { it.label }, state.detail.ordinal) { actions.setDetail(DisplayDetail.entries[it]) }

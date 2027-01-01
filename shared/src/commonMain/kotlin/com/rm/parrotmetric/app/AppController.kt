@@ -16,6 +16,7 @@ import com.rm.parrotmetric.ui.MouseStyle
 import com.rm.parrotmetric.ui.Manual
 import com.rm.parrotmetric.ui.ModelActions
 import com.rm.parrotmetric.ui.ModelState
+import com.rm.parrotmetric.ui.ToolbarLayout
 import com.rm.parrotmetric.ui.design.DesignEditor
 import com.rm.parrotmetric.ui.design.ExportRequest
 import com.rm.parrotmetric.ui.sketch.CameraState
@@ -137,6 +138,7 @@ class AppController(
             navigationHints = settings["navigationHints"]?.toBooleanStrictOrNull() ?: true,
             mouseStyle = MouseStyle.entries.firstOrNull { it.name == settings["mouseStyle"] } ?: MouseStyle.RightOrbits,
             wheelAtPointer = settings["wheelAtPointer"]?.toBooleanStrictOrNull() ?: true,
+            toolbar = ToolbarLayout.parse(settings["toolbarPins"], settings["toolbarFolded"], settings["toolbarSize"], settings["toolbarFill"]),
             autoDetail = settings["speed"]?.toDoubleOrNull()?.let(::detailFor),
             canQuit = quit != null,
             quitKey = quitKey && quit != null,
@@ -807,6 +809,17 @@ class AppController(
         override fun setWheelAtPointer(enabled: Boolean) {
             state = state.copy(wheelAtPointer = enabled)
             settings["wheelAtPointer"] = enabled.toString()
+            saveSettings()
+        }
+
+        override fun setToolbar(layout: ToolbarLayout) {
+            state = state.copy(toolbar = layout)
+            // The usual buttons aren't saved, so they can change with a new version.
+            if (layout.pins == ToolbarLayout.defaultPins) settings.remove("toolbarPins")
+            else settings["toolbarPins"] = layout.pins.joinToString(",")
+            settings["toolbarSize"] = layout.size.name
+            settings["toolbarFill"] = layout.fill.toString()
+            settings["toolbarFolded"] = layout.folded.joinToString(",") { it.name }
             saveSettings()
         }
 

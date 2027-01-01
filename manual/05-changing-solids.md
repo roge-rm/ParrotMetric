@@ -1,7 +1,7 @@
 # Changing solids
 > Rounding, hollowing, holes, patterns and the other Modify tools.
 
-These are under **Modify**. In the phone layout choose **Solid**. In the large layout the arrows open groups such as **Faces**, **Lids** and **Holes and threads**. Pick what the tool works on first, or start it and pick while its panel is open.
+These are under **Modify**. In the phone layout choose **Solid**. In the large layout, **Modify** on the toolbar lists them under headings such as **Faces**, **Lids** and **Holes and threads**. Pick what the tool works on first, or start it and pick while its panel is open.
 
 ## Edges
 

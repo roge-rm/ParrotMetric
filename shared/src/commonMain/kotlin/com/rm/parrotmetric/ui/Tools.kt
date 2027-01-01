@@ -29,7 +29,7 @@ class ToolDef(
     val mesh: Boolean = false,
     val enabled: (ToolContext) -> Boolean = { true },
     val suggest: (ModelState) -> Boolean = { false },
-    /** Tools with the same cluster share one toolbar button, with a menu. */
+    /** Tools that belong together: next to each other on the toolbar, and under this heading in its menu. */
     val cluster: String? = null,
     val aliases: String = "",
     val run: (ToolContext) -> Unit,
@@ -49,8 +49,8 @@ object Tools {
             suggest = { s -> s.selectedFaces == 1 && s.selectedEdges == 0 || s.selectedPlanes == 1 },
         ) { if (it.oneFace) it.actions.startSketch(null) else it.design.sketchMenu = true },
 
-        ToolDef("extrude", "Extrude", Icons.extrude, ToolGroup.Create, key = "E", suggest = ::areas) { it.design.startExtrude() },
-        ToolDef("revolve", "Revolve", Icons.revolve, ToolGroup.Create, key = "Shift+E", suggest = ::areas) { it.design.startRevolve() },
+        ToolDef("extrude", "Extrude", Icons.extrude, ToolGroup.Create, cluster = "From a sketch", key = "E", suggest = ::areas) { it.design.startExtrude() },
+        ToolDef("revolve", "Revolve", Icons.revolve, ToolGroup.Create, cluster = "From a sketch", key = "Shift+E", suggest = ::areas) { it.design.startRevolve() },
         ToolDef("open", "Import", Icons.open, ToolGroup.Create, cluster = "Bring in") { it.actions.importFile() },
         ToolDef("insert", "Insert a design", Icons.insertDesign, ToolGroup.Create, cluster = "Bring in") { it.openSheet("insert") },
         ToolDef("sweep", "Sweep", Icons.sweep, ToolGroup.Create, cluster = "Sweep and loft", suggest = { it.selectedAreas > 0 }) { it.design.startSweep() },
@@ -76,15 +76,15 @@ object Tools {
         ToolDef("cone", "Cone", Icons.cone, ToolGroup.Create, cluster = "Shapes") { it.design.startPrimitive(PrimitiveKind.Cone) },
         ToolDef("gear", "Gear", Icons.gear, ToolGroup.Create, cluster = "Shapes") { it.design.startGear() },
 
-        ToolDef("fillet", "Fillet", Icons.fillet, ToolGroup.Modify, key = "F", suggest = ::edges) { it.design.startFillet() },
-        ToolDef("chamfer", "Chamfer", Icons.chamfer, ToolGroup.Modify, key = "Shift+F", suggest = ::edges) { it.design.startChamfer() },
+        ToolDef("fillet", "Fillet", Icons.fillet, ToolGroup.Modify, cluster = "Edges", key = "F", suggest = ::edges) { it.design.startFillet() },
+        ToolDef("chamfer", "Chamfer", Icons.chamfer, ToolGroup.Modify, cluster = "Edges", key = "Shift+F", suggest = ::edges) { it.design.startChamfer() },
         ToolDef("shell", "Shell", Icons.shell, ToolGroup.Modify, key = "W", suggest = ::faces, cluster = "Faces") { it.design.startShell() },
-        ToolDef("presspull", "Press pull", Icons.pressPull, ToolGroup.Modify, key = "Q", suggest = ::faces) { it.design.startPressPull() },
+        ToolDef("presspull", "Press pull", Icons.pressPull, ToolGroup.Modify, cluster = "Faces", key = "Q", suggest = ::faces) { it.design.startPressPull() },
         ToolDef("deleteface", "Delete face", Icons.deleteFace, ToolGroup.Modify, suggest = ::faces, cluster = "Faces") { it.design.startDeleteFace() },
         ToolDef("replaceface", "Replace face", Icons.pressPull, ToolGroup.Modify, suggest = ::faces, cluster = "Faces") { it.design.startReplaceFace() },
-        ToolDef("rib", "Rib", Icons.rib, ToolGroup.Modify, cluster = "Ribs") { it.design.startRib(web = false) },
-        ToolDef("web", "Web", Icons.rib, ToolGroup.Modify, cluster = "Ribs") { it.design.startRib(web = true) },
-        ToolDef("emboss", "Emboss", Icons.emboss, ToolGroup.Modify, suggest = { it.selectedAreas > 0 && it.selectedFaces > 0 }) { it.design.startEmboss() },
+        ToolDef("rib", "Rib", Icons.rib, ToolGroup.Modify, cluster = "Ribs and emboss") { it.design.startRib(web = false) },
+        ToolDef("web", "Web", Icons.rib, ToolGroup.Modify, cluster = "Ribs and emboss") { it.design.startRib(web = true) },
+        ToolDef("emboss", "Emboss", Icons.emboss, ToolGroup.Modify, cluster = "Ribs and emboss", suggest = { it.selectedAreas > 0 && it.selectedFaces > 0 }) { it.design.startEmboss() },
         ToolDef("hole", "Hole", Icons.hole, ToolGroup.Modify, key = "H", mesh = true, cluster = "Holes and threads") { it.design.startHole() },
         ToolDef("thread", "Thread", Icons.thread, ToolGroup.Modify, cluster = "Holes and threads") { it.design.startThread() },
         ToolDef("fastener", "Fastener", Icons.fastener, ToolGroup.Modify, cluster = "Holes and threads") { it.design.startFastener() },
@@ -92,7 +92,7 @@ object Tools {
         ToolDef("boss", "Mounting post", Icons.hole, ToolGroup.Modify, cluster = "Holes and threads", aliases = "boss PCB standoff insert screw") { it.design.startBoss() },
         ToolDef("snapfit", "Snap fit", Icons.snapFit, ToolGroup.Modify, cluster = "Lids") { it.design.startSnapFit() },
         ToolDef("draft", "Draft", Icons.draft, ToolGroup.Modify, key = "Shift+D", suggest = ::faces, cluster = "Faces") { it.design.startDraft() },
-        ToolDef("planecut", "Plane cut", Icons.cut, ToolGroup.Modify, solid = false, mesh = true, cluster = "Split and cut") { it.design.startPlaneCut() },
+        ToolDef("planecut", "Plane cut", Icons.cut, ToolGroup.Modify, solid = false, mesh = true, cluster = "Combine and split") { it.design.startPlaneCut() },
         ToolDef("reduce", "Reduce", Icons.meshEdit, ToolGroup.Modify, solid = false, mesh = true, cluster = "Triangles") {
             it.design.startMeshEdit(com.rm.parrotmetric.design.MeshEdit.Reduce)
         },
@@ -107,15 +107,15 @@ object Tools {
         },
         ToolDef("erase", "Erase and fill", Icons.erase, ToolGroup.Modify, solid = false, mesh = true, cluster = "Mesh") { it.design.startErase() },
         ToolDef("separate", "Separate", Icons.separate, ToolGroup.Modify, mesh = true, cluster = "Mesh") { it.design.startSeparate() },
-        ToolDef("tosolid", "To solid", Icons.convert, ToolGroup.Modify, solid = false, mesh = true) { it.design.startConvert() },
+        ToolDef("tosolid", "To solid", Icons.convert, ToolGroup.Modify, cluster = "Mesh", solid = false, mesh = true) { it.design.startConvert() },
         ToolDef("mirror", "Mirror", Icons.mirror, ToolGroup.Modify, key = "Shift+M", mesh = true, cluster = "Mirror and pattern") { it.design.startMirror() },
         ToolDef("pattern", "Pattern", Icons.pattern, ToolGroup.Modify, key = "P", mesh = true, cluster = "Mirror and pattern") { it.design.startPattern() },
-        ToolDef("joint", "Joint", Icons.joint, ToolGroup.Modify, mesh = true, aliases = "motion study animation gear cam") { it.design.startJoint() },
-        ToolDef("combine", "Combine", Icons.combine, ToolGroup.Modify, key = "J", mesh = true) { it.design.startCombine() },
-        ToolDef("split", "Split", Icons.cut, ToolGroup.Modify, key = "X", mesh = true, cluster = "Split and cut") { it.design.startSplit() },
-        ToolDef("move", "Move", Icons.move, ToolGroup.Modify, key = "M", mesh = true, suggest = ::faces) { it.design.startMove() },
-        ToolDef("scale", "Scale", Icons.scale, ToolGroup.Modify, mesh = true, cluster = "Scale and align") { it.design.startScale() },
-        ToolDef("align", "Align", Icons.align, ToolGroup.Modify, mesh = true, cluster = "Scale and align", suggest = { it.selectedFaces == 2 }) { it.design.startAlign() },
+        ToolDef("joint", "Joint", Icons.joint, ToolGroup.Modify, cluster = "Move and join", mesh = true, aliases = "motion study animation gear cam") { it.design.startJoint() },
+        ToolDef("combine", "Combine", Icons.combine, ToolGroup.Modify, cluster = "Combine and split", key = "J", mesh = true) { it.design.startCombine() },
+        ToolDef("split", "Split", Icons.cut, ToolGroup.Modify, key = "X", mesh = true, cluster = "Combine and split") { it.design.startSplit() },
+        ToolDef("move", "Move", Icons.move, ToolGroup.Modify, cluster = "Move and join", key = "M", mesh = true, suggest = ::faces) { it.design.startMove() },
+        ToolDef("scale", "Scale", Icons.scale, ToolGroup.Modify, mesh = true, cluster = "Move and join") { it.design.startScale() },
+        ToolDef("align", "Align", Icons.align, ToolGroup.Modify, mesh = true, cluster = "Move and join", suggest = { it.selectedFaces == 2 }) { it.design.startAlign() },
 
         ToolDef("plane.offset", "Offset plane", Icons.plane, ToolGroup.Construct, cluster = "Planes") { it.design.startPlane(PlaneFeature.Kind.Offset) },
         ToolDef("plane.angle", "Angled plane", Icons.plane, ToolGroup.Construct, cluster = "Planes") { it.design.startPlane(PlaneFeature.Kind.Angle) },
@@ -128,33 +128,30 @@ object Tools {
         },
         ToolDef("plane.tangent", "Tangent plane", Icons.plane, ToolGroup.Construct, cluster = "Planes") { it.design.startPlane(PlaneFeature.Kind.Tangent) },
         ToolDef("plane.along", "Plane along an edge", Icons.plane, ToolGroup.Construct, cluster = "Planes") { it.design.startPlane(PlaneFeature.Kind.AlongEdge) },
-        ToolDef("axis", "Axis", Icons.axis, ToolGroup.Construct) { it.design.startAxis() },
-        ToolDef("point", "Point", Icons.pointTool, ToolGroup.Construct) { it.design.startPoint() },
-        ToolDef("canvas", "Canvas", Icons.canvas, ToolGroup.Construct) { it.actions.insertCanvas() },
+        ToolDef("axis", "Axis", Icons.axis, ToolGroup.Construct, cluster = "Reference") { it.design.startAxis() },
+        ToolDef("point", "Point", Icons.pointTool, ToolGroup.Construct, cluster = "Reference") { it.design.startPoint() },
+        ToolDef("canvas", "Canvas", Icons.canvas, ToolGroup.Construct, cluster = "Reference") { it.actions.insertCanvas() },
 
-        ToolDef("measure", "Measure", Icons.measure, ToolGroup.Inspect, key = "I", suggest = { faces(it) || edges(it) }) {
+        ToolDef("measure", "Measure", Icons.measure, ToolGroup.Inspect, cluster = "Measure", key = "I", suggest = { faces(it) || edges(it) }) {
             it.design.startMeasuring(); it.openSheet("measure")
         },
-        ToolDef("section", "Section", Icons.section, ToolGroup.Inspect, key = "Shift+I") { it.design.startSection(); it.openSheet("section") },
-        ToolDef("presentation", "Presentation", Icons.canvas, ToolGroup.Inspect, aliases = "lighting render picture PNG") {
+        ToolDef("section", "Section", Icons.section, ToolGroup.Inspect, cluster = "Measure", key = "Shift+I") { it.design.startSection(); it.openSheet("section") },
+        ToolDef("presentation", "Presentation", Icons.canvas, ToolGroup.Inspect, cluster = "Documents", aliases = "lighting render picture PNG") {
             it.actions.clearSelection()
             it.openSheet("presentation")
         },
-        ToolDef("printcheck", "Print check", Icons.printCheck, ToolGroup.Inspect) {
+        ToolDef("printcheck", "Print check", Icons.printCheck, ToolGroup.Inspect, cluster = "Checks") {
             it.design.printCheck = 1; it.design.updatePrintCheck(); it.openSheet("printcheck")
         },
-        ToolDef("surfacecheck", "Surface check", Icons.zebra, ToolGroup.Inspect) {
+        ToolDef("surfacecheck", "Surface check", Icons.zebra, ToolGroup.Inspect, cluster = "Checks") {
             it.design.printCheck = 3; it.design.updatePrintCheck(); it.openSheet("surfacecheck")
         },
-        ToolDef("clearance", "Clearance", Icons.clearance, ToolGroup.Inspect, aliases = "minimum gap spacing") { it.openSheet("clearance") },
-        ToolDef("interference", "Interference", Icons.interference, ToolGroup.Inspect) { it.openSheet("interference") },
-        ToolDef("parameters", "Parameters", Icons.parameters, ToolGroup.Inspect) { it.openSheet("parameters") },
-        ToolDef("partslist", "Bill of materials", Icons.partsList, ToolGroup.Inspect) { it.openSheet("partslist") },
-        ToolDef("drawing", "Drawing", Icons.drawing, ToolGroup.Inspect, key = "Shift+W") { it.actions.showScreen(AppScreen.Drawing) },
+        ToolDef("clearance", "Clearance", Icons.clearance, ToolGroup.Inspect, cluster = "Measure", aliases = "minimum gap spacing") { it.openSheet("clearance") },
+        ToolDef("interference", "Interference", Icons.interference, ToolGroup.Inspect, cluster = "Measure") { it.openSheet("interference") },
+        ToolDef("parameters", "Parameters", Icons.parameters, ToolGroup.Inspect, cluster = "Documents") { it.openSheet("parameters") },
+        ToolDef("partslist", "Bill of materials", Icons.partsList, ToolGroup.Inspect, cluster = "Documents") { it.openSheet("partslist") },
+        ToolDef("drawing", "Drawing", Icons.drawing, ToolGroup.Inspect, cluster = "Documents", key = "Shift+W") { it.actions.showScreen(AppScreen.Drawing) },
     )
-
-    /** Tools that have a toolbar button of their own on the large layout, out of their menus. */
-    val ownButton = setOf("shell", "hole", "mirror", "pattern", "box", "cylinder")
 
     fun byId(id: String) = all.firstOrNull { it.id == id }
 

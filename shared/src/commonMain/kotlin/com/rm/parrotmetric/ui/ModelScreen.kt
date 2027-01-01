@@ -120,6 +120,8 @@ data class ModelState(
     val mouseStyle: MouseStyle = MouseStyle.RightOrbits,
     /** The mouse wheel zooms towards the pointer, not the centre. */
     val wheelAtPointer: Boolean = true,
+    /** Which tools have a button on the large layout's toolbar. */
+    val toolbar: ToolbarLayout = ToolbarLayout(),
     /** The launch-time window, independent of screen changes and the saved preference. */
     val navigationHintActive: Boolean = true,
     /** What Automatic picks on this device, once it's been measured. */
@@ -215,6 +217,7 @@ interface ModelActions {
     fun setNavigationHints(enabled: Boolean) {}
     fun setMouseStyle(style: MouseStyle) {}
     fun setWheelAtPointer(enabled: Boolean) {}
+    fun setToolbar(layout: ToolbarLayout) {}
     /** Asks for a picture to lay on a plane. */
     fun insertCanvas()
     /** Builds another design into this one: from the projects folder by name, or with null one picked from the files. */
@@ -491,7 +494,7 @@ fun ModelScreen(
     val sketchFields = sketch != null && (sketch.editing != null || sketch.placed != null || sketch.textEdit != null)
     LaunchedEffect(sketchFields) { if (sketch != null && !sketchFields) focus.requestFocus() }
     LaunchedEffect(sketch?.resized) { if ((sketch?.resized ?: 0) > 0) actions.keepSketchInView() }
-    // A press on the model takes keys back from any field.
+    // A press on the model or the large toolbar takes keys back from any field, which applies what's typed in it.
     val refocus = Modifier.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
@@ -593,7 +596,7 @@ fun ModelScreen(
                     SketchBottom(sketch, expanded, toolbar = bigSketch)
                 }
             } else if (expanded) {
-                ExpandedModel(logo, state, design, actions, sheet) { sheet = it }
+                ExpandedModel(logo, state, design, actions, refocus, sheet) { sheet = it }
             } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 // No Sketch button here to drop down: its planes are in the Sketch sheet.
                 if (design.sketchMenu) LaunchedEffect(Unit) {
@@ -1133,20 +1136,20 @@ private fun SelectionMenu(at: Offset, context: ToolContext, close: () -> Unit) {
 }
 
 /**
- * The large-screen layout: every tool in a toolbar along the top, the parts
+ * The large-screen layout: the toolbar along the top, the parts
  * list docked on the left, feature panels and sheets docked on the right,
  * and the history along the bottom, all over the model.
  */
 @Composable
 private fun ExpandedModel(
     logo: @Composable () -> Unit, state: ModelState, design: DesignEditor, actions: ModelActions,
-    sheet: String?, setSheet: (String?) -> Unit,
+    refocus: Modifier, sheet: String?, setSheet: (String?) -> Unit,
 ) {
     var partsOpen by remember { mutableStateOf(true) }
     val context = ToolContext(state, design, actions) { setSheet(it) }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         TopBar(logo, state, design, actions, sheet == "presentation", onParts = { partsOpen = !partsOpen }, onExport = { setSheet("export") }, onVersions = { setSheet("versions") })
-        Toolbar(context)
+        Box(refocus) { Toolbar(context) }
         Row(Modifier.weight(1f).fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Parts above and the history below, each taking at most half the height.
             Column(Modifier.width(300.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1190,131 +1193,6 @@ private fun ExpandedModel(
                     sheet == "versions" -> com.rm.parrotmetric.ui.design.VersionsSheet(design, state.title, actions::today) { setSheet(null) }
                     sheet == "export" -> com.rm.parrotmetric.ui.design.ExportSheet(design, { setSheet(null) }, state.handOffs, { to, r -> actions.handOff(to, r); setSheet(null) }) { actions.export(it); setSheet(null) }
                 }
-            }
-        }
-    }
-}
-
-/** Every tool at once, in sections by group that wrap onto more rows when the window is narrow, for the large-screen layout. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun Toolbar(context: ToolContext) {
-    Surface(color = Palette.surface, shape = RoundedCornerShape(22.dp), modifier = Modifier.padding(horizontal = 10.dp)) {
-        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ToolGroup.entries.forEachIndexed { i, group ->
-                Column(Modifier.padding(end = 10.dp)) {
-                    Text(group.label, Modifier.padding(start = 8.dp, bottom = 2.dp), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = group.colour)
-                    Row {
-                        // Clustered tools share a button where the first of them is.
-                        // The common tools get their own buttons here; phones keep them in menus.
-                        val tools = Tools.all.filter { it.group == group && !(group == ToolGroup.Sketch) }
-                        if (group == ToolGroup.Sketch) SketchButton(context)
-                        fun clusterOf(t: ToolDef) = if (t.id in Tools.ownButton) null else t.cluster
-                        for ((i, t) in tools.withIndex()) {
-                            val cluster = clusterOf(t)
-                            if (cluster == null) ToolbarButton(t, context)
-                            else if (tools.indexOfFirst { clusterOf(it) == cluster } == i) {
-                                ToolbarMenu(cluster, tools.filter { clusterOf(it) == cluster }, context)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * The one Sketch button. With a flat face or a plane picked it starts a sketch on it;
- * otherwise it drops down Top, Front, Right and the design's construction planes. N does the same.
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun SketchButton(context: ToolContext) {
-    val design = context.design
-    val t = Tools.byId("sketch.selected") ?: return
-    val planes = Tools.all.filter { it.cluster == "Sketch on a plane" } + Tools.planes(design)
-    Box {
-        androidx.compose.material3.TooltipBox(
-            positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(
-                androidx.compose.material3.TooltipAnchorPosition.Below,
-            ),
-            tooltip = { PlainTooltip { Text(t.label + "   N") } },
-            state = androidx.compose.material3.rememberTooltipState(),
-        ) {
-            Surface(onClick = { Tools.run(t, context) }, modifier = Modifier.size(48.dp, 40.dp), shape = RoundedCornerShape(12.dp), color = Color.Transparent) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(t.icon, t.label, Modifier.size(22.dp), tint = t.group.colour)
-                    if (!context.oneFace) Icon(Icons.more, null, Modifier.size(12.dp), tint = Palette.muted)
-                }
-            }
-        }
-        DropdownMenu(design.sketchMenu && !context.oneFace, onDismissRequest = { design.sketchMenu = false }, containerColor = Palette.raised) {
-            for (p in planes) MenuRow(
-                { Text(p.label) },
-                onClick = { design.sketchMenu = false; Tools.run(p, context) },
-                leadingIcon = { Icon(p.icon, null, tint = p.group.colour) },
-            )
-        }
-    }
-}
-
-/** Several tools on one button: a menu of them, by name. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun ToolbarMenu(label: String, tools: List<ToolDef>, context: ToolContext) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        androidx.compose.material3.TooltipBox(
-            positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(
-                androidx.compose.material3.TooltipAnchorPosition.Below,
-            ),
-            tooltip = { PlainTooltip { Text(label) } },
-            state = androidx.compose.material3.rememberTooltipState(),
-        ) {
-            Surface(onClick = { open = true }, modifier = Modifier.size(48.dp, 40.dp), shape = RoundedCornerShape(12.dp), color = Color.Transparent) {
-                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(tools[0].icon, label, Modifier.size(22.dp), tint = tools[0].group.colour)
-                    Icon(Icons.more, null, Modifier.size(12.dp), tint = Palette.muted)
-                }
-            }
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Palette.raised) {
-            for (t in tools) {
-                val enabled = t.enabled(context)
-                MenuRow(
-                    { Text(t.label) },
-                    onClick = { open = false; Tools.run(t, context) },
-                    enabled = enabled,
-                    leadingIcon = { Icon(t.icon, null, tint = if (enabled) t.group.colour else Palette.faint) },
-                    trailingIcon = t.key?.let { k -> { KeyBadge(k) } },
-                )
-            }
-        }
-    }
-}
-
-/** A tool as an icon, its name in a tooltip on hover or a long press. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun ToolbarButton(t: ToolDef, context: ToolContext) {
-    val enabled = t.enabled(context)
-    androidx.compose.material3.TooltipBox(
-        positionProvider = androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider(
-            androidx.compose.material3.TooltipAnchorPosition.Below,
-        ),
-        tooltip = { PlainTooltip { Text(t.label + (t.key?.let { "   $it" } ?: "")) } },
-        state = androidx.compose.material3.rememberTooltipState(),
-    ) {
-        Surface(
-            onClick = { Tools.run(t, context) },
-            enabled = enabled,
-            modifier = Modifier.size(40.dp, 40.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = Color.Transparent,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(t.icon, t.label, Modifier.size(22.dp), tint = if (enabled) t.group.colour else Palette.faint)
             }
         }
     }

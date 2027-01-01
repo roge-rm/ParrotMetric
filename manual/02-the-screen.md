@@ -6,13 +6,23 @@
 Both layouts have five groups of tools, **Sketch**, **Create**, **Modify**, **Construct** and **Inspect**. When an instruction says to tap something, a mouse click works too. To see a button's name, hold it or rest the pointer on it.
 
 - In the **Phone** layout, tap a group along the bottom to see its tools. Tool settings open at the bottom too. Under **Modify** you can switch between **Solid** and **Mesh**.
-- In the **Large screen** layout, look for the group in the top toolbar. A small arrow beside an icon opens a list of tools. For instance, **Thread** is in **Holes and threads**. The parts and history are on the left and tool settings open on the right.
+- In the **Large screen** layout, the groups are side by side in the top toolbar. Tap a group's name to see all its tools. **Sketch** lists the planes to sketch on, or starts right away if a flat face is picked. For instance, **Thread** is under **Holes and threads** in **Modify**. The parts and history are on the left and tool settings open on the right.
 
 **Automatic** picks a layout by window size. Even a wide tablet can get the phone layout if the window is short. On a computer or in the browser only the width counts. To choose a layout yourself, open [Settings](16-settings.md).
 
 The top bar has the menu under the parrot, the design's name and body count, the parts list button, undo and redo. Tap the name to rename the design. In the [projects folder](14-files.md#keeping-designs-in-sync) this also renames its file.
 
 With a keyboard, press **S** in the model and type a tool's name to find it. See [Mouse and keyboard](15-mouse-and-keyboard.md#keys) for more shortcuts.
+
+## The toolbar
+
+The **Large screen** toolbar has buttons for the tools you use most, and the rest are in the menu under each group's name.
+
+- To add or remove a button, open the group's menu and tap the pin beside the tool.
+- The small arrow at the top right of a group collapses it to its name, and expands it again.
+- **Toolbar size** in [Settings](16-settings.md) is **Automatic**, as big as fits, or **Small**, **Medium** or **Large**. Turn off **Fill the width** there to keep the buttons close together.
+- In a narrow window some buttons are left out. Their tools are still in the menus. Collapse a group to make room for the others.
+- **Reset the toolbar** at the bottom of these menus brings back the usual buttons and expands every group. It shows once you've changed something.
 
 ## Using the manual
 
