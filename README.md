@@ -1,163 +1,177 @@
 # ParrotMetric
 
-ParrotMetric is a parametric 3D modeller for Android 8.1 or newer, Linux, Windows and browsers. Draw sketches, set their dimensions and turn them into solids. Each step stays in the history, so changing an earlier step rebuilds the ones after it. You can sculpt organic shapes too.
+ParrotMetric is a parametric 3D modeller for designing things to 3D print. It runs on Android 8.1 or newer, Linux, Windows and in a browser, with touch, a mouse or a keyboard. Everything runs on your device, no account needed.
 
-I made it for designing things to 3D print. It works with touch, a mouse or a keyboard, and runs on the device. You can use WebDAV to keep designs on a server.
+<img src="screenshots/desktop-assembly.png" width="800" alt="A project box pulled apart into its base, circuit board and lid, with the toolbar, parts list, history and bill of materials around it">
 
-It's usable for real parts, with rough edges still to fix. Let me know what works and what you'd like in #parrotmetric [on my discord](https://discord.gg/9Wun47jGC6), or open an issue here. Open **Help** for the searchable [manual](manual/README.md), with illustrated tutorials and editable examples. Press **F1** for the current tool.
+Draw a sketch, set its dimensions and turn it into a solid. Every step stays in the history, so you can go back and change a size and the rest of the part rebuilds to match. You can also fix up STL files, sculpt with brushes, put parts together with joints and make drawings of them.
 
-Enjoy!
-Dan
+[Quick start](#quick-start) · [Get it](#get-it) · [What you can do](#what-you-can-do) · [Screenshots](#screenshots) · [Controls](#controls) · [Sync your designs](#sync-your-designs) · [Build from source](#build-from-source)
 
----
+## Quick start
 
-## Screenshots
+1. [Open it in your browser](https://play.hunke.ws/parrotmetric/) to try it without installing, or [get it](#get-it) for your device.
+2. Tap **Help** on the start screen and follow [A first part](manual/01-a-first-part.md). It makes a plate with a hole and rounded corners from start to finish.
+3. Export it as 3MF or STL. On a computer you can open it straight in your slicer, and on Android you can share it.
 
-<table>
-  <tr>
-    <td align="center"><img src="screenshots/box.png" width="250" alt="A project box with vents and a lid"></td>
-    <td align="center"><img src="screenshots/sketch.png" width="250" alt="A sketch with dimensions, angles and diameters"></td>
-    <td align="center"><img src="screenshots/sculpt.png" width="250" alt="A sculpted bunny"></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="screenshots/drawing.png" width="250" alt="A drawing sheet with views, dimensions and a hole callout"></td>
-    <td align="center"><img src="screenshots/assembly.png" width="250" alt="An exploded project box with its parts list"></td>
-    <td align="center"><img src="screenshots/section.png" width="250" alt="A section through a threaded jar"></td>
-  </tr>
-</table>
+There are also tutorials for a [project box](manual/17-project-box.md), a [screw-top jar](manual/18-screw-top-jar.md) and a [hinged lid](manual/19-hinged-lid.md), each with a finished design you can open and change. The [manual](manual/README.md) is in the app too, works offline and can be searched. Press **F1** or tap the question mark for help with the tool you're using.
 
-The box has rounded corners, a hollow, vents and a lid on a hinge joint, with its sizes as parameters.
+It's usable for real parts, with rough edges still to fix. Let me know what works and what you'd like in #parrotmetric [on my discord](https://discord.gg/9Wun47jGC6), or open an issue here.
 
----
+## Get it
 
-## What's in it
+Download it from the [latest release](https://github.com/roge-rm/ParrotMetric/releases/latest):
 
-### Sketching
-
-Draw lines, rectangles, circles, arcs, polygons, slots, ellipses, conics and splines. Add dimensions and constraints, or use expressions tied to named parameters. Colours and a count show what's still free to move.
-
-Trim, extend, break, offset, round corners, mirror, move, scale and pattern sketches. Text can use the supplied fonts or a font file. Import SVG and DXF drawings, trace over pictures, and project edges or intersections from bodies.
-
-### Solids and surfaces
-
-Extrude, revolve, sweep, loft, pipe and coil sketches, or start with a box, cylinder, sphere, torus, cone or gear. Join, cut and intersect bodies. Add fillets, chamfers, shells, drafts, ribs, webs, holes, threads and fasteners, or emboss a sketch onto a face.
-
-Move, scale, align, split, mirror and pattern bodies or history steps. Make surfaces from sketches, open profiles or edges, then trim, offset, stitch and thicken them.
-
-Make mounting posts, frame members and bent sheets. Unfold a sheet and export its flat pattern as DXF.
-
-### Meshes and sculpting
-
-Import STL, 3MF and OBJ meshes, with repairs on the way in. Cut and combine them with solids, sketch on flat areas, reduce, remesh, smooth, hollow, erase, fill and separate them. Small meshes can be turned into solids.
-
-Reshape a mesh with a control cage. Sculpt from a body, ball or block with draw, clay, crease, smooth, flatten, inflate, pinch, grab, pull, layer and mask brushes. Use symmetry, pen pressure and detail added under the brush. Sculpting stays in the history and is reapplied when an earlier step changes.
-
-### Components and joints
-
-Group bodies into components and insert other designs, kept up to date from their files. Name, colour, hide or isolate components, or make them see-through. Add rigid, turning or sliding joints and move them with sliders. There are exploded views and a bill of materials.
-
-Play a joint through its travel, link a slide to a cam, stop on a collision and save an animated SVG.
-
-### Checking and drawings
-
-Measure lengths, angles, areas, volume, centre of mass and weight in common print materials. Section views show the inside. Print checks find overhangs and thin walls, surface checks show zebra stripes and curvature, and interference checks find overlapping bodies.
-
-Check the clearance between parts. Pick finishes, lighting and a background and save a PNG.
-
-Make drawing sheets with front, side, top, isometric and section views, dimensions, hole callouts, notes and title blocks. Export PDF at true size, DXF or SVG. Views and dimensions follow changes to the part.
-
-### Parameters and configurations
-
-Use named parameters in number fields. Configurations keep sets of values and enabled history steps, so you can switch between versions of a part.
-
-### Files
-
-- Its own design files (.pmet), which keep the whole history
-- Export to STL, 3MF (with colours), OBJ, STEP and IGES, per body or all together, at coarse, medium or fine detail
-- Open the part straight in Bambu Studio, OrcaSlicer, PrusaSlicer or Cura on a computer, or share it on Android
-- Import STEP and IGES as solids you can keep working on, or bring in the visible solids saved in an FCStd file
-- A projects folder, so your designs are the same on every device: a folder a sync app looks after (Nextcloud, Syncthing and the like), or a folder on a WebDAV server such as Nextcloud. If a design was changed in two places at once, both versions are kept
-- Autosave every 30 seconds, and whenever it goes to the background or closes, so a crash or a phone call doesn't lose your work
-- Named versions kept in the design's file, to go back to
-- Tap the design's name to rename it and its file
-- A sketch saved as DXF, for a laser cutter
-
-### Controls
-
-- Touch: one finger turns the view, two pan and pinch to zoom, double tap fits everything, and a long press on a step in the history for its menu
-- Mouse: middle drag pans, Shift and middle drag or right drag turns, the wheel zooms to the pointer, left drag box-selects (left to right picks what's inside, right to left picks anything it touches), right click for a menu with Repeat
-- Keyboard: a letter for most tools, Ctrl (or Alt) for file and edit, Esc or Backspace to back out, digits go into the first field, Tab moves between fields and Enter finishes. Press S to search for a tool and ? for the list of keys. Key badges show on the buttons when a keyboard is attached
-- Two layouts, one for phones and one for tablets, desktop and the browser, picked by the window size or set in Settings
-- Display detail set from a quick speed test the first time it runs, so it stays smooth on older devices (it runs well on a Fire HD 8), and you can change it in Settings
-
----
-
-## Keeping designs in sync
-
-In Settings, under Projects folder, either choose a folder that a sync app keeps up to date, or enter a WebDAV server. Designs you make are saved there as .pmet files, and the start screen lists what's in it. When you come back to the app, it loads a newer copy if another device has changed the one you have open.
-
-For Nextcloud, the folder address looks like `https://your.server/remote.php/dav/files/USERNAME/ParrotMetric/` (make the folder first), and it's best to use an app password from Nextcloud's security settings.
-
-The browser version can only use a server that allows requests from the page's address (CORS). Most don't by default.
-
----
-
-## Getting it
-
-Each release has:
-
-| File | For |
+| For | File ending in |
 |---|---|
-| parrotmetric-0.8.1-64bit.apk | Most Android phones and tablets |
-| parrotmetric-0.8.1-32bit.apk | Older 32-bit devices, like the Fire HD 8 |
-| parrotmetric_0.8.1_amd64.deb | Debian, Ubuntu and the like on a PC |
-| parrotmetric_0.8.1_arm64.deb | Raspberry Pi OS (64-bit) and other arm64 Linux |
-| parrotmetric-0.8.1-x86_64.AppImage | Any recent Linux on a PC |
-| parrotmetric-0.8.1-aarch64.AppImage | Any recent arm64 Linux |
-| parrotmetric-0.8.1-setup.exe | 64-bit Windows, installed |
-| parrotmetric-0.8.1-windows-x64.zip | Windows, without installing |
-| parrotmetric-0.8.1-web.tar.gz | The browser version, to put on any web server |
+| Most Android phones and tablets | `-64bit.apk` |
+| Older 32-bit Android devices, like the Fire HD 8 | `-32bit.apk` |
+| 64-bit Windows, installed | `-setup.exe` |
+| 64-bit Windows, without installing | `-windows-x64.zip` |
+| Debian, Ubuntu and the like on a PC | `_amd64.deb` |
+| Raspberry Pi OS (64-bit) and other arm64 Debian | `_arm64.deb` |
+| Any recent Linux on a PC | `-x86_64.AppImage` |
+| Any recent arm64 Linux | `-aarch64.AppImage` |
+| Your own web server | `-web.tar.gz` |
+
+To get updates along with your other apps:
+
+- **Android:** add my [F-Droid repo](https://hunke.ws/fdroid/repo).
+- **Debian and Ubuntu:** add my apt repo with the commands at https://hunke.ws/apt/, then run `sudo apt install parrotmetric`.
 
 The AppImages and the Windows builds bring their own Java. The .deb packages use the system's Java 21, which your package manager pulls in.
 
-On Debian and Ubuntu you can add my apt repo with the commands at https://hunke.ws/apt/, then `sudo apt install parrotmetric` and it updates with the rest of your system.
+## What you can do
 
----
+| Job | What's there | Guide |
+|---|---|---|
+| Sketch | Lines, arcs, splines, slots, polygons, text and more, with dimensions and constraints. Colours and a count show what's still free to move. Import SVG and DXF, trace a picture or project edges from a body | [Sketching](manual/03-sketching.md) |
+| Make solids | Extrude, revolve, sweep, loft, pipe and coil, ready-made shapes, gears, frame members, and bent sheet metal that unfolds to a DXF | [Making solids](manual/04-making-solids.md) |
+| Change solids | Fillets, chamfers, shells, drafts, ribs and embossing. Holes, threads, fasteners from M2 to M12 or #4-40 to 1/2-13, and mounting posts for screws and inserts. Mirror, pattern, split and combine | [Changing solids](manual/05-changing-solids.md) |
+| Fix and remix meshes | Import STL, 3MF and OBJ with repairs on the way in. Cut and join them with solids, hollow, smooth, reduce, remesh, erase and fill. Small ones can be turned into solids | [Meshes](manual/07-meshes.md) |
+| Sculpt | Eleven brushes with symmetry, pen pressure and detail added under the brush, or a control cage. Strokes stay in the history and are reapplied when an earlier step changes | [Sculpting](manual/08-sculpting.md) |
+| Work with surfaces | Make them from sketches, open profiles or edges, then trim, offset, stitch and thicken them | [Surfaces](manual/09-surfaces.md) |
+| Put parts together | Components, designs inside other designs, rigid, turning and sliding joints, gears and cams. Play a joint through its travel, stop on a collision and save it as an animated SVG. Exploded views and a bill of materials | [Components and joints](manual/10-components-and-joints.md) |
+| Check a part | Measure sizes, volume and weight in common print materials. Look inside with a section, find overhangs, thin walls, overlaps and tight gaps, or check curvature with zebra stripes. Save a picture with your choice of finish and lighting | [Checking a part](manual/11-checking-a-part.md) |
+| Make drawings | Front, side, top, isometric and section views with dimensions, hole callouts, notes and a title block, which follow changes to the part. Save as PDF at true size, DXF or SVG | [Drawings](manual/12-drawings.md) |
+| Make versions of a part | Named parameters and expressions in number fields, and configurations that keep sets of values and steps to switch between | [Parameters and configurations](manual/13-parameters-and-configurations.md) |
 
-## Building
+### Files it reads and writes
+
+| Type | Open or import | Save or export |
+|---|---|---|
+| .pmet, its own designs with the whole history and named versions | Yes | Yes |
+| STL, OBJ | Yes | Yes |
+| 3MF | Yes | Yes, with colours |
+| STEP, IGES | Yes, as solids you can keep working on | Yes |
+| FCStd | Visible solids only | No |
+| SVG | Into a sketch | Drawings and joint motion |
+| DXF | Into a sketch | Sketches, flat patterns and drawings |
+| PDF | No | Drawings |
+
+On a computer, a part can open straight in Bambu Studio, OrcaSlicer, PrusaSlicer or Cura. Your work is saved every 30 seconds, and whenever the app closes or goes to the background. See [Files](manual/14-files.md) for the rest.
+
+## Screenshots
+
+### Computers and tablets
+
+| A sketch with its dimensions | A section through a threaded jar |
+|---|---|
+| <img src="screenshots/desktop-sketch.png" width="420" alt="A plate sketched with lengths, an angle, a radius and two hole diameters, and the sketch tools along the top"> | <img src="screenshots/desktop-section.png" width="420" alt="A screw-top jar cut in half, showing the threads between the jar and its cap"> |
+
+| Sculpting a bunny | A drawing of a bracket |
+|---|---|
+| <img src="screenshots/desktop-sculpt.png" width="420" alt="A bunny head being sculpted, with the brushes along the bottom"> | <img src="screenshots/desktop-drawing.png" width="420" alt="A drawing sheet with four views of a corner bracket, its dimensions, a hole callout and a title block"> |
+
+The toolbar is in groups you can collapse. Tap a group's name for all its tools, pin the ones you use, and change the toolbar's size in **Settings**.
+
+### Phones
+
+| A project box | A sketch | Sculpting |
+|---|---|---|
+| <img src="screenshots/box.png" width="200" alt="A project box with vents and a lid on a phone"> | <img src="screenshots/sketch.png" width="200" alt="A sketch with dimensions, angles and diameters on a phone"> | <img src="screenshots/sculpt.png" width="200" alt="A sculpted bunny on a phone"> |
+
+| A drawing | An exploded box | A section |
+|---|---|---|
+| <img src="screenshots/drawing.png" width="200" alt="A drawing sheet with views, dimensions and a hole callout on a phone"> | <img src="screenshots/assembly.png" width="200" alt="An exploded project box on a phone"> | <img src="screenshots/section.png" width="200" alt="A section through a threaded jar on a phone"> |
+
+The layout follows the size of the window, or you can pick one in **Settings**. The display detail is set by a quick speed test the first time it runs, so it stays smooth on older devices like the Fire HD 8.
+
+## Controls
+
+| To | Touch | Mouse | Keyboard |
+|---|---|---|---|
+| Turn the view | Drag with one finger | Right drag, or Shift + middle drag | **1** to **6** for the sides, **0** for home |
+| Pan | Drag with two fingers | Middle drag, or Shift + right drag | |
+| Zoom | Pinch | Wheel | |
+| Fit everything | Double tap | Double middle click | **Home** or **F6** |
+| Pick several things | Tap each one | Shift or Ctrl + click, or drag a box | |
+| Open a menu | Long press a history step | Right click | |
+| Find a tool | | | **S** |
+| Finish or back out of a tool | **Done** or **Cancel** | ✓ or ✕ on the panel | **Ctrl+Enter** or **Esc** |
+| Undo | Undo button | Undo button | **Ctrl+Z** |
+
+Most tools have a letter, press **?** to see them all. You can change how the mouse turns and pans in **Settings**. The rest is in [Mouse and keyboard](manual/15-mouse-and-keyboard.md).
+
+## Sync your designs
+
+Set a projects folder and your designs are the same on every device. In **Settings**, under **Projects folder**, pick one of these:
+
+- **Choose folder…** for a folder that an app like Nextcloud or Syncthing keeps in sync.
+- **WebDAV server…** for a folder on a server such as Nextcloud. Make the folder first, then use an address like `https://your.server/remote.php/dav/files/USERNAME/ParrotMetric/` and an app password from Nextcloud's security settings.
+
+The start screen lists the designs in the folder. When you come back to the app, it loads a newer copy if another device has changed the one you have open. If a design was changed in two places at once, both versions are kept.
+
+The browser version can only use a server that allows requests from the page's address (CORS). Most don't by default.
+
+## Build from source
 
 Get the submodules first:
 
-    git submodule update --init --depth 1
+```sh
+git submodule update --init --depth 1
+```
 
-To keep build output out of the checkout, set `parrotmetric.buildRoot=/some/folder` in ~/.gradle/gradle.properties. Every module, the browser core and Open CASCADE then build under that folder.
+To keep build output out of the checkout, set `parrotmetric.buildRoot=/some/folder` in `~/.gradle/gradle.properties`. Every module, the browser core and Open CASCADE then build under that folder.
 
-Each target builds Open CASCADE for itself the first time, which takes a while. It's kept in core/build/occt (or under PM_OCCT_ROOT, which the build sets from parrotmetric.buildRoot) and reused after that.
+Each target builds Open CASCADE for itself the first time, which takes a while. It's kept in `core/build/occt` (or under `PM_OCCT_ROOT`, which the build sets from `parrotmetric.buildRoot`) and reused after that.
 
-Android, 64-bit (arm64), and with -Parm32 the 32-bit build (armv7). Debug builds add x86_64 or x86, for emulators:
+### Android
 
-    ./gradlew :app:assembleRelease
-    ./gradlew :app:assembleRelease -Parm32
+This builds the 64-bit (arm64) APK, then the 32-bit (armv7) one. Debug builds add x86_64 or x86, for emulators.
 
-Release builds are signed with the key named in ../Keys/parrotmetric-keystore.properties, when there is one.
+```sh
+./gradlew :app:assembleRelease
+./gradlew :app:assembleRelease -Parm32
+```
 
-Desktop, on the machine you're on:
+Release builds are signed with the key named in `../Keys/parrotmetric-keystore.properties`, when there is one.
 
-    ./gradlew :desktop:run
+### Linux and Windows
 
-The packages are built in Docker containers (desktop/native/Dockerfile.*):
+Run it on the machine you're on:
 
-    ./gradlew :desktop:debAmd64 :desktop:debArm64
-    ./gradlew :desktop:appImageAmd64 :desktop:appImageArm64
-    ./gradlew :desktop:windowsX64
+```sh
+./gradlew :desktop:run
+```
 
-The browser build needs Emscripten (emsdk, in ~/.local/share/emsdk or wherever EMSDK says):
+Build the packages, in Docker containers (`desktop/native/Dockerfile.*`):
 
-    ./gradlew :webApp:wasmJsBrowserDistribution
+```sh
+./gradlew :desktop:debAmd64 :desktop:debArm64
+./gradlew :desktop:appImageAmd64 :desktop:appImageArm64
+./gradlew :desktop:windowsX64
+```
 
-The page ends up in web/app/build/dist/wasmJs/productionExecutable, or <buildRoot>/<checkout>/webApp/dist/wasmJs/productionExecutable. If you change NativeCore.kt, run web/core/gen_bridge.py to update the browser's side of the calls.
+### Browser
 
----
+This needs Emscripten (emsdk, in `~/.local/share/emsdk` or wherever `EMSDK` says):
+
+```sh
+./gradlew :webApp:wasmJsBrowserDistribution
+```
+
+The page ends up in `web/app/build/dist/wasmJs/productionExecutable`, or `<buildRoot>/<checkout>/webApp/dist/wasmJs/productionExecutable`. If you change `NativeCore.kt`, run `web/core/gen_bridge.py` to update the browser's side of the calls.
 
 ## Thanks
 
@@ -175,8 +189,6 @@ ParrotMetric uses these libraries and tools for modelling, drawing and the app. 
 - The browser build is made with [Emscripten](https://emscripten.org/) and [Binaryen](https://github.com/WebAssembly/binaryen).
 
 Their licences are in [licences/](licences/), and their sources are in third_party/ as git submodules, apart from stb and the fonts, which are kept in the repository. If you got ParrotMetric as an app, the same licences come with it.
-
----
 
 ## Licence
 
