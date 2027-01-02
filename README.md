@@ -193,5 +193,3 @@ Their licences are in [licences/](licences/), and their sources are in third_par
 ## Licence
 
 ParrotMetric is under the GPL 3. See [LICENSE](LICENSE).
-
-Disclaimer: I am not a great programmer so this was made using Claude Opus 5.5
